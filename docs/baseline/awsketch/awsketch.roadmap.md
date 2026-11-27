@@ -4,7 +4,7 @@ pack: "awsketch"
 document: "roadmap"
 status: "active"
 updated: "2026-11-28"
-code_ref: "54992fa"
+code_ref: "927611a"
 ---
 
 # awsketch - Roadmap
@@ -30,7 +30,7 @@ code_ref: "54992fa"
 | AK-P15 | One folder per diagram | AK-P7 | complete |
 | AK-P16 | Labels and badges follow routed arrows | AK-P13 | complete |
 | AK-P17 | Floating player and two chip views | AK-P9 | complete |
-| AK-P18 | Shell regression suite and source layout | AK-P17 | planned |
+| AK-P18 | Shell regression suite and source layout | AK-P17 | complete |
 | AK-P19 | Notes removed, chip text, Lucide icons | AK-P18 | planned |
 | AK-P20 | Desktop player width and scrubber | AK-P19 | planned |
 | AK-P21 | Phone flow list and player | AK-P19 | planned |
@@ -41,7 +41,7 @@ code_ref: "54992fa"
 
 ## Next action
 
-AK-P18 can start: the regression suite is written and passes against the current shell before any shell change, then the script is rewritten one statement per line in its own commit (AK-D59), then the shell is cut into feature sections in its one file. The owner approved on 2026-11-28 running AK-P18 to AK-P25 through Orca workers (agent `kiro`, model from its own config) on branch `rework/shell`, one commit or more per task and an annotated `awsk/*` tag at each checkpoint, without asking between tasks; the run stops only at a gate that needs the owner. AK-P19 to AK-P25 follow in order; AK-P24 starts with a design board for the owner, no code. Still open from before: the `README.md` screenshots and their alt text still show the AK-P9 bar with Play and the phone drawer; the two sample specs carry layout warnings from AK-D28 (warnings for crowded or covered drawing) and could be re-laid; the AWS icon terms text is still unverified (AK-D7, public repo with redistributed icons).
+AK-P19 is next (AK-P18 is complete): Notes removed, the chip dot dropped and the controls on Lucide icons from the prepared sprite in `.temp/lucide/` (lucide-static 1.82.0, 21 icons, notice text), with the suite's Notes scenario removed and the screenshot baseline rewritten after the intended visual change. The owner approved on 2026-11-28 running AK-P18 to AK-P25 through Orca workers (agent `kiro`, model from its own config) on branch `rework/shell`, one commit or more per task and an annotated `awsk/*` tag at each checkpoint, without asking between tasks; the run stops only at a gate that needs the owner. AK-P19 to AK-P25 follow in order; AK-P24 starts with a design board for the owner, no code. Still open from before: the `README.md` screenshots and their alt text still show the AK-P9 bar with Play and the phone drawer; the two sample specs carry layout warnings from AK-D28 (warnings for crowded or covered drawing) and could be re-laid; the AWS icon terms text is still unverified (AK-D7, public repo with redistributed icons).
 
 ## AK-P1: Phase 1 - Repo scaffold
 
@@ -187,7 +187,10 @@ AK-P18 can start: the regression suite is written and passes against the current
 
 - Deliver: `tests/` at the repository root with a Playwright suite run by `uv run --with playwright` (AK-D51), rendering `examples/ecommerce-on-aws/`, a committed test spec with plain arrows, and the 9-flow Atlantic spec read in place from its own repository when present, never copied here; one scenario per shell feature: chips, Back / Next / scrubber, hover neighbourhood, card with Tab and Escape, Pause, Night, rail at the left edge, phone at 390. Then the script rewritten one statement per line in its own commit (AK-D59), then `assets/shell.html` cut into feature sections with read/write headers and a reason comment on every guard line, kept as one file.
 - Acceptance: the suite passes on the current shell first; after the layout change and any reformatting the suite still passes, every sample page shows pixel-identical screenshots at 1440x900 and 390x800, and with no layout change every sample page renders byte-identical to the page from the current shell; 0 page errors, no sideways scroll.
-- Status: planned.
+- Status: complete.
+- Evidence: `tests/shell_suite.py` (11 scenarios, 3 specs, 8 screenshot states per spec) gave 32 passed, 0 failed, 1 skipped on the unchanged shell with the Atlantic spec set through `AWSK_ATLANTIC_SPEC` (no default path, the repository is public) and 21 passed with it unset; the skip is `plain` on the ecommerce spec. Two `--baseline-compare` runs gave 24 of 24 shots the same. The script went from 129 to 424 lines, equal to the old shell after removing whitespace; the section headers, 37 guard reasons and read/write lines left the file equal after removing comments and whitespace; after each step the suite gave 32 passed and every shot matched the baseline. Commits `0b1409a`, `fa8e7dd` and `927611a`, tags `awsk/t1-suite`, `awsk/t3-reformat`, `awsk/p18-done`.
+- Revisions: the suite asserts the shell as it behaves where the brief differed: `#cap` keeps the flow caption and `#hop` carries the step text, pressing the pressed chip keeps it pressed, Tab in the card stays on its close button, and the rail-view player is centred right of the 88px rail. Screenshots needed software raster flags, blocked font requests, pinned packets and a double capture to be stable; without them glyph and icon edges differed by 10 to 70 pixels between runs.
+- Risk: only Edge (Chromium) runs the suite; `examples/ecommerce-on-aws/ecommerce-on-aws.html` is not re-rendered from the new shell yet.
 
 ## AK-P19: Phase 19 - Notes removed, chip text, Lucide icons
 
