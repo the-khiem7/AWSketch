@@ -4,7 +4,7 @@ pack: "awsketch"
 document: "roadmap"
 status: "active"
 updated: "2026-11-28"
-code_ref: "cfdd6a6"
+code_ref: "54992fa"
 ---
 
 # awsketch - Roadmap
@@ -41,7 +41,7 @@ code_ref: "cfdd6a6"
 
 ## Next action
 
-AK-P18 can start: the regression suite is written and passes against the current shell before any shell change, then the shell is cut into feature sections in its one file. The script is then rewritten one statement per line in its own commit (AK-D59). AK-P19 to AK-P25 follow in order; AK-P24 starts with a design board for the owner, no code. Still open from before: the `README.md` screenshots and their alt text still show the AK-P9 bar with Play and the phone drawer; the two sample specs carry layout warnings from AK-D28 (warnings for crowded or covered drawing) and could be re-laid; the AWS icon terms text is still unverified (AK-D7, public repo with redistributed icons).
+AK-P18 can start: the regression suite is written and passes against the current shell before any shell change, then the script is rewritten one statement per line in its own commit (AK-D59), then the shell is cut into feature sections in its one file. The owner approved on 2026-11-28 running AK-P18 to AK-P25 through Orca workers (agent `kiro`, model from its own config) on branch `rework/shell`, one commit or more per task and an annotated `awsk/*` tag at each checkpoint, without asking between tasks; the run stops only at a gate that needs the owner. AK-P19 to AK-P25 follow in order; AK-P24 starts with a design board for the owner, no code. Still open from before: the `README.md` screenshots and their alt text still show the AK-P9 bar with Play and the phone drawer; the two sample specs carry layout warnings from AK-D28 (warnings for crowded or covered drawing) and could be re-laid; the AWS icon terms text is still unverified (AK-D7, public repo with redistributed icons).
 
 ## AK-P1: Phase 1 - Repo scaffold
 
@@ -185,7 +185,7 @@ AK-P18 can start: the regression suite is written and passes against the current
 
 ## AK-P18: Phase 18 - Shell regression suite and source layout
 
-- Deliver: `tests/` at the repository root with a Playwright suite run by `uv run --with playwright` (AK-D51), rendering `diagrams/ecommerce-on-aws/`, the 9-flow Atlantic spec and a spec with plain arrows; one scenario per shell feature: chips, Back / Next / scrubber, hover neighbourhood, card with Tab and Escape, Pause, Night, rail at the left edge, phone at 390. Then `assets/shell.html` cut into feature sections with read/write headers and a reason comment on every guard line, kept as one file, and the script rewritten one statement per line in its own commit (AK-D59).
+- Deliver: `tests/` at the repository root with a Playwright suite run by `uv run --with playwright` (AK-D51), rendering `examples/ecommerce-on-aws/`, a committed test spec with plain arrows, and the 9-flow Atlantic spec read in place from its own repository when present, never copied here; one scenario per shell feature: chips, Back / Next / scrubber, hover neighbourhood, card with Tab and Escape, Pause, Night, rail at the left edge, phone at 390. Then the script rewritten one statement per line in its own commit (AK-D59), then `assets/shell.html` cut into feature sections with read/write headers and a reason comment on every guard line, kept as one file.
 - Acceptance: the suite passes on the current shell first; after the layout change and any reformatting the suite still passes, every sample page shows pixel-identical screenshots at 1440x900 and 390x800, and with no layout change every sample page renders byte-identical to the page from the current shell; 0 page errors, no sideways scroll.
 - Status: planned.
 
