@@ -3,8 +3,8 @@ baseline_schema: "3.0"
 pack: "awsketch"
 document: "hallucination"
 status: "active"
-updated: "2026-11-13"
-code_ref: "uncommitted"
+updated: "2026-11-28"
+code_ref: "cfdd6a6"
 ---
 
 # awsketch - Decisions and Open Questions
@@ -16,13 +16,13 @@ code_ref: "uncommitted"
 | AK-D1 | Where the skill source lives | decided | - |
 | AK-D2 | How the diagram is produced | decided | AK-D3 |
 | AK-D3 | Layout by explicit coordinates | decided | AK-D2 |
-| AK-D5 | Font delivery | decided | - |
+| AK-D5 | Font delivery | decided; export fonts added by AK-D48 | AK-D48 |
 | AK-D6 | Drawing sheet colour in dark mode | decided | AK-D13 |
 | AK-D7 | Public repo with redistributed AWS icons | decided | AK-Q1 |
 | AK-D8 | Repo-scoped junction install | decided | AK-Q2, AK-D1 |
 | AK-D10 | Icon files nested by kind and category | decided | - |
 | AK-D12 | Vertical flows start and end at the hit box edge, not the icon | lesson; top end superseded by AK-D24 | AK-D24 |
-| AK-D13 | Approved page shell layout | decided; hover tip removed by AK-D27; bar, Play and phone drawer replaced by AK-D38 | AK-D6, AK-D14, AK-D15, AK-D27, AK-D38 |
+| AK-D13 | Approved page shell layout | decided; hover tip removed by AK-D27; bar, Play and phone drawer replaced by AK-D38; Note removed by AK-D40 | AK-D6, AK-D14, AK-D15, AK-D27, AK-D38, AK-D40 |
 | AK-D14 | Arrow ends come from the spec, not page geometry | decided | AK-D13, AK-D15 |
 | AK-D15 | Optional `from` / `to` on spec edges | decided | AK-Q3, AK-D14 |
 | AK-D16 | Records mode: sources and decisions files beside the spec, instead of a baseline pack | decided | AK-D17, AK-D18 |
@@ -32,7 +32,7 @@ code_ref: "uncommitted"
 | AK-D20 | `ecs` group type | decided | AK-Q4, AK-D13 |
 | AK-D21 | Warning for a group title and subtitle wider than the group | decided | AK-Q5, AK-D17 |
 | AK-D22 | `render.py` source is ASCII-only | decided | AK-Q6 |
-| AK-D23 | Page motion always runs, the OS reduced-motion setting is ignored | decided; Pause moved and walk step timer removed by AK-D38 | AK-D13, AK-D38 |
+| AK-D23 | Page motion always runs, the OS reduced-motion setting is ignored | decided; Pause moved and walk step timer removed by AK-D38; extended to UI animations by AK-D50 | AK-D13, AK-D38, AK-D50 |
 | AK-D24 | Renderer places arrow ends on nodes as centred, spread ports | decided | AK-D3, AK-D12, AK-D28 |
 | AK-D25 | Dashed pattern stretched to fit the line | lesson | AK-D24 |
 | AK-D26 | March animation starts from offset 0 | lesson | AK-D25 |
@@ -47,8 +47,27 @@ code_ref: "uncommitted"
 | AK-D35 | A link-only source edit is reconciled by comparison, then stamped | decided | AK-D16, AK-D18 |
 | AK-D36 | The chip row scrolls sideways past about five flows | lesson; threshold changed by AK-D38 | AK-D29, AK-D38 |
 | AK-D37 | Labels and badges stayed put while routing moved their arrow | lesson | AK-D3, AK-D24, AK-D27, AK-D28 |
-| AK-D38 | Floating player, slim chip bar and vertical rail view | decided | AK-D13, AK-D23, AK-D36, AK-D39 |
-| AK-D39 | A blurred bar became the containing block of the fixed rail | lesson | AK-D38 |
+| AK-D38 | Floating player, slim chip bar and vertical rail view | decided; Note removed by AK-D40; rail switch and rail view replaced by AK-D46 | AK-D13, AK-D23, AK-D36, AK-D39, AK-D40, AK-D46 |
+| AK-D39 | A blurred bar became the containing block of the fixed rail | lesson | AK-D38, AK-D51 |
+| AK-D40 | Notes removed from the page | decided | AK-D13, AK-D38 |
+| AK-D41 | Chip number and name without a separator | decided | AK-D38 |
+| AK-D42 | Lucide SVG icons for every page control | decided | AK-D38 |
+| AK-D43 | Player widens to the screen for a caption of 5 or more lines | decided | AK-D38 |
+| AK-D44 | Scrubber shows a step counter, per-arrow ticks and takes arrow keys | decided | AK-D13, AK-D38 |
+| AK-D45 | Phone flow chips become one button with a list opening below it | decided | AK-D38, AK-D54 |
+| AK-D46 | Fit mode with zoom; the rail exists only in Fit | decided | AK-D38, AK-D55 |
+| AK-D47 | Download of the drawn picture and a neutral-arrows switch | decided; highlight settled by AK-D53, Neutral scope by AK-D58 | AK-D6, AK-D53, AK-D58 |
+| AK-D48 | Export fonts fetched in the browser at the first export and cached | decided; cache location in AK-D57 | AK-D5, AK-D47, AK-D57 |
+| AK-D49 | Panels as tabs on desktop and accordion on phone, designed on a board first | decided | AK-D17 |
+| AK-D50 | New UI animations also ignore reduced-motion | decided | AK-D23, AK-D56 |
+| AK-D51 | Shell regression tests in Playwright, outside the skill folder | decided | AK-D39 |
+| AK-D53 | A download keeps a pressed flow's highlight | decided | AK-Q8, AK-D47 |
+| AK-D54 | Phone player layout | decided | AK-Q9, AK-D45 |
+| AK-D55 | Fit mode on a phone | decided | AK-Q10, AK-D46 |
+| AK-D56 | Light UI animations | decided | AK-Q11, AK-D50 |
+| AK-D57 | Export font cache in Cache Storage | decided | AK-Q12, AK-D48 |
+| AK-D58 | Neutral switch greys the drawing only, not remembered | decided | AK-Q13, AK-D47 |
+| AK-D59 | Shell script written one statement per line | decided | AK-Q14, AK-D51 |
 
 ## Closed decisions
 
@@ -324,6 +343,151 @@ Closes AK-Q6.
 - Why it looked fine: the rule read as a style tweak, and the bug only shows with the rail switched on.
 - Fix: in the rail view `body.rail .chiprow{display:contents}` drops the slim bar's own box, so nothing between the chips and the viewport carries a filter; the shell states the reason on that line.
 - Breaks if ignored: any blur, filter or transform added to the chip bar again pulls the rail off the left edge.
+
+### AK-D40: The page has no Notes
+
+- Decision: remove the Note button `#nt`, the note form, the notes list, the `awsk-notes-<path>` storage key, the `pin` state and its Escape branch, and the note CSS from `assets/shell.html`. Owner, 2026-11-27.
+- Why: the owner removed the feature from the design review [user]; it is the only page layer with its own pointer capture and stored data, so the shell loses a state every other feature had to check [agent].
+- Breaks if ignored: `nbOn()` and the Escape handler keep checking a state no control can set.
+- Rejected: hiding the button and keeping the code (dead code that the next change has to read) [agent].
+
+### AK-D41: A chip shows its number and name with no separator
+
+- Decision: drop the `.chip .n::after` middle dot; the number and the name are separated by the chip gap only. Owner, 2026-11-27.
+- Why: the owner asked for the dot to go [user].
+- Breaks if ignored: n/a.
+
+### AK-D42: Every page control uses a Lucide SVG icon
+
+- Decision: replace the Unicode glyphs of the page controls (rail, Pause, Night, close, and every control added later) with inline SVG icons from Lucide, in one sprite in the shell; Back and Next move to Lucide too. The page carries the Lucide ISC notice, and the MIT notice for the Feather-derived icons it uses (for example `moon`, `download`, `zoom-in`, `zoom-out`, `x`), in a comment beside the sprite. Owner, 2026-11-27.
+- Why: the owner wants better icons across the app [user]; a Unicode glyph draws from whatever font the OS has, so it changes size and shape between machines, and Lucide's licence (ISC, plus MIT for icons derived from Feather) allows copying with the notice [agent].
+- Breaks if ignored: controls look different on each OS; an icon shipped without its notice breaks the licence.
+- Rejected: drawing the icons by hand (owner chose Lucide) [user].
+
+### AK-D43: The player widens to the screen when the caption reaches 5 lines
+
+- Decision: on a wide screen the floating player stays at its 980px width while the caption is under 5 lines; at 5 lines or more it widens to the full screen width less the edge gaps. The line count is measured from the rendered caption, again after fonts load, on resize and on every caption change. Owner, 2026-11-27.
+- Why: a long intro (785 characters on the Atlantic diagram) fills about 6 lines at 980px and covers the drawing [user].
+- Breaks if ignored: a long caption grows the player upward over the diagram.
+
+### AK-D44: The scrubber shows a step counter and one tick per arrow, and the arrow keys walk
+
+- Decision: show `h / N` beside the caption, draw one tick per arrow on the scrubber in its flow colour, and let Left and Right step back and forward when no field has focus; the tooltips name the keys. A first-visit hint is added only if the owner still finds the scrubber missed after seeing this. Owner, 2026-11-27.
+- Why: a first-time viewer does not notice the scrubber and misses the walk [user]; a counter and ticks make the bar read as a timeline without adding a layer [agent].
+- Breaks if ignored: the walk, the page's main feature, stays hidden from new viewers.
+- Rejected for now: a first-visit hint pointing at Next (one more layer; kept as the fallback) [user].
+
+### AK-D45: On a phone the flow chips become one button with a list that opens below it
+
+- Decision: on a phone the chip row is one button showing the pressed flow's colour and name; tapping it opens the list of All and every flow, with number and name, directly below the button. The freed row holds every page tool. Owner, 2026-11-27.
+- Why: the numbered squares hide the flow names and push tools out of the row [user]; a list that opens downward does not cover the floating player at the bottom [agent].
+- Breaks if ignored: phone viewers pick flows by number only, and tools stay cut.
+- Rejected: a bottom sheet (covers the player) [user].
+
+### AK-D46: Fit mode shows the whole diagram, with manual zoom; the rail exists only in Fit
+
+- Decision: a Fit control hides the header, the hint and the panels, moves the flow chips to the left rail, and scales the diagram so all of it fits the viewport; the floating player stays. Zoom in, zoom out and a zoom level let the viewer choose any scale, and Fit returns to the whole diagram. The separate rail switch `#railbtn` and the rail as a second view are removed. Owner, 2026-11-27.
+- Why: a tall or wide diagram never fits on screen, and walking arrows is the main use when presenting [user]; one rail tied to Fit leaves two layouts to test instead of four combinations, and the rail combination is where AK-D39 broke [agent].
+- Breaks if ignored: a large diagram can only be read in parts; a rail kept as its own switch doubles the layouts every later change must be checked in.
+- Rejected: the rail as a separate view (AK-D38; owner folded it into Fit) [user]; Fit without the player (walking is the presenting use) [user].
+
+### AK-D47: The page downloads the drawn picture, and a switch turns all arrows neutral
+
+- Decision: a Download control saves the diagram as SVG, PNG or WebP, built in the browser from the page's SVG with no server. The picture carries every arrow, no packets, no hover or walk state, no card, and follows the page switches as shown, including Night. A Neutral switch on the page draws every flow arrow, badge and label in the plain-arrow grey, and a download taken while it is on is neutral. Owner, 2026-11-27.
+- Why: a picture sent outside the page has no chips, so flow colours carry no meaning there, and the owner wants the download to be what the screen shows [user].
+- Breaks if ignored: shared pictures carry colours nobody can decode, or a download differs from the screen the viewer approved.
+- Rejected: neutral as a choice inside the Download menu (owner wants a switch and a download of what is shown) [user].
+- Settled later: a pressed flow's highlight stays in the picture (AK-D53); Neutral greys the drawing only (AK-D58).
+
+### AK-D48: Export fonts are fetched in the browser at the first export and cached
+
+- Decision: the PNG and WebP exports embed IBM Plex fetched from Google Fonts in the browser when the viewer first exports, kept in a cache so later exports do not download again; no font file is stored in this repository or in a rendered page; without a network the export falls back to the system font. Owner, 2026-11-27.
+- Why: an SVG drawn onto a canvas cannot load an external font, so without embedding the picture uses a fallback font and labels change width [agent]; shipping the fonts would bring back the 1MB pages AK-D5 rejected [user]. Measured 2026-11-27: the Latin subset is one variable file for Plex Sans (45,712 bytes, every weight) and one for Plex Mono 500 (14,904 bytes); Google Fonts sends `Access-Control-Allow-Origin: *` on the CSS and the files, and the files carry `max-age=31536000` [agent].
+- Breaks if ignored: exported labels render wider than on screen and may overflow their boxes.
+- Rejected: fonts packed in the repository or the page (AK-D5) [user].
+- Settled later: the cache location (AK-D57).
+
+### AK-D49: Panels show as tabs under the diagram on desktop and as an accordion on a phone, designed on a board first
+
+- Decision: the panels under the diagram become tabs on a wide screen and stay an accordion on a phone. Their new shapes are drafted on the frontdoor design board for the owner to review before any code, and this work starts after the export phase. Owner, 2026-11-27.
+- Why: today's panels are lists that read as walls of text, and the owner wants to see options before choosing [user].
+- Breaks if ignored: panel shapes are built before the owner has seen them and redone.
+- Rejected: building the panel kinds now from the agent's proposal (flows, status, table, compare, with node references) [user].
+
+### AK-D50: New UI animations also run when the OS asks for reduced motion
+
+- Decision: every UI animation added to the shell runs whatever `prefers-reduced-motion` says, as the diagram motion does (AK-D23). Owner, 2026-11-27.
+- Why: one rule for all motion keeps the page the same on every machine [user].
+- Breaks if ignored: a page half follows the OS setting and looks different from the author's screenshot again.
+- Rejected: honouring `prefers-reduced-motion` for UI animation only (two rules for one page) [user].
+
+### AK-D51: The shell has a regression suite in Playwright, kept outside the skill folder
+
+- Decision: browser tests for the shell live under `tests/` at the repository root and run with `uv run --with playwright`; they render the sample specs and check every shell feature at desktop and phone widths, with no page error and no sideways scroll. They are written against the current shell before any shell change. Owner, 2026-11-27.
+- Why: the AK-D39 break came from a line that looked dead and was only visible with the rail on, which a test of the rail position catches [agent]; outside `awsketch/` the tests never ship with the skill, and the renderer keeps its stdlib-only rule [agent].
+- Breaks if ignored: a change for one feature breaks another and only a screenshot review catches it.
+
+### AK-D53: A download keeps a pressed flow's highlight
+
+Closes AK-Q8.
+
+- Decision: when a flow is pressed, the downloaded picture shows it highlighted and the other flows dimmed, as on screen; the walk step, hover, the card and packets are never in the picture. Owner, 2026-11-28.
+- Why: the viewer decides what the picture shows, so one flow can be sent as its own picture [user]. AK-D47 asked for the screen as shown and also for no interaction state, and a pressed flow is both [agent].
+- Breaks if ignored: a picture of one flow cannot be made, or a walk step half-way through ends up in a picture sent outside.
+- Rejected: always the overview with every arrow at full strength (takes the choice away from the viewer) [user].
+
+### AK-D54: The phone player puts the caption on its own row above the controls
+
+Closes AK-Q9.
+
+- Decision: on a phone the caption fills a full-width row (tap to open, as now); below it one row holds Back, the scrubber with its step counter, and Next, the buttons 36px; reviewed on screen in AK-P21. Owner, 2026-11-28.
+- Why: today Back and Next hold fixed columns on both sides of a 2-line caption, wasting width [user].
+- Breaks if ignored: the caption keeps a narrow middle column and wraps into more lines.
+
+### AK-D55: On a phone Fit scales the diagram to the screen width
+
+Closes AK-Q10.
+
+- Decision: on a phone Fit scales the diagram to the screen width, the flow list button stays at the top, and manual zoom is the browser's pinch plus the zoom buttons; there is no rail on a phone. Owner, 2026-11-28.
+- Why: the rail is wide-screen only, and a 1100-wide sheet fitted whole to a 375 screen shrinks labels to about a third [agent].
+- Breaks if ignored: a phone Fit that fits both dimensions makes labels unreadable, or a rail takes width the phone does not have.
+
+### AK-D56: The light UI animations
+
+Closes AK-Q11.
+
+- Decision: the card fades and scales in over 150 ms, the caption cross-fades on a step change, the phone flow list slides open over 180 ms, panel tabs fade, Fit eases over 200 ms; no load animation, bounce or parallax; durations are CSS tokens; they run whatever the OS motion setting (AK-D50) and are reviewed on screen in AK-P25. Owner, 2026-11-28.
+- Why: the owner wants light motion that does not cost usability [user]; each animation marks a change of state the viewer caused, and nothing moves on its own [agent].
+- Breaks if ignored: motion added per feature drifts in speed and style, or decorative motion slows the page down.
+- Rejected: a load animation, bounce, parallax (motion with no state change behind it) [agent].
+
+### AK-D57: Export fonts are cached in Cache Storage, keyed by the font file URL
+
+Closes AK-Q12.
+
+- Decision: the export keeps each fetched font response in Cache Storage under the font file URL, so a new Google Fonts version is fetched once and replaces the old one; where `caches` is missing or throws, the fonts are kept in memory for the page load. Owner, 2026-11-28.
+- Why: measured 2026-11-28 in Chrome and Edge under Playwright on a `file://` page: `isSecureContext` is true, `caches.open` works, and a second page load in the same profile found the cached Plex Sans file (45,712 bytes) with no request; an SVG built as a Blob and drawn onto a canvas without the font measured 357 wide for a test label and 367 with the font embedded as a data URL, so embedding takes effect; the canvas is not tainted and encodes PNG and WebP [agent].
+- Breaks if ignored: every export downloads the fonts again, or an export with no network loses fonts it had already fetched.
+- Rejected: memory only (downloads again on each page load) [agent]; `localStorage` as base64 (about 80KB of string in a store other pages share) [agent].
+- Not verified: Firefox, and a published Artifact page.
+
+### AK-D58: Neutral greys the drawing only and is not remembered
+
+Closes AK-Q13.
+
+- Decision: the Neutral switch greys every flow arrow, badge and label in the drawing; chips, scrubber ticks and the caption keep their flow colours; the switch starts off on every page load. Owner, 2026-11-28.
+- Why: a viewer still picks a flow by colour while preparing a picture [agent]; a page that opens grey with no visible reason reads as broken [agent].
+- Breaks if ignored: with grey chips the viewer cannot tell flows apart while choosing what to export.
+- Rejected: remembering Neutral like Night (a page could open grey) [agent].
+
+### AK-D59: The shell script is written one statement per line
+
+Closes AK-Q14.
+
+- Decision: in AK-P18, right after the suite passes on the current shell, the script in `assets/shell.html` is rewritten with one statement per line and indentation, nothing else, as its own commit; later edits keep that form. Owner, 2026-11-28.
+- Why: the script packed several statements on one line, for example the whole `spot()` function on one line, so an edit anchored on text inside the line is easy to misplace and a one-word change shows the whole line in a diff [agent].
+- Cost: the script grows from about 130 to an estimated 300 to 350 lines, and a rendered page no longer matches the previous page byte for byte, so AK-P18 compares the suite results and screenshots instead [agent].
+- Breaks if ignored: edits to one statement keep landing beside it on the same line, and reviews of shell changes read whole functions to find one change.
 
 ## Open questions
 

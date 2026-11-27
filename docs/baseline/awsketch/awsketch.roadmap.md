@@ -3,8 +3,8 @@ baseline_schema: "3.0"
 pack: "awsketch"
 document: "roadmap"
 status: "active"
-updated: "2026-11-13"
-code_ref: "uncommitted"
+updated: "2026-11-28"
+code_ref: "cfdd6a6"
 ---
 
 # awsketch - Roadmap
@@ -30,10 +30,18 @@ code_ref: "uncommitted"
 | AK-P15 | One folder per diagram | AK-P7 | complete |
 | AK-P16 | Labels and badges follow routed arrows | AK-P13 | complete |
 | AK-P17 | Floating player and two chip views | AK-P9 | complete |
+| AK-P18 | Shell regression suite and source layout | AK-P17 | planned |
+| AK-P19 | Notes removed, chip text, Lucide icons | AK-P18 | planned |
+| AK-P20 | Desktop player width and scrubber | AK-P19 | planned |
+| AK-P21 | Phone flow list and player | AK-P19 | planned |
+| AK-P22 | Fit mode and zoom | AK-P20, AK-P21 | planned |
+| AK-P23 | Download and neutral arrows | AK-P22 | planned |
+| AK-P24 | Panels as tabs and accordion | AK-P23 | planned |
+| AK-P25 | Light UI animations | AK-P24 | planned |
 
 ## Next action
 
-All phases (AK-P1 to AK-P17) are complete. Planned by the owner: optimise the shell code, then re-create the diagrams as a regression test of AK-P17. The `README.md` screenshots and their alt text still show the AK-P9 bar with Play and the phone drawer. Optional follow-up: the two sample specs now carry layout warnings from AK-D28 (warnings for crowded or covered drawing) and could be re-laid; the AWS icon terms text is still unverified (AK-D7, public repo with redistributed icons).
+AK-P18 can start: the regression suite is written and passes against the current shell before any shell change, then the shell is cut into feature sections in its one file. The script is then rewritten one statement per line in its own commit (AK-D59). AK-P19 to AK-P25 follow in order; AK-P24 starts with a design board for the owner, no code. Still open from before: the `README.md` screenshots and their alt text still show the AK-P9 bar with Play and the phone drawer; the two sample specs carry layout warnings from AK-D28 (warnings for crowded or covered drawing) and could be re-laid; the AWS icon terms text is still unverified (AK-D7, public repo with redistributed icons).
 
 ## AK-P1: Phase 1 - Repo scaffold
 
@@ -174,6 +182,55 @@ All phases (AK-P1 to AK-P17) are complete. Planned by the owner: optimise the sh
 - Status: complete.
 - Evidence: the shell was rebuilt from the reviewed example by putting each `{{slot}}` back where `render.py` had filled it in the committed page; a re-render differed from the reviewed page only in the indentation of five chip lines. In Edge under Playwright: at 1440x900 and 1100x800 the slim bar is 1064 wide with no sideways scroll and the player sits at y 820 to 884; in the rail view the switch is at (16, 16), the chips at y 276 to 644 and Note, Pause, Night at y 736 to 884; Pause sets `body.still`; the switch returns to the slim bar; the Tab order is All, 1 to 6, switch, Note, Pause, Night; at 390 the page has no sideways scroll and the chip bar is 366 wide; Night with the rail was checked on a screenshot; 0 page errors.
 - Risk: below about 650px of height the rail chips overlap Note; no touch device or screen reader was used; the `README.md` screenshots are out of date.
+
+## AK-P18: Phase 18 - Shell regression suite and source layout
+
+- Deliver: `tests/` at the repository root with a Playwright suite run by `uv run --with playwright` (AK-D51), rendering `diagrams/ecommerce-on-aws/`, the 9-flow Atlantic spec and a spec with plain arrows; one scenario per shell feature: chips, Back / Next / scrubber, hover neighbourhood, card with Tab and Escape, Pause, Night, rail at the left edge, phone at 390. Then `assets/shell.html` cut into feature sections with read/write headers and a reason comment on every guard line, kept as one file, and the script rewritten one statement per line in its own commit (AK-D59).
+- Acceptance: the suite passes on the current shell first; after the layout change and any reformatting the suite still passes, every sample page shows pixel-identical screenshots at 1440x900 and 390x800, and with no layout change every sample page renders byte-identical to the page from the current shell; 0 page errors, no sideways scroll.
+- Status: planned.
+
+## AK-P19: Phase 19 - Notes removed, chip text, Lucide icons
+
+- Deliver: Notes removed (AK-D40); no dot between chip number and name (AK-D41); a Lucide sprite with its licence notices for every control (AK-D42); `SKILL.md`, `layout-rules.md` and `sourcecode` updated.
+- Acceptance: no `#nt`, `.note`, `nform`, `awsk-notes` or `pin` left in the shell or a rendered page; no Unicode control glyph left; the suite passes with the note scenario removed.
+- Status: planned.
+
+## AK-P20: Phase 20 - Desktop player width and scrubber
+
+- Deliver: the caption-length width rule (AK-D43); step counter, per-arrow ticks and Left / Right keys (AK-D44).
+- Acceptance: on the Atlantic page the intro widens the player and a 2-line flow caption returns it to 980px, at 1440 and 1100 wide; ticks match the arrow count of the pressed flow; the owner reviews whether a first-visit hint is still needed.
+- Status: planned.
+
+## AK-P21: Phase 21 - Phone flow list and player
+
+- Deliver: the flow button and its list below it, the freed tool row (AK-D45); the caption on its own row above Back, the scrubber with its counter and Next (AK-D54).
+- Acceptance: at 390 the list shows All and 9 named flows of the Atlantic page, opens below the button, never covers the player, closes on a pick, outside tap and Escape; every tool fits the row.
+- Status: planned.
+
+## AK-P22: Phase 22 - Fit mode and zoom
+
+- Deliver: Fit, zoom in, zoom out and a zoom level (AK-D46); `#railbtn` and the separate rail view removed; on a phone Fit to the screen width with pinch and the zoom buttons (AK-D55).
+- Acceptance: at 1440x900 and 1280x600 Fit shows the whole Atlantic diagram with no scroll and the rail at the left edge; the card opens next to its node at any zoom; the walk runs in Fit; leaving Fit restores the page.
+- Status: planned.
+
+## AK-P23: Phase 23 - Download and neutral arrows
+
+- Deliver: Download as SVG, PNG and WebP of the picture as shown, and the Neutral switch (AK-D47); a pressed flow kept highlighted in the picture (AK-D53); Neutral greying the drawing only, off on every load (AK-D58); export fonts fetched at the first export (AK-D48) and kept in Cache Storage (AK-D57).
+- Acceptance: each format opens in a browser and an image viewer with Plex labels; a second export makes no font request; offline export completes with the system font; Neutral and Night are visible in the picture.
+- Status: planned.
+- Risk: Safari has no WebP encoder for a canvas, so the WebP choice is hidden where unsupported; on a `file://` page Chrome and Edge draw the exported SVG onto a canvas, encode PNG and WebP, fetch the fonts and keep them in Cache Storage (measured 2026-11-28, AK-D57), but Firefox and a published Artifact page were not tested, and an Artifact's content security policy may block the font fetch, which then falls back to the system font.
+
+## AK-P24: Phase 24 - Panels as tabs and accordion
+
+- Deliver: panel variants on the frontdoor design board for the owner, then the chosen panels as tabs on desktop and an accordion on a phone (AK-D49).
+- Acceptance: the owner picks from the board before code; existing specs without the new fields render as now.
+- Status: planned.
+
+## AK-P25: Phase 25 - Light UI animations
+
+- Deliver: the animations of AK-D56, running whatever the OS motion setting (AK-D50).
+- Acceptance: the owner reviews them on screen; the suite passes.
+- Status: planned.
 
 ## Risks
 

@@ -3,8 +3,8 @@ baseline_schema: "3.0"
 pack: "awsketch"
 document: "introduction"
 status: "active"
-updated: "2026-11-13"
-code_ref: "uncommitted"
+updated: "2026-11-27"
+code_ref: "cfdd6a6"
 ---
 
 # awsketch - Introduction
@@ -25,6 +25,7 @@ Out of scope: auto-layout, non-AWS cloud icon sets, committing anything without 
 | Skill code | built: renderer, validator, page shell, icon library, importer, instructions, references |
 | Install | repo-scoped directory junction, machine-local |
 | Records mode | built: `references/records.md`, `scripts/records.py`; first record set is a 26-node platform diagram drawn from six baseline packs (AK-D16) |
+| Shell rework | planned as AK-P18 to AK-P25 from the owner's design review of the Atlantic page; not started |
 
 ## Page anatomy
 

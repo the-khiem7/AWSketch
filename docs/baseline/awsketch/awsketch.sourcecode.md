@@ -3,8 +3,8 @@ baseline_schema: "3.0"
 pack: "awsketch"
 document: "sourcecode"
 status: "active"
-updated: "2026-11-13"
-code_ref: "uncommitted"
+updated: "2026-11-27"
+code_ref: "cfdd6a6"
 ---
 
 # awsketch - Source Code
