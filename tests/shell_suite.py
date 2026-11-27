@@ -461,6 +461,38 @@ def sc_night(e):
     check(not cls(pg, "body", "night"), "Night came back after reload although turned off")
 
 
+def sc_icons(e):
+    pg = e.open()
+    ids = clickable_nodes(pg)
+    check(bool(ids), "no clickable node to open the card")
+    ev(pg, "id=>document.querySelector('.node[data-id=\"'+CSS.escape(id)+'\"]').dispatchEvent(new MouseEvent('click',{bubbles:true}))", ids[0])
+    check(not ev(pg, "document.querySelector('#pop').hidden"), "card did not open")
+    # every control button of the chip bar tools, the player and the card holds a Lucide symbol that exists in the page
+    rows = ev(pg, """()=>[...document.querySelectorAll('.tools button, #bar button, #pop button')].map(b=>{
+      const u=b.querySelector('svg use'),h=u&&u.getAttribute('href');
+      return {id:b.id||b.className,href:h,found:!!(h&&h.startsWith('#i-')&&document.querySelector('svg symbol'+h)),text:b.textContent.trim()}})""")
+    check(len(rows) == 6, f"expected 6 control buttons, found {len(rows)}: {rows}")
+    for r in rows:
+        check(r["found"], f"{r['id']}: no svg use resolving to a symbol ({r['href']})")
+        check(r["text"] == "", f"{r['id']}: control still holds text {r['text']!r}")
+    syms = ev(pg, "[...document.querySelectorAll('body > svg > symbol')].map(s=>s.id)")
+    used = {r["href"][1:] for r in rows} | {"i-play"}
+    check(set(syms) == used, f"sprite symbols {sorted(syms)} differ from the symbols used {sorted(used)}")
+    # Pause swaps its icon with the state
+    href = lambda: ev(pg, "document.querySelector('#motion use').getAttribute('href')")
+    check(href() == "#i-pause", "Pause shows the wrong icon while motion runs")
+    pg.locator("#motion").click()
+    check(href() == "#i-play", "Pause does not show the play icon while paused")
+    pg.locator("#motion").click()
+    check(href() == "#i-pause", "pause icon not restored")
+    # no Unicode control glyph or dot in the page source
+    src = e.spec["html"].read_text(encoding="utf-8")
+    for bad in ("&#8645;", "&#10074;", "&#9790;", "&#9998;", "\u21c5", "\u275a", "\u263e", "\u270e", "\u00b7", "\\00B7", "\u00d7"):
+        check(bad not in src, f"old control glyph {bad!r} still in the page")
+    check(".n::after" not in src, "chip dot rule still in the page")
+    check(src.count("Copyright (c) 2026 Lucide Icons and Contributors") == 1, "Lucide licence text missing or repeated")
+
+
 def sc_rail(e):
     pg = e.open(1440, 900)
     chips = ev(pg, "[...document.querySelectorAll('.chip')].map(c=>c.id)")
@@ -663,7 +695,7 @@ def sc_errors(e):
 
 SCENARIOS = [
     ("chips", sc_chips), ("walk", sc_walk), ("hover", sc_hover), ("card", sc_card), ("pause", sc_pause),
-    ("night", sc_night), ("rail", sc_rail), ("plain", sc_plain), ("phone", sc_phone),
+    ("night", sc_night), ("icons", sc_icons), ("rail", sc_rail), ("plain", sc_plain), ("phone", sc_phone),
     ("errors", sc_errors),
 ]
 

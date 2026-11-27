@@ -73,6 +73,8 @@ Leave a gutter of at least 14 units between neighbouring columns; flows run in t
 ## Chip row
 
 - The slim chip bar under the title scrolls sideways when the flows do not fit; six flows with short names fit at 1100px. Order `flows` so the most important come first.
+- Each chip reads as the flow number and the flow name, for example `1 Customer web`, in the flow colour; the two are separated only by the chip's gap, with no dot or other separator. Keep the label short, because the number already says which flow it is.
+- Every control on the page (rail switch, Pause and Play, Night, Back, Next, the card close button) is an inline Lucide icon (ISC licence, with Feather icons under MIT), never a Unicode glyph or text character. The shell holds one hidden sprite of only the symbols it uses and the licence text in an HTML comment above it; keep both when editing the shell. Each button keeps its `aria-label` and `aria-pressed` because the icon is decorative.
 
 ## Palette
 
