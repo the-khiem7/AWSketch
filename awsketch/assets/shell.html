@@ -240,132 +240,427 @@ body.night .poolbox{fill:transparent}
 <script>
 const D = {{detail_map}};
 {
-const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
-const phone=matchMedia('(max-width:700px)');
-const NS='http://www.w3.org/2000/svg',bar=$('#bar'),sheet=$('.sheet'),svg=sheet.querySelector('svg'),cap=$('#cap'),intro=cap.textContent;
-const pv=$('#pv'),nx=$('#nx'),mo=$('#motion'),rg=$('#scrub'),hopEl=$('#hop'),nt=$('#nt'),nn=$('#neon'),rl=$('#railbtn'),cb=$('#chipbar');
-const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-const nodesOf=id=>$$(`.node[data-id="${CSS.escape(id)}"]`);
-const nm=(id,g)=>id&&D[id]?D[id][0]:g?`the ${g} boundary`:'outside the diagram';
-const FLOWS=$$('details ol li').map(li=>li.innerHTML),FIDS=$$('.chip').map(c=>c.dataset.f).filter(Boolean),FNAME={};
-const EDGES=$$('path.flow').map(p=>({p,f:[...p.classList].find(c=>c.startsWith('f-')).slice(2),a:p.dataset.from,z:p.dataset.to,ag:p.dataset.fromGroup,zg:p.dataset.toGroup}));
-$$('.flow').forEach(el=>{const f=[...el.classList].find(c=>c.startsWith('f-'));if(f)el.style.color=`var(--${f.slice(2)})`});
-$$('.chip').forEach(c=>{const i=c.querySelector('i');if(i)c.style.setProperty('--c',i.style.background);if(c.dataset.f)FNAME[c.dataset.f]=c.querySelector('.t').textContent});
-new ResizeObserver(()=>document.documentElement.style.setProperty('--dh',bar.offsetHeight+'px')).observe(bar);
+  const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+  const phone=matchMedia('(max-width:700px)');
+  const NS='http://www.w3.org/2000/svg',bar=$('#bar'),sheet=$('.sheet'),svg=sheet.querySelector('svg'),cap=$('#cap'),intro=cap.textContent;
+  const pv=$('#pv'),nx=$('#nx'),mo=$('#motion'),rg=$('#scrub'),hopEl=$('#hop'),nt=$('#nt'),nn=$('#neon'),rl=$('#railbtn'),cb=$('#chipbar');
+  const store={get(k){
+    try{return localStorage.getItem(k)}catch(e){return null}
+  },
+  set(k,v){
+    try{localStorage.setItem(k,v)}catch(e){}
+  }};
+  const nodesOf=id=>$$(`.node[data-id="${CSS.escape(id)}"]`);
+  const nm=(id,g)=>id&&D[id]?D[id][0]:g?`the ${g} boundary`:'outside the diagram';
+  const FLOWS=$$('details ol li').map(li=>li.innerHTML),FIDS=$$('.chip').map(c=>c.dataset.f).filter(Boolean),FNAME={};
+  const EDGES=$$('path.flow').map(p=>({p,f:[...p.classList].find(c=>c.startsWith('f-')).slice(2),a:p.dataset.from,z:p.dataset.to,ag:p.dataset.fromGroup,zg:p.dataset.toGroup}));
+  $$('.flow').forEach(el=>{
+    const f=[...el.classList].find(c=>c.startsWith('f-'));
+    if(f)el.style.color=`var(--${f.slice(2)})`
+  });
+  $$('.chip').forEach(c=>{
+    const i=c.querySelector('i');
+    if(i)c.style.setProperty('--c',i.style.background);
+    if(c.dataset.f)FNAME[c.dataset.f]=c.querySelector('.t').textContent
+  });
+  new ResizeObserver(()=>document.documentElement.style.setProperty('--dh',bar.offsetHeight+'px')).observe(bar);
 
-// packets along arrows
-function traffic(list){svg.querySelectorAll('.pkt').forEach(x=>x.remove());
-  list.forEach((e,i)=>{const L=e.p.getTotalLength(),dur=Math.max(.8,L/240),k=list.length>1?2:3;
-    for(let j=0;j<k;j++){const c=document.createElementNS(NS,'circle');c.setAttribute('r',5);c.setAttribute('class','pkt');c.setAttribute('fill',`var(--${e.f})`);c.style.color=`var(--${e.f})`;
-      const a=document.createElementNS(NS,'animateMotion');a.setAttribute('dur',dur+'s');a.setAttribute('repeatCount','indefinite');a.setAttribute('begin',(svg.getCurrentTime()+i*.2+j*dur/k)+'s');a.setAttribute('path',e.p.getAttribute('d'));c.append(a);svg.append(c)}})}
+  // packets along arrows
+  function traffic(list){
+    svg.querySelectorAll('.pkt').forEach(x=>x.remove());
+    list.forEach((e,i)=>{
+      const L=e.p.getTotalLength(),dur=Math.max(.8,L/240),k=list.length>1?2:3;
+      for(let j=0;j<k;j++){
+        const c=document.createElementNS(NS,'circle');
+        c.setAttribute('r',5);
+        c.setAttribute('class','pkt');
+        c.setAttribute('fill',`var(--${e.f})`);
+        c.style.color=`var(--${e.f})`;
+        const a=document.createElementNS(NS,'animateMotion');
+        a.setAttribute('dur',dur+'s');
+        a.setAttribute('repeatCount','indefinite');
+        a.setAttribute('begin',(svg.getCurrentTime()+i*.2+j*dur/k)+'s');
+        a.setAttribute('path',e.p.getAttribute('d'));
+        c.append(a);
+        svg.append(c)
+      }
+    })
+  }
 
-// flow selection and spotlight
-let flow='',walking=false,pin=false,hops=[],h=0;
-function spot(){$$('.flow.on').forEach(e=>e.classList.remove('on'));$$('.node.lit').forEach(n=>n.classList.remove('lit'));
-  EDGES.filter(e=>e.f===flow).forEach(e=>{e.p.classList.add('on');[e.a,e.z].forEach(x=>x&&nodesOf(x).forEach(n=>n.classList.add('lit')))})}
-function caption(){cap.classList.remove('open');if(phone.matches)cap.setAttribute('aria-expanded','false');
-  if(flow){cap.style.setProperty('--c',`var(--${flow})`);cap.innerHTML=FLOWS[FIDS.indexOf(flow)]||''}else{cap.style.setProperty('--c','var(--line)');cap.textContent=intro}}
-$$('.chip').forEach(c=>c.addEventListener('click',()=>{
-  $$('.chip').forEach(x=>x.setAttribute('aria-pressed',x===c?'true':'false'));
-  flow=c.dataset.f;if(flow)document.body.dataset.flow=flow;else delete document.body.dataset.flow;
-  spot();caption();overview();
-  if(phone.matches)c.scrollIntoView({inline:'center',block:'nearest',behavior:'smooth'})}));
+  // flow selection and spotlight
+  let flow='',walking=false,pin=false,hops=[],h=0;
+  function spot(){
+    $$('.flow.on').forEach(e=>e.classList.remove('on'));
+    $$('.node.lit').forEach(n=>n.classList.remove('lit'));
+    EDGES.filter(e=>e.f===flow).forEach(e=>{
+      e.p.classList.add('on');
+      [e.a,e.z].forEach(x=>x&&nodesOf(x).forEach(n=>n.classList.add('lit')))
+    })
+  }
+  function caption(){
+    cap.classList.remove('open');
+    if(phone.matches)cap.setAttribute('aria-expanded','false');
+    if(flow){
+      cap.style.setProperty('--c',`var(--${flow})`);
+      cap.innerHTML=FLOWS[FIDS.indexOf(flow)]||''
+    }else{
+      cap.style.setProperty('--c','var(--line)');
+      cap.textContent=intro
+    }
+  }
+  $$('.chip').forEach(c=>c.addEventListener('click',()=>{
+    $$('.chip').forEach(x=>x.setAttribute('aria-pressed',x===c?'true':'false'));
+    flow=c.dataset.f;
+    if(flow)document.body.dataset.flow=flow;
+    else delete document.body.dataset.flow;
+    spot();
+    caption();
+    overview();
+    if(phone.matches)c.scrollIntoView({inline:'center',block:'nearest',behavior:'smooth'})
+  }));
 
-// neighbourhood of a hovered or focused icon
-// size each label box from the rendered text, so the box fits whatever font loaded
-function fitLabels(){svg.querySelectorAll('.fl').forEach(g=>{const b=g.querySelector('text').getBBox(),r=g.querySelector('.flbox');
-  r.setAttribute('x',b.x-4);r.setAttribute('y',b.y-2);r.setAttribute('width',b.width+8);r.setAttribute('height',b.height+4);r.setAttribute('rx',4)})}
-fitLabels();if(document.fonts)document.fonts.ready.then(fitLabels);
-function nbOff(){sheet.classList.remove('nb');$$('.me,.near,.link').forEach(x=>x.classList.remove('me','near','link'))}
-function nbOn(n){if(walking||pin)return;nbOff();const id=n.dataset.id,mine=EDGES.filter(e=>e.a===id||e.z===id);if(!mine.length)return;
-  sheet.classList.add('nb');n.classList.add('me');mine.forEach(e=>{e.p.classList.add('link');svg.querySelectorAll(`.fl[data-e="${e.p.dataset.e}"],.badge[data-e="${e.p.dataset.e}"]`).forEach(t=>t.classList.add('link'));[e.a,e.z].forEach(x=>x&&nodesOf(x).forEach(m=>m.classList.add('near')))})}
+  // neighbourhood of a hovered or focused icon
+  // size each label box from the rendered text, so the box fits whatever font loaded
+  function fitLabels(){
+    svg.querySelectorAll('.fl').forEach(g=>{
+      const b=g.querySelector('text').getBBox(),r=g.querySelector('.flbox');
+      r.setAttribute('x',b.x-4);
+      r.setAttribute('y',b.y-2);
+      r.setAttribute('width',b.width+8);
+      r.setAttribute('height',b.height+4);
+      r.setAttribute('rx',4)
+    })
+  }
+  fitLabels();
+  if(document.fonts)document.fonts.ready.then(fitLabels);
+  function nbOff(){
+    sheet.classList.remove('nb');
+    $$('.me,.near,.link').forEach(x=>x.classList.remove('me','near','link'))
+  }
+  function nbOn(n){
+    if(walking||pin)return;
+    nbOff();
+    const id=n.dataset.id,mine=EDGES.filter(e=>e.a===id||e.z===id);
+    if(!mine.length)return;
+    sheet.classList.add('nb');
+    n.classList.add('me');
+    mine.forEach(e=>{
+      e.p.classList.add('link');
+      svg.querySelectorAll(`.fl[data-e="${e.p.dataset.e}"],.badge[data-e="${e.p.dataset.e}"]`).forEach(t=>t.classList.add('link'));
+      [e.a,e.z].forEach(x=>x&&nodesOf(x).forEach(m=>m.classList.add('near')))
+    })
+  }
 
-// timeline: step 0 is the overview, steps 1..N walk the arrows of the pressed flow (or all of them)
-function overview(){walking=false;sheet.classList.remove('walk');$$('.past,.now,.seen,.off').forEach(x=>x.classList.remove('past','now','seen','off'));
-  hops=flow?EDGES.filter(e=>e.f===flow):EDGES.slice();rg.max=hops.length;rg.value=0;rg.style.setProperty('--c',flow?`var(--${flow})`:'var(--muted)');
-  rg.setAttribute('aria-valuetext','Overview, all arrows shown');pv.disabled=true;nx.disabled=!hops.length;traffic(EDGES.filter(e=>e.f===flow))}
-function paint(){walking=true;sheet.classList.add('walk');nbOff();const seen=new Set(),reached=new Set();
-  EDGES.forEach(e=>{const i=hops.indexOf(e);e.p.classList.toggle('past',i>=0&&i<h);e.p.classList.toggle('now',i===h);if(i>=0&&i<=h){seen.add(e.f);[e.a,e.z].forEach(x=>x&&reached.add(x))}});
-  $$('.flow:not(path)').forEach(t=>t.classList.toggle('seen',[...t.classList].some(c=>c.startsWith('f-')&&seen.has(c.slice(2)))));
-  $$('.node').forEach(n=>n.classList.toggle('off',!reached.has(n.dataset.id)));
-  const e=hops[h],text=`Arrow ${h+1} of ${hops.length}: ${nm(e.a,e.ag)} → ${nm(e.z,e.zg)}`+(flow?'':` (${FNAME[e.f]||e.f})`);
-  hopEl.textContent=text;rg.value=h+1;rg.setAttribute('aria-valuetext',text);rg.style.setProperty('--c',`var(--${e.f})`);
-  pv.disabled=false;nx.disabled=h>=hops.length-1;traffic([e]);setTimeout(follow,30)}
-function follow(){if(!phone.matches||!walking||!hops[h])return;const r=hops[h].p.getBoundingClientRect(),s=sheet.getBoundingClientRect(),b=bar.getBoundingClientRect();
-  sheet.scrollBy({left:(r.left+r.width/2)-(s.left+s.width/2),behavior:'smooth'});
-  const top=cb.getBoundingClientRect().bottom+8,bot=b.top-12;if(r.top<top||r.bottom>bot)scrollBy({top:r.top-top-Math.max(0,(bot-top-r.height)/2),behavior:'smooth'})}
-nx.onclick=()=>{h=walking?h+1:0;paint()};
-pv.onclick=()=>{if(h<=0){overview();return}h--;paint()};
-rg.oninput=()=>{const v=+rg.value;if(v===0){overview();return}h=v-1;paint()};
+  // timeline: step 0 is the overview, steps 1..N walk the arrows of the pressed flow (or all of them)
+  function overview(){
+    walking=false;
+    sheet.classList.remove('walk');
+    $$('.past,.now,.seen,.off').forEach(x=>x.classList.remove('past','now','seen','off'));
+    hops=flow?EDGES.filter(e=>e.f===flow):EDGES.slice();
+    rg.max=hops.length;
+    rg.value=0;
+    rg.style.setProperty('--c',flow?`var(--${flow})`:'var(--muted)');
+    rg.setAttribute('aria-valuetext','Overview, all arrows shown');
+    pv.disabled=true;
+    nx.disabled=!hops.length;
+    traffic(EDGES.filter(e=>e.f===flow))
+  }
+  function paint(){
+    walking=true;
+    sheet.classList.add('walk');
+    nbOff();
+    const seen=new Set(),reached=new Set();
+    EDGES.forEach(e=>{
+      const i=hops.indexOf(e);
+      e.p.classList.toggle('past',i>=0&&i<h);
+      e.p.classList.toggle('now',i===h);
+      if(i>=0&&i<=h){
+        seen.add(e.f);
+        [e.a,e.z].forEach(x=>x&&reached.add(x))
+      }
+    });
+    $$('.flow:not(path)').forEach(t=>t.classList.toggle('seen',[...t.classList].some(c=>c.startsWith('f-')&&seen.has(c.slice(2)))));
+    $$('.node').forEach(n=>n.classList.toggle('off',!reached.has(n.dataset.id)));
+    const e=hops[h],text=`Arrow ${h+1} of ${hops.length}: ${nm(e.a,e.ag)} → ${nm(e.z,e.zg)}`+(flow?'':` (${FNAME[e.f]||e.f})`);
+    hopEl.textContent=text;
+    rg.value=h+1;
+    rg.setAttribute('aria-valuetext',text);
+    rg.style.setProperty('--c',`var(--${e.f})`);
+    pv.disabled=false;
+    nx.disabled=h>=hops.length-1;
+    traffic([e]);
+    setTimeout(follow,30)
+  }
+  function follow(){
+    if(!phone.matches||!walking||!hops[h])return;
+    const r=hops[h].p.getBoundingClientRect(),s=sheet.getBoundingClientRect(),b=bar.getBoundingClientRect();
+    sheet.scrollBy({left:(r.left+r.width/2)-(s.left+s.width/2),behavior:'smooth'});
+    const top=cb.getBoundingClientRect().bottom+8,bot=b.top-12;
+    if(r.top<top||r.bottom>bot)scrollBy({top:r.top-top-Math.max(0,(bot-top-r.height)/2),behavior:'smooth'})
+  }
+  nx.onclick=()=>{
+    h=walking?h+1:0;
+    paint()
+  };
+  pv.onclick=()=>{
+    if(h<=0){
+      overview();
+      return
+    }
+    h--;
+    paint()
+  };
+  rg.oninput=()=>{
+    const v=+rg.value;
+    if(v===0){
+      overview();
+      return
+    }
+    h=v-1;
+    paint()
+  };
 
-// one switch for dashes and packets (WCAG 2.2.2); motion always starts on, the switch is the only way to stop it
-mo.onclick=()=>{const on=!document.body.classList.contains('still');document.body.classList.toggle('still',on);mo.setAttribute('aria-pressed',on);on?svg.pauseAnimations():svg.unpauseAnimations()};
+  // one switch for dashes and packets (WCAG 2.2.2); motion always starts on, the switch is the only way to stop it
+  mo.onclick=()=>{
+    const on=!document.body.classList.contains('still');
+    document.body.classList.toggle('still',on);
+    mo.setAttribute('aria-pressed',on);
+    on?svg.pauseAnimations():svg.unpauseAnimations()
+  };
 
-// service card
-const pop=document.createElement('div');pop.id='pop';pop.hidden=true;pop.setAttribute('role','dialog');pop.setAttribute('aria-labelledby','pop-h');
-pop.innerHTML='<button type="button" class="x" aria-label="Close detail">×</button><section id="detail"><h2 id="pop-h"></h2><div class="aws"></div><p></p></section>';sheet.append(pop);
-let last=null;
-function closePop(){pop.hidden=true;$$('.node.sel').forEach(n=>n.classList.remove('sel'));if(last)last.focus()}
-function openPop(n){const d=D[n.dataset.id];if(!d)return;last=n;$$('.node.sel').forEach(x=>x.classList.remove('sel'));nodesOf(n.dataset.id).forEach(x=>x.classList.add('sel'));
-  pop.querySelector('h2').textContent=d[0];pop.querySelector('.aws').textContent=d[1];pop.querySelector('p').textContent=d[2];pop.hidden=false;
-  const r=n.getBoundingClientRect(),s=sheet.getBoundingClientRect();let x=r.right-s.left+sheet.scrollLeft+8,y=r.top-s.top;
-  if(x+300>sheet.scrollWidth)x=r.left-s.left+sheet.scrollLeft-308;y=Math.min(y,sheet.scrollHeight-pop.offsetHeight-8);
-  pop.style.left=Math.max(8,x)+'px';pop.style.top=Math.max(8,y)+'px';pop.querySelector('.x').focus({preventScroll:true})}
-pop.querySelector('.x').onclick=closePop;
-pop.addEventListener('keydown',e=>{if(e.key==='Tab'){e.preventDefault();pop.querySelector('.x').focus()}});
-document.addEventListener('click',e=>{if(!pop.hidden&&!pop.contains(e.target)&&!e.target.closest('.node'))closePop()});
-$$('.node').forEach(n=>{n.addEventListener('click',()=>openPop(n));n.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openPop(n)}});
-  n.addEventListener('pointerenter',()=>nbOn(n));n.addEventListener('pointerleave',nbOff);n.addEventListener('focus',()=>nbOn(n));n.addEventListener('blur',nbOff)});
+  // service card
+  const pop=document.createElement('div');
+  pop.id='pop';
+  pop.hidden=true;
+  pop.setAttribute('role','dialog');
+  pop.setAttribute('aria-labelledby','pop-h');
+  pop.innerHTML='<button type="button" class="x" aria-label="Close detail">×</button><section id="detail"><h2 id="pop-h"></h2><div class="aws"></div><p></p></section>';
+  sheet.append(pop);
+  let last=null;
+  function closePop(){
+    pop.hidden=true;
+    $$('.node.sel').forEach(n=>n.classList.remove('sel'));
+    if(last)last.focus()
+  }
+  function openPop(n){
+    const d=D[n.dataset.id];
+    if(!d)return;
+    last=n;
+    $$('.node.sel').forEach(x=>x.classList.remove('sel'));
+    nodesOf(n.dataset.id).forEach(x=>x.classList.add('sel'));
+    pop.querySelector('h2').textContent=d[0];
+    pop.querySelector('.aws').textContent=d[1];
+    pop.querySelector('p').textContent=d[2];
+    pop.hidden=false;
+    const r=n.getBoundingClientRect(),s=sheet.getBoundingClientRect();
+    let x=r.right-s.left+sheet.scrollLeft+8,y=r.top-s.top;
+    if(x+300>sheet.scrollWidth)x=r.left-s.left+sheet.scrollLeft-308;
+    y=Math.min(y,sheet.scrollHeight-pop.offsetHeight-8);
+    pop.style.left=Math.max(8,x)+'px';
+    pop.style.top=Math.max(8,y)+'px';
+    pop.querySelector('.x').focus({preventScroll:true})
+  }
+  pop.querySelector('.x').onclick=closePop;
+  pop.addEventListener('keydown',e=>{
+    if(e.key==='Tab'){
+      e.preventDefault();
+      pop.querySelector('.x').focus()
+    }
+  });
+  document.addEventListener('click',e=>{if(!pop.hidden&&!pop.contains(e.target)&&!e.target.closest('.node'))closePop()});
+  $$('.node').forEach(n=>{
+    n.addEventListener('click',()=>openPop(n));
+    n.addEventListener('keydown',e=>{
+      if(e.key==='Enter'||e.key===' '){
+        e.preventDefault();
+        openPop(n)
+      }
+    });
+    n.addEventListener('pointerenter',()=>nbOn(n));
+    n.addEventListener('pointerleave',nbOff);
+    n.addEventListener('focus',()=>nbOn(n));
+    n.addEventListener('blur',nbOff)
+  });
 
-// caption opens on tap on a phone
-cap.addEventListener('click',()=>{if(!phone.matches)return;const o=cap.classList.toggle('open');cap.setAttribute('aria-expanded',o)});
-cap.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&phone.matches){e.preventDefault();cap.click()}});
-function layout(){const p=phone.matches;if(p){cap.tabIndex=0;cap.setAttribute('role','button');cap.setAttribute('aria-expanded','false')}
-  else{cap.removeAttribute('tabindex');cap.removeAttribute('role');cap.removeAttribute('aria-expanded');cap.classList.remove('open')}}
-phone.addEventListener('change',layout);layout();
+  // caption opens on tap on a phone
+  cap.addEventListener('click',()=>{
+    if(!phone.matches)return;
+    const o=cap.classList.toggle('open');
+    cap.setAttribute('aria-expanded',o)
+  });
+  cap.addEventListener('keydown',e=>{
+    if((e.key==='Enter'||e.key===' ')&&phone.matches){
+      e.preventDefault();
+      cap.click()
+    }
+  });
+  function layout(){
+    const p=phone.matches;
+    if(p){
+      cap.tabIndex=0;
+      cap.setAttribute('role','button');
+      cap.setAttribute('aria-expanded','false')
+    }
+    else{
+      cap.removeAttribute('tabindex');
+      cap.removeAttribute('role');
+      cap.removeAttribute('aria-expanded');
+      cap.classList.remove('open')
+    }
+  }
+  phone.addEventListener('change',layout);
+  layout();
 
-// notes, kept in this browser only
-const list=document.createElement('ol');list.id='notes';list.setAttribute('aria-label','Your notes');sheet.after(list);
-const key='awsk-notes-'+location.pathname;let NOTES=[];try{NOTES=JSON.parse(store.get(key)||'[]')}catch(e){}
-const at=(x,y)=>[x*svg.clientWidth+'px',y*svg.clientHeight+'px'];
-function renderNotes(){sheet.querySelectorAll('.note').forEach(n=>n.remove());list.replaceChildren();
-  NOTES.forEach((n,i)=>{const d=document.createElement('div');d.className='note';[d.style.left,d.style.top]=at(n.x,n.y);const b=document.createElement('b');b.textContent=i+1;d.append(b,n.t);
-    const x=document.createElement('button');x.type='button';x.setAttribute('aria-label',`Delete note ${i+1}`);x.textContent='×';
-    x.onclick=e=>{e.stopPropagation();NOTES.splice(i,1);store.set(key,JSON.stringify(NOTES));renderNotes()};d.append(x);sheet.append(d);
-    const li=document.createElement('li');li.textContent=n.t;list.append(li)})}
-function setPin(on){pin=on;nt.setAttribute('aria-pressed',on);sheet.classList.toggle('pin',on);if(on)nbOff()}
-function noteForm(x,y){sheet.querySelector('.nform')?.remove();const f=document.createElement('form');f.className='nform';[f.style.left,f.style.top]=at(x,y);
-  f.innerHTML='<label>Note<textarea rows="3" maxlength="280"></textarea></label><div><button type="submit" class="tool">Save</button><button type="button" class="tool">Cancel</button></div>';
-  const ta=f.querySelector('textarea'),done=()=>{f.remove();nt.focus()};
-  f.onsubmit=e=>{e.preventDefault();const t=ta.value.trim();if(t){NOTES.push({x,y,t});store.set(key,JSON.stringify(NOTES));renderNotes()}done()};
-  f.querySelector('[type=button]').onclick=done;
-  ta.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();f.requestSubmit()}if(e.key==='Escape'){e.stopPropagation();done()}};
-  f.addEventListener('click',e=>e.stopPropagation());sheet.append(f);ta.focus()}
-nt.onclick=()=>setPin(!pin);
-sheet.addEventListener('click',e=>{if(!pin||e.target.closest('.note,.nform,#pop'))return;e.preventDefault();e.stopPropagation();const s=svg.getBoundingClientRect();
-  setPin(false);noteForm((e.clientX-s.left)/s.width,(e.clientY-s.top)/s.height)},true);
-sheet.addEventListener('keydown',e=>{const n=e.target.closest&&e.target.closest('.node');if(!pin||!n||(e.key!=='Enter'&&e.key!==' '))return;e.preventDefault();e.stopPropagation();
-  const r=n.getBoundingClientRect(),s=svg.getBoundingClientRect();setPin(false);noteForm((r.left+r.width/2-s.left)/s.width,(r.top-s.top)/s.height)},true);
-addEventListener('resize',renderNotes);renderNotes();
+  // notes, kept in this browser only
+  const list=document.createElement('ol');
+  list.id='notes';
+  list.setAttribute('aria-label','Your notes');
+  sheet.after(list);
+  const key='awsk-notes-'+location.pathname;
+  let NOTES=[];
+  try{NOTES=JSON.parse(store.get(key)||'[]')}catch(e){}
+  const at=(x,y)=>[x*svg.clientWidth+'px',y*svg.clientHeight+'px'];
+  function renderNotes(){
+    sheet.querySelectorAll('.note').forEach(n=>n.remove());
+    list.replaceChildren();
+    NOTES.forEach((n,i)=>{
+      const d=document.createElement('div');
+      d.className='note';
+      [d.style.left,d.style.top]=at(n.x,n.y);
+      const b=document.createElement('b');
+      b.textContent=i+1;
+      d.append(b,n.t);
+      const x=document.createElement('button');
+      x.type='button';
+      x.setAttribute('aria-label',`Delete note ${i+1}`);
+      x.textContent='×';
+      x.onclick=e=>{
+        e.stopPropagation();
+        NOTES.splice(i,1);
+        store.set(key,JSON.stringify(NOTES));
+        renderNotes()
+      };
+      d.append(x);
+      sheet.append(d);
+      const li=document.createElement('li');
+      li.textContent=n.t;
+      list.append(li)
+    })
+  }
+  function setPin(on){
+    pin=on;
+    nt.setAttribute('aria-pressed',on);
+    sheet.classList.toggle('pin',on);
+    if(on)nbOff()
+  }
+  function noteForm(x,y){
+    sheet.querySelector('.nform')?.remove();
+    const f=document.createElement('form');
+    f.className='nform';
+    [f.style.left,f.style.top]=at(x,y);
+    f.innerHTML='<label>Note<textarea rows="3" maxlength="280"></textarea></label><div><button type="submit" class="tool">Save</button><button type="button" class="tool">Cancel</button></div>';
+    const ta=f.querySelector('textarea'),done=()=>{
+      f.remove();
+      nt.focus()
+    };
+    f.onsubmit=e=>{
+      e.preventDefault();
+      const t=ta.value.trim();
+      if(t){
+        NOTES.push({x,y,t});
+        store.set(key,JSON.stringify(NOTES));
+        renderNotes()
+      }
+      done()
+    };
+    f.querySelector('[type=button]').onclick=done;
+    ta.onkeydown=e=>{
+      if(e.key==='Enter'&&!e.shiftKey){
+        e.preventDefault();
+        f.requestSubmit()
+      }
+      if(e.key==='Escape'){
+        e.stopPropagation();
+        done()
+      }
+    };
+    f.addEventListener('click',e=>e.stopPropagation());
+    sheet.append(f);
+    ta.focus()
+  }
+  nt.onclick=()=>setPin(!pin);
+  sheet.addEventListener('click',e=>{
+    if(!pin||e.target.closest('.note,.nform,#pop'))return;
+    e.preventDefault();
+    e.stopPropagation();
+    const s=svg.getBoundingClientRect();
+    setPin(false);
+    noteForm((e.clientX-s.left)/s.width,(e.clientY-s.top)/s.height)
+  },true);
+  sheet.addEventListener('keydown',e=>{
+    const n=e.target.closest&&e.target.closest('.node');
+    if(!pin||!n||(e.key!=='Enter'&&e.key!==' '))return;
+    e.preventDefault();
+    e.stopPropagation();
+    const r=n.getBoundingClientRect(),s=svg.getBoundingClientRect();
+    setPin(false);
+    noteForm((r.left+r.width/2-s.left)/s.width,(r.top-s.top)/s.height)
+  },true);
+  addEventListener('resize',renderNotes);
+  renderNotes();
 
-// Night: tiles are added once, and have no fill outside Night
-let tiled=false;
-function setNight(on){if(on&&!tiled){tiled=true;svg.querySelectorAll('.node use').forEach(u=>{const b=u.getBBox();if(b.width<20||b.width>80)return;const r=document.createElementNS(NS,'rect');
-    r.setAttribute('class','tile');r.setAttribute('x',b.x-3);r.setAttribute('y',b.y-3);r.setAttribute('width',b.width+6);r.setAttribute('height',b.height+6);r.setAttribute('rx',6);u.before(r)})}
-  document.body.classList.toggle('night',on);if(on)document.documentElement.dataset.theme='dark';else delete document.documentElement.dataset.theme;nn.setAttribute('aria-pressed',on);store.set('awsk-night',on?'1':'')}
-nn.onclick=()=>setNight(!document.body.classList.contains('night'));setNight(store.get('awsk-night')==='1');
+  // Night: tiles are added once, and have no fill outside Night
+  let tiled=false;
+  function setNight(on){
+    if(on&&!tiled){
+      tiled=true;
+      svg.querySelectorAll('.node use').forEach(u=>{
+        const b=u.getBBox();
+        if(b.width<20||b.width>80)return;
+        const r=document.createElementNS(NS,'rect');
+        r.setAttribute('class','tile');
+        r.setAttribute('x',b.x-3);
+        r.setAttribute('y',b.y-3);
+        r.setAttribute('width',b.width+6);
+        r.setAttribute('height',b.height+6);
+        r.setAttribute('rx',6);
+        u.before(r)
+      })
+    }
+    document.body.classList.toggle('night',on);
+    if(on)document.documentElement.dataset.theme='dark';
+    else delete document.documentElement.dataset.theme;
+    nn.setAttribute('aria-pressed',on);
+    store.set('awsk-night',on?'1':'')
+  }
+  nn.onclick=()=>setNight(!document.body.classList.contains('night'));
+  setNight(store.get('awsk-night')==='1');
 
-// vertical rail switch
-function setRail(on){document.body.classList.toggle('rail',on);rl.setAttribute('aria-pressed',on);store.set('awsk-rail',on?'1':'')}
-rl.onclick=()=>setRail(!document.body.classList.contains('rail'));setRail(store.get('awsk-rail')==='1');
+  // vertical rail switch
+  function setRail(on){
+    document.body.classList.toggle('rail',on);
+    rl.setAttribute('aria-pressed',on);
+    store.set('awsk-rail',on?'1':'')
+  }
+  rl.onclick=()=>setRail(!document.body.classList.contains('rail'));
+  setRail(store.get('awsk-rail')==='1');
 
-// Escape closes the innermost layer only, and hides tooltips (WCAG 1.4.13)
-let popWasOpen=false;document.addEventListener('keydown',()=>{popWasOpen=!pop.hidden},true);
-document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;document.body.classList.add('notip');
-  if(popWasOpen)closePop();else if(pin){setPin(false);nt.focus()}else if(walking)overview()});
-document.addEventListener('pointermove',()=>document.body.classList.remove('notip'));
-document.addEventListener('focusin',()=>document.body.classList.remove('notip'));
-caption();overview();
+  // Escape closes the innermost layer only, and hides tooltips (WCAG 1.4.13)
+  let popWasOpen=false;
+  document.addEventListener('keydown',()=>{popWasOpen=!pop.hidden},true);
+  document.addEventListener('keydown',e=>{
+    if(e.key!=='Escape')return;
+    document.body.classList.add('notip');
+    if(popWasOpen)closePop();
+    else if(pin){
+      setPin(false);
+      nt.focus()
+    }else if(walking)overview()
+  });
+  document.addEventListener('pointermove',()=>document.body.classList.remove('notip'));
+  document.addEventListener('focusin',()=>document.body.classList.remove('notip'));
+  caption();
+  overview();
 }
 </script>
 </body></html>
