@@ -3,8 +3,8 @@ baseline_schema: "3.0"
 pack: "awsketch"
 document: "sourcecode"
 status: "active"
-updated: "2026-11-27"
-code_ref: "cfdd6a6"
+updated: "2026-11-28"
+code_ref: "40efe5d"
 ---
 
 # awsketch - Source Code
@@ -103,7 +103,7 @@ Flow palette: `#2563EB`, `#E07A00`, `#7C3AED`, `#0E8F7E`, `#64748B`, `#DB2777`, 
 
 ## Page shell script
 
-One block in `assets/shell.html`, state in `flow`, `walking`, `pin`, `hops`, `h`:
+One block in `assets/shell.html`, state in `flow`, `walking`, `hops`, `h`. The script is written one statement per line (AK-D59); `<style>` and `<script>` each open with a section list, every script section has `// reads:` and `// writes:` lines, and every guard line carries its reason. Control icons are Lucide symbols in one hidden sprite after `<body>`, used as `<svg class="ic"><use href="#i-<name>"/></svg>`, with the Lucide ISC and Feather MIT notice in a comment above the sprite (AK-D42); only the symbols the shell uses are in it, so the diagram rule is `.sheet>svg`, not `.sheet svg`, which would also size the card close icon.
 
 | Part | Behaviour |
 |---|---|
@@ -113,8 +113,7 @@ One block in `assets/shell.html`, state in `flow`, `walking`, `pin`, `hops`, `h`
 | Neighbourhood | `nbOn()` on hover or focus lights the node's arrows and ends and the labels and badges with the same `data-e`; no tip (AK-D27) |
 | Label boxes | `fitLabels()` sizes each `.flbox` from its text's `getBBox()` on load and after `document.fonts.ready`; the box shows for a linked, pressed or walked label |
 | Card | `openPop()` positions `#pop` next to the icon (CSS pins it above the floating player on a phone); Tab stays inside; Escape closes |
-| Notes | `localStorage` key `awsk-notes-<path>`; inline form; Enter on a focused icon places one |
-| Night / rail | `localStorage` `awsk-night`, `awsk-rail`; Night adds `.tile` rects once; `#railbtn`, `#nt`, `#motion`, `#neon` sit in `.tools` inside `#chipbar`, and `body.rail` CSS alone moves chips and tools to the left edge (AK-D38, AK-D39) |
+| Night / rail | `localStorage` `awsk-night`, `awsk-rail`; Night adds `.tile` rects once; `#railbtn` (`list`), `#motion` (`pause` / `play`), `#neon` (`moon-star`) sit in `.tools` inside `#chipbar`, and `body.rail` CSS alone moves chips and tools to the left edge (AK-D38, AK-D39) |
 | Phone | `layout()` on the `(max-width:700px)` change makes the caption a tap-to-open button; `follow()` scrolls the current arrow into view between `#chipbar` and `#bar`; `--dh` holds the floating player's height |
 
 ## Validator

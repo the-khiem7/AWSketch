@@ -3,8 +3,8 @@ baseline_schema: "3.0"
 pack: "awsketch"
 document: "introduction"
 status: "active"
-updated: "2026-11-27"
-code_ref: "cfdd6a6"
+updated: "2026-11-28"
+code_ref: "40efe5d"
 ---
 
 # awsketch - Introduction
@@ -39,8 +39,8 @@ Out of scope: auto-layout, non-AWS cloud icon sets, committing anything without 
 | Nodes | `g.node[data-id]` with `tabindex="0" role="button"`: transparent hit rect `rx=6`, `<use>` icon centred at `y+4`, `.nl` label at `icon_y+size+15`, `.ns` sublines every 13px |
 | Pools | Layer boxes: `.poolbox` rect, 5px coloured left bar, coloured `.nl` title at `y+22`, `.ns2` lines from `y+44` every 18px; a pool may contain nodes and may itself be a node |
 | Flows | Orthogonal paths written as `M x y H .. V ..`, ends placed on the icon as centred ports (AK-D24), classes `flow f-<id>`, optional dashes from a `7 5` pattern fitted to the line (AK-D25), `marker-start` for two-way flows; `.flabel` labels with a white `paint-order` halo, boxed when highlighted (AK-D27); numbered `.badge` circles; `.trunk` thick grey connector; dotted grey `<line>` connectors with ends snapped onto the icon edge (AK-D31); grey `.plain` arrows for an edge with no flow (AK-D30); any number of flows (AK-D29) |
-| Interaction | As decided in AK-D13 (approved shell layout) and AK-D38 (floating player, two chip views): chips select a flow; a timeline with step 0 as overview walks arrows with Back and Next; hover or focus lights an icon's own arrows; a click or Enter/Space on a node opens a card from a `D` map of `[title, AWS service, text]`; view switch, Note, Pause and Night at the end of the slim chip bar, or at the left edge in the rail view; on width up to 700px the player floats at the bottom and the chips stay under the title |
-| Page sections | `header` (centred h1), `#chipbar` (chips, then `.tools`: view switch, Note, Pause, Night), `#bar` (Back / caption / Next, scrubber), sheet with the card popover, hint line, notes list, `<details>` sections |
+| Interaction | As decided in AK-D13 (approved shell layout) and AK-D38 (floating player, two chip views): chips select a flow; a timeline with step 0 as overview walks arrows with Back and Next; hover or focus lights an icon's own arrows; a click or Enter/Space on a node opens a card from a `D` map of `[title, AWS service, text]`; view switch, Pause and Night at the end of the slim chip bar, or at the left edge in the rail view; on width up to 700px the player floats at the bottom and the chips stay under the title |
+| Page sections | `header` (centred h1), `#chipbar` (chips shown as number and name, then `.tools`: view switch, Pause, Night, each a Lucide icon), `#bar` (Back / caption / Next, scrubber), sheet with the card popover, hint line, `<details>` sections |
 | Artifact contract | Met: colour tokens, dark mode, explicit body background, 16px phone gutter, no page-level horizontal scroll |
 
 ## Target

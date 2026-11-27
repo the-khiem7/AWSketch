@@ -4,7 +4,7 @@ pack: "awsketch"
 document: "roadmap"
 status: "active"
 updated: "2026-11-28"
-code_ref: "927611a"
+code_ref: "40efe5d"
 ---
 
 # awsketch - Roadmap
@@ -31,7 +31,7 @@ code_ref: "927611a"
 | AK-P16 | Labels and badges follow routed arrows | AK-P13 | complete |
 | AK-P17 | Floating player and two chip views | AK-P9 | complete |
 | AK-P18 | Shell regression suite and source layout | AK-P17 | complete |
-| AK-P19 | Notes removed, chip text, Lucide icons | AK-P18 | planned |
+| AK-P19 | Notes removed, chip text, Lucide icons | AK-P18 | complete |
 | AK-P20 | Desktop player width and scrubber | AK-P19 | planned |
 | AK-P21 | Phone flow list and player | AK-P19 | planned |
 | AK-P22 | Fit mode and zoom | AK-P20, AK-P21 | planned |
@@ -41,7 +41,7 @@ code_ref: "927611a"
 
 ## Next action
 
-AK-P19 is next (AK-P18 is complete): Notes removed, the chip dot dropped and the controls on Lucide icons from the prepared sprite in `.temp/lucide/` (lucide-static 1.82.0, 21 icons, notice text), with the suite's Notes scenario removed and the screenshot baseline rewritten after the intended visual change. The owner approved on 2026-11-28 running AK-P18 to AK-P25 through Orca workers (agent `kiro`, model from its own config) on branch `rework/shell`, one commit or more per task and an annotated `awsk/*` tag at each checkpoint, without asking between tasks; the run stops only at a gate that needs the owner. AK-P19 to AK-P25 follow in order; AK-P24 starts with a design board for the owner, no code. Still open from before: the `README.md` screenshots and their alt text still show the AK-P9 bar with Play and the phone drawer; the two sample specs carry layout warnings from AK-D28 (warnings for crowded or covered drawing) and could be re-laid; the AWS icon terms text is still unverified (AK-D7, public repo with redistributed icons).
+AK-P20 is next (AK-P18 and AK-P19 are complete): the caption-length player width (AK-D43) and the step counter, per-arrow ticks and Left / Right keys (AK-D44); the owner's review of a first-visit hint is asked at the AK-P24 design board gate. Unused Lucide symbols for later phases are in `.temp/lucide/sprite.svg`. The owner approved on 2026-11-28 running AK-P18 to AK-P25 through Orca workers (agent `kiro`, model from its own config) on branch `rework/shell`, one commit or more per task and an annotated `awsk/*` tag at each checkpoint, without asking between tasks; the run stops only at a gate that needs the owner. AK-P19 to AK-P25 follow in order; AK-P24 starts with a design board for the owner, no code. Still open from before: the `README.md` screenshots and their alt text still show the AK-P9 bar with Play and the phone drawer; the two sample specs carry layout warnings from AK-D28 (warnings for crowded or covered drawing) and could be re-laid; the AWS icon terms text is still unverified (AK-D7, public repo with redistributed icons).
 
 ## AK-P1: Phase 1 - Repo scaffold
 
@@ -196,7 +196,10 @@ AK-P19 is next (AK-P18 is complete): Notes removed, the chip dot dropped and the
 
 - Deliver: Notes removed (AK-D40); no dot between chip number and name (AK-D41); a Lucide sprite with its licence notices for every control (AK-D42); `SKILL.md`, `layout-rules.md` and `sourcecode` updated.
 - Acceptance: no `#nt`, `.note`, `nform`, `awsk-notes` or `pin` left in the shell or a rendered page; no Unicode control glyph left; the suite passes with the note scenario removed.
-- Status: planned.
+- Status: complete.
+- Evidence: the shell and a rendered ecommerce page hold none of `#nt`, `nform`, `.note`, `awsk-notes`, `pin` or the old glyph entities `&#8645;`, `&#10074;`, `&#9790;`, `&#9998;`; the sprite holds the 7 symbols the shell uses (`list`, `pause`, `play`, `moon-star`, `x`, `chevron-left`, `chevron-right`) with the Lucide `LICENSE` text once in a comment above it; button sizes unchanged at 1440x900 and 390x800; the suite (now with an `icons` scenario and without `notes`) gave 32 passed, 0 failed, 1 skipped; the screenshot compare before each baseline rewrite differed only in the chip bar, the player buttons, the rail tool stack and the card close button. Commits `3c7a024`, `786bb4e`, `40efe5d`, tags `awsk/t5a-notes`, `awsk/p19-done`.
+- Revisions: the diagram rule became `.sheet>svg`, because `.sheet svg` also gave the card close icon `min-width:1100px` once the card held an `<svg>`.
+- Risk: notes stored by readers of earlier pages stay in their browser storage, unread; `awsketch/examples/platform-on-aws.html` (local, outside git) still holds the Notes code until re-rendered.
 
 ## AK-P20: Phase 20 - Desktop player width and scrubber
 
