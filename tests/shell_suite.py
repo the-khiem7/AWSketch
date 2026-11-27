@@ -1,0 +1,944 @@
+"""Characterization suite for awsketch/assets/shell.html.
+
+Run: uv run --with playwright python tests/shell_suite.py [--only a,b] [--baseline-write | --baseline-compare]
+See tests/README.md. It asserts what the shell does today; it is not a spec of what it should do.
+"""
+import argparse
+import base64
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+import traceback
+from pathlib import Path
+
+try:
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+except Exception:
+    pass
+
+ROOT = Path(__file__).resolve().parent.parent
+RENDER = ROOT / "awsketch" / "scripts" / "render.py"
+TEMP = ROOT / ".temp"
+SUITE = TEMP / "suite"
+BASE = TEMP / "baseline"
+ATLANTIC = Path(os.environ["AWSK_ATLANTIC_SPEC"]) if os.environ.get("AWSK_ATLANTIC_SPEC") else None
+CHANNEL = os.environ.get("AWSK_BROWSER_CHANNEL", "msedge")
+
+SPECS = [
+    ("ecommerce", ROOT / "examples" / "ecommerce-on-aws" / "ecommerce-on-aws.json"),
+    ("plain-arrows", ROOT / "tests" / "fixtures" / "plain-arrows.json"),
+    ("atlantic", ATLANTIC),
+]
+BROWSER_ARGS = ["--disable-gpu", "--disable-gpu-rasterization", "--disable-lcd-text", "--font-render-hinting=none",
+                "--num-raster-threads=1", "--disable-partial-raster", "--disable-skia-runtime-opts", "--force-color-profile=srgb"]
+SIZES = [(1440, 900), (1100, 800), (1280, 600), (390, 800)]
+
+
+# ---------------------------------------------------------------- helpers
+
+def norm(s):
+    return " ".join((s or "").split())
+
+
+def until(fn, pred, msg, timeout=3.0):
+    end = time.time() + timeout
+    v = None
+    while True:
+        v = fn()
+        if pred(v):
+            return v
+        if time.time() > end:
+            raise AssertionError(f"timeout waiting for {msg}; last value: {v!r}")
+        time.sleep(0.06)
+
+
+def check(cond, msg):
+    if not cond:
+        raise AssertionError(msg)
+
+
+def ev(pg, js, arg=None):
+    return pg.evaluate(js, arg) if arg is not None else pg.evaluate(js)
+
+
+def count(pg, sel):
+    return ev(pg, "s=>document.querySelectorAll(s).length", sel)
+
+
+def opacities(pg, sel):
+    return ev(pg, "s=>[...document.querySelectorAll(s)].map(e=>+getComputedStyle(e).opacity)", sel)
+
+
+def flow_ids(pg):
+    return ev(pg, "[...document.querySelectorAll('.chip')].map(c=>c.dataset.f).filter(Boolean)")
+
+
+def pressed(pg):
+    return ev(pg, "[...document.querySelectorAll('.chip')].filter(c=>c.getAttribute('aria-pressed')==='true').map(c=>c.dataset.f)")
+
+
+def cls(pg, sel, name):
+    return ev(pg, "([s,n])=>document.querySelector(s).classList.contains(n)", [sel, name])
+
+
+def txt(pg, sel):
+    return ev(pg, "s=>document.querySelector(s).textContent", sel)
+
+
+def attr(pg, sel, name):
+    return ev(pg, "([s,n])=>document.querySelector(s).getAttribute(n)", [sel, name])
+
+
+def rect(pg, sel):
+    return ev(pg, "s=>{const r=document.querySelector(s).getBoundingClientRect();return {l:r.left,t:r.top,r:r.right,b:r.bottom,w:r.width,h:r.height}}", sel)
+
+
+def active(pg):
+    return ev(pg, "(()=>{const a=document.activeElement;return a?(a.id||a.getAttribute('data-id')||a.tagName.toLowerCase()):null})()")
+
+
+def active_node(pg):
+    return ev(pg, "(()=>{const a=document.activeElement;return a&&a.classList.contains('node')?a.dataset.id:null})()")
+
+
+def press_chip(pg, f):
+    pg.locator("#f-all" if not f else f"#f-{f}").click()
+
+
+def hscroll(pg):
+    return ev(pg, "({d:document.documentElement.scrollWidth,b:document.body.scrollWidth,w:document.documentElement.clientWidth,iw:innerWidth})")
+
+
+def no_hscroll(pg, label):
+    s = hscroll(pg)
+    check(s["d"] <= s["w"] and s["b"] <= s["w"], f"sideways scroll at {label}: {s}")
+
+
+def pick_node(pg, ids):
+    """scroll a node to the middle of the window; return (id, x, y) of the first one that is not covered."""
+    for nid in ids[:25]:
+        x, y, ok = ev(pg, """id=>{const n=document.querySelector('.node[data-id="'+CSS.escape(id)+'"]');n.scrollIntoView({block:'center',inline:'center'});
+          const r=n.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2,t=document.elementFromPoint(x,y);return [x,y,!!(t&&t.closest('.node')&&t.closest('.node')===n)]}""", nid)
+        if ok:
+            return nid, x, y
+    raise AssertionError("no uncovered node to point at")
+
+
+def edge_nodes(pg):
+    """ids of nodes that have at least one flow arrow, in document order."""
+    return ev(pg, """(()=>{const o=[];document.querySelectorAll('path.flow').forEach(p=>[p.dataset.from,p.dataset.to].forEach(x=>{
+      if(x&&!o.includes(x)&&document.querySelector('.node[data-id="'+CSS.escape(x)+'"]'))o.push(x)}));return o})()""")
+
+
+def clickable_nodes(pg):
+    return ev(pg, "[...document.querySelectorAll('.node')].map(n=>n.dataset.id).filter(id=>D[id])")
+
+
+class Env:
+    def __init__(self, browser, spec, scenario):
+        self.browser, self.spec, self.scenario = browser, spec, scenario
+        self.errors, self.ctxs = [], []
+
+    def open(self, w=1440, h=900, url=None, instant=False):
+        ctx = self.browser.new_context(viewport={"width": w, "height": h})
+        if instant:
+            # screenshots only: smooth scrolls of the shell land at once, so no frame is captured mid-scroll
+            ctx.add_init_script("""(()=>{const fix=o=>o&&typeof o==='object'?Object.assign({},o,{behavior:'instant'}):o;
+              for(const P of [Element.prototype,window]){for(const m of ['scrollBy','scrollTo','scroll']){const f=P[m];if(f)P[m]=function(...a){return f.apply(this,a.map(fix))}}}
+              const si=Element.prototype.scrollIntoView;Element.prototype.scrollIntoView=function(o){return si.call(this,fix(o))}})()""")
+
+        def handle(route):
+            u = route.request.url
+            if u.startswith(("file:", "data:", "about:", "blob:")):
+                route.continue_()
+            else:
+                route.fulfill(status=200, content_type="text/css", body="")
+        ctx.route("**/*", handle)
+        pg = ctx.new_page()
+        pg.set_default_timeout(8000)
+        tag = f"{self.spec['name']}/{self.scenario}"
+        pg.on("pageerror", lambda x: self.errors.append(f"{tag} pageerror: {x}"))
+        pg.on("console", lambda m: self.errors.append(f"{tag} console.{m.type}: {m.text}") if m.type == "error" else None)
+        pg.goto(url or self.spec["html"].as_uri())
+        pg.wait_for_load_state("load")
+        pg.evaluate("document.fonts?document.fonts.ready.then(()=>1):1")
+        self.ctxs.append(ctx)
+        return pg
+
+    def close(self):
+        for c in self.ctxs:
+            try:
+                c.close()
+            except Exception:
+                pass
+
+
+# ---------------------------------------------------------------- scenarios
+
+def sc_chips(e):
+    pg = e.open()
+    fids = flow_ids(pg)
+    check(fids, "no flow chips")
+    total = count(pg, "path.flow")
+    check(pressed(pg) == [""], f"All not pressed on load: {pressed(pg)}")
+    check(ev(pg, "document.body.dataset.flow") is None, "body has data-flow on load")
+    until(lambda: opacities(pg, "path.flow"), lambda v: all(o == 1 for o in v), "all arrows opacity 1 on load")
+    check(int(attr(pg, "#scrub", "max")) == total, "scrub max is not the arrow count on load")
+    intro = norm(txt(pg, "#cap"))
+    lis = ev(pg, "[...document.querySelectorAll('details ol li')].map(li=>li.textContent)")
+    for i, f in enumerate(fids):
+        press_chip(pg, f)
+        check(pressed(pg) == [f], f"pressed chips after pressing {f}: {pressed(pg)}")
+        check(ev(pg, "document.body.dataset.flow") == f, f"body data-flow is not {f}")
+        mine = count(pg, f"path.flow.f-{f}")
+        check(int(attr(pg, "#scrub", "max")) == mine, f"scrub max for {f} is not {mine}")
+        check(attr(pg, "#scrub", "value") in ("0", None) or ev(pg, "+document.querySelector('#scrub').value") == 0, "scrub not at 0")
+
+        def st():
+            return {"on": opacities(pg, f"path.flow.f-{f}"), "off": opacities(pg, f"path.flow:not(.f-{f})")}
+        until(st, lambda v: all(o == 1 for o in v["on"]) and all(o < 0.5 for o in v["off"]),
+              f"flow {f} at full opacity and the others dimmed")
+        check(count(pg, ".node.lit") > 0, f"no lit node for {f}")
+        want = norm(lis[i]) if i < len(lis) else ""
+        check(norm(txt(pg, "#cap")) == want, f"caption for {f}: {norm(txt(pg, '#cap'))!r} != {want!r}")
+    # pressing the pressed chip: stays pressed, restarts the walk at overview (it does not toggle off)
+    f = fids[0]
+    press_chip(pg, f)
+    pg.locator("#nx").click()
+    check(ev(pg, "+document.querySelector('#scrub').value") == 1, "walk did not start")
+    press_chip(pg, f)
+    check(pressed(pg) == [f], "pressing the pressed chip changed the pressed chip (shell keeps it pressed)")
+    check(ev(pg, "+document.querySelector('#scrub').value") == 0, "scrub not back at 0 after re-pressing the chip")
+    check(not cls(pg, ".sheet", "walk"), "still walking after re-pressing the chip")
+    # All returns to the overview
+    press_chip(pg, "")
+    check(pressed(pg) == [""], "All not pressed")
+    check(ev(pg, "document.body.dataset.flow") is None, "data-flow stays after All")
+    until(lambda: opacities(pg, "path.flow"), lambda v: all(o == 1 for o in v), "all arrows back to opacity 1")
+    check(int(attr(pg, "#scrub", "max")) == total, "scrub max not back to the arrow count")
+    check(norm(txt(pg, "#cap")) == intro, "caption not back to the intro")
+    check(count(pg, ".node.lit") == 0, "lit nodes remain after All")
+
+
+def walk_mode(pg, f):
+    press_chip(pg, f)
+    sel = f"path.flow.f-{f}" if f else "path.flow"
+    n = count(pg, sel)
+    check(n >= 1, "no arrows to walk")
+    check(int(attr(pg, "#scrub", "max")) == n, "scrub max != arrow count")
+    base = norm(txt(pg, "#cap"))
+    check(ev(pg, "document.querySelector('#pv').disabled"), "Back enabled at overview")
+    check(not ev(pg, "document.querySelector('#nx').disabled"), "Next disabled at overview")
+    js = """()=>({sv:+document.querySelector('#scrub').value,walk:document.querySelector('.sheet').classList.contains('walk'),
+      hop:document.querySelector('#hop').textContent,cap:document.querySelector('#cap').textContent,
+      pvd:document.querySelector('#pv').disabled,nxd:document.querySelector('#nx').disabled,
+      now:document.querySelectorAll('path.flow.now').length,past:document.querySelectorAll('path.flow.past').length})"""
+    hops = set()
+    for k in range(1, n + 1):
+        pg.locator("#nx").click()
+        s = ev(pg, js)
+        check(s["sv"] == k and s["walk"], f"step {k}: scrub/walk state {s}")
+        check(s["hop"].startswith(f"Arrow {k} of {n}: "), f"step {k}: hop text {s['hop']!r}")
+        if not f:
+            check(s["hop"].endswith(")"), f"step {k}: All-mode hop text lacks the flow name: {s['hop']!r}")
+        hops.add(s["hop"])
+        check(s["now"] == 1 and s["past"] == k - 1, f"step {k}: now/past = {s['now']}/{s['past']}")
+        check(not s["pvd"], f"step {k}: Back disabled")
+        check(s["nxd"] == (k == n), f"step {k}: Next disabled={s['nxd']}")
+        check(norm(s["cap"]) == base, f"step {k}: caption changed to {norm(s['cap'])!r} (shell keeps it, the step text is in #hop)")
+        idx = ev(pg, "s=>[...document.querySelectorAll(s)].findIndex(p=>p.classList.contains('now'))", sel)
+        check(idx == k - 1, f"step {k}: current arrow is index {idx}")
+        if k in (1, (n + 1) // 2, n):
+            def op():
+                return opacities(pg, sel)
+            until(op, lambda v: all((abs(o - (1 if i == k - 1 else 0.4 if i < k - 1 else 0)) < 0.03) for i, o in enumerate(v)),
+                  f"step {k}: now=1, past=.4, later=0")
+    check(len(hops) == n, f"hop texts not distinct per step: {len(hops)} of {n}")
+    # bounds at the last step: Next does nothing
+    check(ev(pg, "document.querySelector('#nx').disabled"), "Next enabled at last step")
+    ev(pg, "document.querySelector('#nx').click()")
+    check(ev(pg, "+document.querySelector('#scrub').value") == n, "Next moved past the last step")
+    # Back walks down one at a time
+    if n > 1:
+        pg.locator("#pv").click()
+        check(ev(pg, "+document.querySelector('#scrub').value") == n - 1, "Back from last did not go to n-1")
+        check(txt(pg, "#hop").startswith(f"Arrow {n - 1} of {n}: "), "hop text after Back")
+        check(not ev(pg, "document.querySelector('#nx').disabled"), "Next still disabled after Back")
+    # scrubber jumps
+    mid = (n + 1) // 2
+    pg.locator("#scrub").fill(str(mid))
+    check(txt(pg, "#hop").startswith(f"Arrow {mid} of {n}: "), "scrubber jump to the middle")
+    pg.locator("#scrub").fill(str(n))
+    check(ev(pg, "document.querySelector('#nx').disabled"), "Next enabled after scrubbing to the end")
+    pg.locator("#scrub").fill("1")
+    check(txt(pg, "#hop").startswith(f"Arrow 1 of {n}: "), "scrubber jump to 1")
+    check(ev(pg, "document.querySelector('#pv').disabled") is False, "Back disabled at step 1")
+    # Back at step 1 returns to the overview (chip stays pressed)
+    pg.locator("#pv").click()
+    check(ev(pg, "+document.querySelector('#scrub').value") == 0 and not cls(pg, ".sheet", "walk"), "Back from step 1 is not the overview")
+    check(ev(pg, "document.querySelector('#pv').disabled"), "Back enabled at overview after Back")
+    check(pressed(pg) == [f], "chip changed by Back")
+    until(lambda: opacities(pg, sel), lambda v: all(o == 1 for o in v), "pressed flow back to full opacity")
+    # scrubber to 0 and Escape also return to the overview
+    pg.locator("#scrub").fill("1")
+    pg.locator("#scrub").fill("0")
+    check(not cls(pg, ".sheet", "walk") and ev(pg, "+document.querySelector('#scrub').value") == 0, "scrub 0 is not the overview")
+    pg.locator("#nx").click()
+    pg.keyboard.press("Escape")
+    check(not cls(pg, ".sheet", "walk") and ev(pg, "+document.querySelector('#scrub').value") == 0, "Escape did not leave the walk")
+
+
+def sc_walk(e):
+    pg = e.open()
+    fids = flow_ids(pg)
+    f = next((x for x in fids if count(pg, f"path.flow.f-{x}") >= 2), fids[0])
+    walk_mode(pg, f)
+    walk_mode(pg, "")
+
+
+def sc_hover(e):
+    pg = e.open()
+    ids = edge_nodes(pg)
+    check(ids, "no node with arrows")
+    nid, x, y = pick_node(pg, ids)
+    links = ev(pg, """id=>{const ps=[...document.querySelectorAll('path.flow')];const mine=ps.filter(p=>p.dataset.from===id||p.dataset.to===id).map(p=>p.dataset.e);
+      return {mine,all:ps.map(p=>p.dataset.e)}}""", nid)
+    mine = links["mine"]
+    others = [d for d in links["all"] if d not in mine]
+    check(mine, "hovered node has no arrows")
+    pg.mouse.move(x, y)
+    until(lambda: cls(pg, ".sheet", "nb"), bool, "neighbourhood class on hover")
+    st = ev(pg, """([id,mine])=>{const q=s=>[...document.querySelectorAll(s)];const m=new Set(mine);
+      return {me:q('.node.me').map(n=>n.dataset.id),link:q('path.flow.link').map(p=>p.dataset.e),
+        lbl:q('.fl.link,.badge.link').map(g=>g.dataset.e),
+        wantLbl:q('.fl,.badge').filter(g=>m.has(g.dataset.e)).length}}""", [nid, mine])
+    check(nid in st["me"], "hovered node is not .me")
+    check(sorted(st["link"]) == sorted(mine), f"linked arrows {st['link']} != its arrows {mine}")
+    check(len(st["lbl"]) == st["wantLbl"], "labels and badges of its arrows are not all linked")
+
+    def ops():
+        return ev(pg, """([mine])=>{const m=new Set(mine),f=(s,i)=>[...document.querySelectorAll(s)].filter(e=>m.has(e.dataset.e)===i).map(e=>+getComputedStyle(e).opacity);
+          return {a:f('path.flow',true),b:f('path.flow',false),la:f('.fl,.badge',true),lb:f('.fl,.badge',false)}}""", [mine])
+    until(ops, lambda v: all(o == 1 for o in v["a"] + v["la"]) and all(o < 0.2 for o in v["b"] + v["lb"]),
+          "its arrows and labels at 1, the others dimmed")
+    until(lambda: ev(pg, "[...document.querySelectorAll('.fl.link .flbox')].map(r=>+getComputedStyle(r).opacity)"),
+          lambda v: all(o == 1 for o in v), "label box shown on linked labels")
+    until(lambda: ev(pg, "[...document.querySelectorAll('.node')].filter(n=>!n.classList.contains('me')&&!n.classList.contains('near')).map(n=>+getComputedStyle(n).opacity)"),
+          lambda v: all(o < 0.5 for o in v), "unrelated nodes dimmed")
+    pg.mouse.move(1439, 899)
+    until(lambda: cls(pg, ".sheet", "nb"), lambda v: not v, "neighbourhood off after leaving")
+    check(count(pg, ".me,.near,.link") == 0, "marker classes remain after leaving")
+    until(lambda: opacities(pg, "path.flow"), lambda v: all(o == 1 for o in v), "arrows restored after leaving")
+    # keyboard focus does the same
+    pg.locator(f'.node[data-id="{nid}"]').focus()
+    until(lambda: cls(pg, ".sheet", "nb"), bool, "neighbourhood on focus")
+    check(count(pg, "path.flow.link") == len(mine), "focus: linked arrows differ")
+    ev(pg, "document.activeElement.blur()")
+    until(lambda: cls(pg, ".sheet", "nb"), lambda v: not v, "neighbourhood off after blur")
+    # while walking, hover does not light a neighbourhood
+    pg.locator("#nx").click()
+    pg.mouse.move(x, y)
+    pg.wait_for_timeout(250)
+    check(not cls(pg, ".sheet", "nb"), "neighbourhood shown while walking")
+    check(ev(pg, "document.querySelector('.sheet').classList.contains('walk')"), "walk lost on hover")
+
+
+def sc_card(e):
+    pg = e.open()
+    ids = clickable_nodes(pg)
+    check(len(ids) >= 2, "fewer than two clickable nodes")
+    nid, x, y = pick_node(pg, ids)
+
+    def card():
+        return ev(pg, """()=>{const p=document.querySelector('#pop');return {hidden:p.hidden,h:p.querySelector('h2').textContent,aws:p.querySelector('.aws').textContent,
+          p:p.querySelector('p').textContent,sel:[...document.querySelectorAll('.node.sel')].map(n=>n.dataset.id),role:p.getAttribute('role'),lab:p.getAttribute('aria-labelledby'),
+          focus:document.activeElement===p.querySelector('.x')}}""")
+    check(card()["hidden"], "card open on load")
+    d = ev(pg, "id=>D[id]", nid)
+    pg.mouse.click(x, y)
+    c = card()
+    check(not c["hidden"], "click did not open the card")
+    check([c["h"], c["aws"], c["p"]] == d, f"card text {c} != detail {d}")
+    check(nid in c["sel"], "clicked node not marked selected")
+    check(c["role"] == "dialog" and c["lab"] == "pop-h", "dialog attributes")
+    check(c["focus"], "focus not on the close button after opening")
+    inside = ev(pg, "(()=>{const p=document.querySelector('#pop').getBoundingClientRect(),s=document.querySelector('.sheet').getBoundingClientRect();return p.left>=s.left-1&&p.top>=s.top-1&&p.right<=s.right+1})()")
+    check(inside, "card sticks out of the sheet")
+    for key in ("Tab", "Shift+Tab", "Tab"):
+        pg.keyboard.press(key)
+        check(card()["focus"], f"{key} moved focus out of the card")
+    pg.keyboard.press("Escape")
+    check(card()["hidden"], "Escape did not close the card")
+    check(card()["sel"] == [], "selection remains after Escape")
+    check(active_node(pg) == nid, f"focus after Escape is {active(pg)!r}, expected the node {nid!r}")
+    pg.keyboard.press("Escape")
+    check(card()["hidden"], "second Escape changed the card")
+    # Enter and Space on a focused node
+    for key in ("Enter", " "):
+        pg.locator(f'.node[data-id="{nid}"]').focus()
+        pg.keyboard.press(key)
+        c = card()
+        check(not c["hidden"] and [c["h"], c["aws"], c["p"]] == d, f"{key!r} did not open the card")
+        check(c["focus"], f"{key!r}: focus not on close button")
+        pg.keyboard.press("Escape")
+        check(card()["hidden"] and active_node(pg) == nid, f"{key!r}: Escape did not close and refocus the node")
+    # a second node swaps the card
+    nid2, x2, y2 = pick_node(pg, [i for i in ids if i != nid])
+    pg.mouse.click(x2, y2)
+    c = card()
+    check(not c["hidden"] and c["h"] == ev(pg, "id=>D[id][0]", nid2) and c["sel"] and nid not in c["sel"], f"second node did not replace the card: {c}")
+    # the close button
+    pg.locator("#pop .x").click()
+    check(card()["hidden"] and active_node(pg) == nid2, "close button: hidden and node focused")
+    # click outside closes
+    pg.mouse.click(x2, y2)
+    check(not card()["hidden"], "reopen")
+    pg.locator("header h1").click()
+    check(card()["hidden"], "click outside did not close the card")
+    check(card()["sel"] == [], "selection remains after outside click")
+
+
+def sc_pause(e):
+    pg = e.open()
+    fid = flow_ids(pg)[0]
+    press_chip(pg, fid)
+    pg.mouse.move(1439, 899)
+    check(count(pg, ".pkt") > 0, "no packets with a flow pressed")
+    t = lambda: ev(pg, "document.querySelector('.sheet svg').getCurrentTime()")
+    check(attr(pg, "#motion", "aria-pressed") == "false" and not cls(pg, "body", "still"), "motion not on at load")
+    t1 = t()
+    pg.wait_for_timeout(300)
+    check(t() > t1 + 0.15, "SVG time does not advance before Pause")
+    check(ev(pg, "getComputedStyle(document.querySelector('path.flow.on')).animationPlayState") == "running", "dashes not running before Pause")
+    pg.locator("#motion").click()
+    check(cls(pg, "body", "still") and attr(pg, "#motion", "aria-pressed") == "true", "Pause did not set body.still / aria-pressed")
+    check(ev(pg, "document.querySelector('.sheet svg').animationsPaused()"), "SVG animations not paused")
+    check(ev(pg, "getComputedStyle(document.querySelector('path.flow.on')).animationPlayState") == "paused", "dashes not paused")
+    off = lambda: ev(pg, "getComputedStyle(document.querySelector('path.flow.on')).strokeDashoffset")
+    pg.wait_for_timeout(200)  # a paused CSS animation settles its computed value on the next frame
+    t2, o2 = t(), off()
+    pg.wait_for_timeout(400)
+    check(t() == t2, "packets keep moving while paused")
+    check(off() == o2, "dashes keep marching while paused")
+    # a step started while paused stays paused
+    pg.locator("#nx").click()
+    check(cls(pg, "body", "still"), "body.still lost on step")
+    pg.locator("#motion").click()
+    check(not cls(pg, "body", "still") and attr(pg, "#motion", "aria-pressed") == "false", "resume did not clear body.still")
+    check(not ev(pg, "document.querySelector('.sheet svg').animationsPaused()"), "SVG animations still paused after resume")
+    ta = t()
+    pg.wait_for_timeout(300)
+    check(t() > ta + 0.15, "SVG time does not advance after resume")
+
+
+def sc_night(e):
+    pg = e.open()
+    bg = lambda: ev(pg, "getComputedStyle(document.body).backgroundColor")
+    check(not cls(pg, "body", "night") and attr(pg, "#neon", "aria-pressed") == "false", "night on at load")
+    check(bg() == "rgb(244, 246, 248)", f"light background {bg()}")
+    check(ev(pg, "document.documentElement.dataset.theme") is None, "data-theme set at load")
+    pg.locator("#neon").click()
+    check(cls(pg, "body", "night") and attr(pg, "#neon", "aria-pressed") == "true", "Night did not turn on")
+    check(ev(pg, "document.documentElement.dataset.theme") == "dark", "data-theme not dark")
+    check(bg() == "rgb(5, 7, 13)", f"night background {bg()}")
+    check(count(pg, ".tile") > 0, "no icon tiles added in Night")
+    check(ev(pg, "localStorage.getItem('awsk-night')") == "1", "choice not stored")
+    sheet_bg = ev(pg, "getComputedStyle(document.querySelector('.sheet')).backgroundImage")
+    check("radial-gradient" in sheet_bg, f"night sheet background {sheet_bg[:40]}")
+    pg.reload()
+    pg.wait_for_load_state("load")
+    check(cls(pg, "body", "night") and attr(pg, "#neon", "aria-pressed") == "true", "Night lost after reload")
+    check(ev(pg, "document.documentElement.dataset.theme") == "dark", "data-theme lost after reload")
+    check(count(pg, ".tile") > 0, "no tiles after reload")
+    pg.locator("#neon").click()
+    check(not cls(pg, "body", "night") and ev(pg, "document.documentElement.dataset.theme") is None, "Night did not turn off")
+    check(bg() == "rgb(244, 246, 248)", "light background not restored")
+    pg.reload()
+    pg.wait_for_load_state("load")
+    check(not cls(pg, "body", "night"), "Night came back after reload although turned off")
+
+
+def sc_notes(e):
+    """Today's Note feature (#nt). A later task deletes the feature; delete this scenario with it."""
+    pg = e.open()
+    svg = pg.locator(".sheet svg")
+    notes = lambda: count(pg, ".sheet .note")
+    check(notes() == 0 and count(pg, "#notes li") == 0, "notes present on load")
+    pg.locator("#nt").click()
+    check(attr(pg, "#nt", "aria-pressed") == "true" and cls(pg, ".sheet", "pin"), "Note tool not armed")
+    svg.click(position={"x": 30, "y": 30})
+    check(count(pg, ".nform") == 1, "no note form after clicking the sheet")
+    check(attr(pg, "#nt", "aria-pressed") == "false" and not cls(pg, ".sheet", "pin"), "tool still armed after placing")
+    check(ev(pg, "document.activeElement.tagName") == "TEXTAREA", "textarea not focused")
+    pg.keyboard.type("first note")
+    pg.keyboard.press("Enter")
+    check(count(pg, ".nform") == 0 and notes() == 1, "Enter did not save the note")
+    check("first note" in txt(pg, ".sheet .note") and txt(pg, ".sheet .note b") == "1", "note text or number")
+    check(count(pg, "#notes li") == 1 and txt(pg, "#notes li") == "first note", "notes list")
+    check(active(pg) == "nt", f"focus after saving is {active(pg)!r}")
+    keys = ev(pg, "Object.keys(localStorage).filter(k=>k.startsWith('awsk-notes-'))")
+    check(len(keys) == 1, f"storage keys {keys}")
+    pg.reload()
+    pg.wait_for_load_state("load")
+    check(notes() == 1 and txt(pg, "#notes li") == "first note", "note not persisted across reload")
+    # Escape in the form cancels
+    pg.locator("#nt").click()
+    svg.click(position={"x": 60, "y": 60})
+    pg.keyboard.type("dropped")
+    pg.keyboard.press("Escape")
+    check(count(pg, ".nform") == 0 and notes() == 1, "Escape did not cancel the form")
+    check(active(pg) == "nt", "focus after Escape in form")
+    # Escape with the tool armed disarms it
+    pg.locator("#nt").click()
+    pg.keyboard.press("Escape")
+    check(attr(pg, "#nt", "aria-pressed") == "false", "Escape did not disarm the Note tool")
+    # Enter on a node while armed opens the form, Cancel closes it
+    pg.locator("#nt").click()
+    ids = clickable_nodes(pg)
+    nid, _, _ = pick_node(pg, ids)
+    pg.locator(f'.node[data-id="{nid}"]').focus()
+    pg.keyboard.press("Enter")
+    check(count(pg, ".nform") == 1 and ev(pg, "document.querySelector('#pop').hidden"), "Enter on a node while armed: form, no card")
+    pg.locator(".nform button[type=button]").click()
+    check(count(pg, ".nform") == 0 and notes() == 1, "Cancel did not close the form")
+    # delete
+    pg.locator(".sheet .note button").click()
+    check(notes() == 0 and count(pg, "#notes li") == 0, "delete did not remove the note")
+    pg.reload()
+    pg.wait_for_load_state("load")
+    check(notes() == 0, "deleted note came back after reload")
+
+
+def sc_rail(e):
+    pg = e.open(1440, 900)
+    chips = ev(pg, "[...document.querySelectorAll('.chip')].map(c=>c.id)")
+    slim = {i: rect(pg, "#" + i) for i in chips}
+    slim_bar = rect(pg, "#bar")
+    tops = {round(r["t"]) for r in slim.values()}
+    check(len(tops) == 1, f"slim bar chips not on one row: {tops}")
+    lefts = [slim[i]["l"] for i in chips]
+    check(lefts == sorted(lefts), "slim chips not left to right")
+    check(not cls(pg, "body", "rail") and attr(pg, "#railbtn", "aria-pressed") == "false", "rail on at load")
+    pg.locator("#railbtn").click()
+    check(cls(pg, "body", "rail") and attr(pg, "#railbtn", "aria-pressed") == "true", "rail did not turn on")
+    check(ev(pg, "localStorage.getItem('awsk-rail')") == "1", "rail choice not stored")
+    r = {i: rect(pg, "#" + i) for i in chips}
+    xs = {round(v["l"]) for v in r.values()}
+    check(len(xs) == 1 and max(xs) < 40, f"rail chips not one column at the left edge: {xs}")
+    ys = [r[i]["t"] for i in chips]
+    check(ys == sorted(ys) and len(set(ys)) == len(ys), "rail chips not top to bottom")
+    check(all(abs(v["w"] - 44) < 1.5 and abs(v["h"] - 44) < 1.5 for v in r.values()), "rail chips not 44 square")
+    rb, nt, mo, nn = (rect(pg, "#" + i) for i in ("railbtn", "nt", "motion", "neon"))
+    check(abs(rb["l"] - 16) < 1.5 and abs(rb["t"] - 16) < 1.5, f"rail switch not top-left: {rb}")
+    check(all(abs(v["l"] - 16) < 1.5 for v in (nt, mo, nn)), "tools not at the left edge")
+    check(nt["t"] < mo["t"] < nn["t"] and abs(nn["b"] - (900 - 16)) < 1.5, f"tools not stacked at the bottom-left: {nt} {mo} {nn}")
+    check(r[chips[-1]]["b"] < nt["t"] and r[chips[0]]["t"] > rb["b"], "rail chips overlap the switch or the tools")
+    bar = rect(pg, "#bar")
+    cw = ev(pg, "document.documentElement.clientWidth")
+    check(bar["l"] >= 88 and abs((bar["l"] - 88) - (cw - 16 - bar["r"])) < 2 and bar["l"] > slim_bar["l"], f"player not centred right of the rail: {bar} (slim {slim_bar})")
+    check(rect(pg, ".sheet")["l"] >= 88 - 1, "sheet starts left of 88 in rail view")
+    # tab order: chips, then the tools
+    pg.locator("#" + chips[0]).focus()
+    seq = [active(pg)]
+    for _ in range(len(chips) - 1 + 4):
+        pg.keyboard.press("Tab")
+        seq.append(active(pg))
+    want = chips + ["railbtn", "nt", "motion", "neon"]
+    check(seq == want, f"tab order in rail: {seq} != {want}")
+    # a keyboard-focused chip opens to the flow name
+    pg.locator("#" + chips[-1]).focus()
+    pg.keyboard.press("Shift+Tab")
+    pg.keyboard.press("Tab")
+    until(lambda: rect(pg, "#" + chips[-1])["w"], lambda w: abs(w - 240) < 2, "focused chip opens to 240")
+    pg.mouse.move(1439, 899)
+    pg.locator("#nx").focus()
+    pg.reload()
+    pg.wait_for_load_state("load")
+    check(cls(pg, "body", "rail"), "rail lost after reload")
+    pg.locator("#railbtn").click()
+    check(not cls(pg, "body", "rail") and attr(pg, "#railbtn", "aria-pressed") == "false", "rail did not turn off")
+    check(ev(pg, "localStorage.getItem('awsk-rail')") == "", "rail choice not cleared")
+    pg.mouse.move(1439, 899)
+    for i in chips:
+        a, b = rect(pg, "#" + i), slim[i]
+        check(abs(a["l"] - b["l"]) < 1.5 and abs(a["t"] - b["t"]) < 1.5 and abs(a["w"] - b["w"]) < 1.5, f"{i} not back at its slim position: {a} vs {b}")
+    bar = rect(pg, "#bar")
+    check(abs(bar["l"] - slim_bar["l"]) < 1.5 and abs(bar["r"] - slim_bar["r"]) < 1.5, "player not back in place")
+
+
+def plain_ops(pg):
+    return opacities(pg, "path.plain")
+
+
+def sc_plain(e):
+    pg = e.open()
+    n_plain = count(pg, "path.plain")
+    if not n_plain:
+        return "SKIP"
+    flow_paths = count(pg, "path.flow")
+    ok = lambda v: len(v) == n_plain and all(o == 1 for o in v)
+    check(ok(plain_ops(pg)), f"plain arrows not opaque on load: {plain_ops(pg)}")
+    check(int(attr(pg, "#scrub", "max")) == flow_paths, "plain arrows counted in the walk")
+    check(ev(pg, "[...document.querySelectorAll('path.plain')].every(p=>getComputedStyle(p).animationName==='none')"), "plain arrows animate")
+    if e.spec["name"] == "plain-arrows":
+        check(ev(pg, "document.querySelectorAll('path.plain[stroke-dasharray]').length") == 1, "expected one dashed plain arrow")
+    for f in flow_ids(pg):
+        press_chip(pg, f)
+        pg.wait_for_timeout(300)
+        check(ok(plain_ops(pg)), f"plain arrows dimmed with chip {f} pressed: {plain_ops(pg)}")
+        pg.locator("#nx").click()
+        pg.wait_for_timeout(300)
+        check(ok(plain_ops(pg)), f"plain arrows changed on a walk step of {f}: {plain_ops(pg)}")
+        pg.locator("#nx").click() if not ev(pg, "document.querySelector('#nx').disabled") else None
+        pg.wait_for_timeout(300)
+        check(ok(plain_ops(pg)), f"plain arrows changed on a later step of {f}")
+    press_chip(pg, "")
+    pg.wait_for_timeout(300)
+    # walk in All mode
+    pg.locator("#nx").click()
+    pg.wait_for_timeout(300)
+    check(ok(plain_ops(pg)), "plain arrows changed on an All-mode step")
+    pg.keyboard.press("Escape")
+    # hover a node that has flow arrows
+    nid, x, y = pick_node(pg, edge_nodes(pg))
+    pg.mouse.move(x, y)
+    until(lambda: cls(pg, ".sheet", "nb"), bool, "neighbourhood on hover")
+    pg.wait_for_timeout(300)
+    check(ok(plain_ops(pg)), f"plain arrows dimmed on hover: {plain_ops(pg)}")
+    check(count(pg, "path.plain.link") == 0, "plain arrow marked as linked")
+    pg.mouse.move(1439, 899)
+    # a node whose only arrows are plain lights no neighbourhood
+    plain_only = ev(pg, """()=>{const fl=new Set();document.querySelectorAll('path.flow').forEach(p=>{fl.add(p.dataset.from);fl.add(p.dataset.to)});
+      return [...document.querySelectorAll('.node')].map(n=>n.dataset.id).filter(i=>!fl.has(i))}""")
+    if plain_only:
+        nid, x, y = pick_node(pg, plain_only)
+        pg.mouse.move(x, y)
+        pg.wait_for_timeout(250)
+        check(not cls(pg, ".sheet", "nb"), "node without flow arrows lit a neighbourhood")
+        check(ok(plain_ops(pg)), "plain arrows changed hovering a node without flow arrows")
+
+
+def sc_phone(e):
+    pg = e.open(390, 800)
+    no_hscroll(pg, "390x800 load")
+    cb = rect(pg, "#chipbar")
+    check(cb["l"] >= 0 and cb["r"] <= 390.5, f"chip bar outside the viewport: {cb}")
+    check(ev(pg, "getComputedStyle(document.querySelector('#railbtn')).display") == "none", "rail switch visible on phone")
+    check(ev(pg, "getComputedStyle(document.querySelector('#nt')).display") == "none", "Note tool visible on phone")
+    check(ev(pg, "getComputedStyle(document.querySelector('#motion')).display") != "none" and ev(pg, "getComputedStyle(document.querySelector('#neon')).display") != "none", "Pause or Night hidden on phone")
+    sh = ev(pg, "(()=>{const s=document.querySelector('.sheet');return {sw:s.scrollWidth,cw:s.clientWidth,ox:getComputedStyle(s).overflowX}})()")
+    check(sh["ox"] == "auto" and sh["sw"] > sh["cw"] + 100, f"sheet does not scroll inside its box: {sh}")
+    ev(pg, "document.querySelector('.sheet').scrollLeft=150")
+    check(ev(pg, "document.querySelector('.sheet').scrollLeft") > 0, "sheet did not scroll sideways")
+    check(ev(pg, "scrollX") == 0, "window scrolled sideways")
+    ev(pg, "document.querySelector('.sheet').scrollLeft=0")
+    # player
+    b = rect(pg, "#bar")
+    check(b["l"] >= 0 and b["r"] <= 390.5 and b["b"] <= 800.5 and b["t"] > 0, f"player outside the viewport: {b}")
+    for i in ("pv", "nx"):
+        r = rect(pg, "#" + i)
+        check(r["w"] >= 40 and r["h"] >= 40, f"#{i} too small to tap: {r}")
+    fid = flow_ids(pg)[0]
+    n = count(pg, f"path.flow.f-{fid}")
+    press_chip(pg, fid)
+    pg.wait_for_timeout(700)
+    pg.locator("#nx").click()
+    check(txt(pg, "#hop").startswith(f"Arrow 1 of {n}: "), "Next on phone")
+    pg.wait_for_timeout(900)
+    pg.locator("#scrub").fill(str(n))
+    check(txt(pg, "#hop").startswith(f"Arrow {n} of {n}: "), "scrubber on phone")
+    pg.wait_for_timeout(900)
+    pg.locator("#pv").click()
+    check(ev(pg, "+document.querySelector('#scrub').value") == max(n - 1, 0) , "Back on phone")
+    pg.wait_for_timeout(900)
+    no_hscroll(pg, "390x800 after walking")
+    check(ev(pg, "scrollX") == 0, "window scrolled sideways while walking")
+    b = rect(pg, "#bar")
+    check(b["l"] >= 0 and b["r"] <= 390.5 and b["b"] <= 800.5, f"player moved out of the viewport: {b}")
+    cb = rect(pg, "#chipbar")
+    check(cb["l"] >= 0 and cb["r"] <= 390.5, f"chip bar outside the viewport after walking: {cb}")
+    # caption opens on tap
+    check(attr(pg, "#cap", "role") == "button" and attr(pg, "#cap", "aria-expanded") == "false", "caption is not a button on phone")
+    ev(pg, "document.querySelector('#cap').click()")
+    check(cls(pg, "#cap", "open") and attr(pg, "#cap", "aria-expanded") == "true", "tap did not open the caption")
+    ev(pg, "document.querySelector('#cap').click()")
+    check(not cls(pg, "#cap", "open"), "second tap did not close the caption")
+    # card floats above the player
+    ids = clickable_nodes(pg)
+    ev(pg, "id=>document.querySelector('.node[data-id=\"'+CSS.escape(id)+'\"]').dispatchEvent(new MouseEvent('click',{bubbles:true}))", ids[0])
+    check(not ev(pg, "document.querySelector('#pop').hidden"), "card did not open on phone")
+    p, bar = rect(pg, "#pop"), rect(pg, "#bar")
+    check(p["l"] >= 0 and p["r"] <= 390.5 and p["b"] <= bar["t"] + 1, f"card not inside the viewport above the player: {p} {bar}")
+    pg.keyboard.press("Escape")
+    check(ev(pg, "document.querySelector('#pop').hidden"), "Escape did not close the card on phone")
+    no_hscroll(pg, "390x800 end")
+
+
+def interact(pg, w):
+    """one pass over every control; the caller checks the error list."""
+    fids = flow_ids(pg)
+    for f in fids:
+        press_chip(pg, f)
+        pg.locator("#nx").click()
+        n = count(pg, f"path.flow.f-{f}")
+        pg.locator("#scrub").fill(str(n))
+        pg.locator("#pv").click()
+    press_chip(pg, "")
+    pg.locator("#nx").click()
+    pg.keyboard.press("Escape")
+    ids = clickable_nodes(pg)
+    if ids:
+        ev(pg, "id=>document.querySelector('.node[data-id=\"'+CSS.escape(id)+'\"]').dispatchEvent(new MouseEvent('click',{bubbles:true}))", ids[0])
+        pg.keyboard.press("Escape")
+    pg.locator("#motion").click()
+    pg.locator("#motion").click()
+    pg.locator("#neon").click()
+    pg.locator("#neon").click()
+    if w > 700:
+        pg.locator("#railbtn").click()
+        pg.locator("#railbtn").click()
+        pg.locator("#nt").click()
+        pg.keyboard.press("Escape")
+    pg.wait_for_timeout(300)
+
+
+def sc_errors(e):
+    for w, h in SIZES:
+        pg = e.open(w, h)
+        no_hscroll(pg, f"{w}x{h}")
+        interact(pg, w)
+        no_hscroll(pg, f"{w}x{h} after interaction")
+        pg.context.close()
+    # the generic check of the runner covers pageerror and console errors
+
+
+SCENARIOS = [
+    ("chips", sc_chips), ("walk", sc_walk), ("hover", sc_hover), ("card", sc_card), ("pause", sc_pause),
+    ("night", sc_night), ("notes", sc_notes), ("rail", sc_rail), ("plain", sc_plain), ("phone", sc_phone),
+    ("errors", sc_errors),
+]
+
+
+# ---------------------------------------------------------------- rendering and runner
+
+def render(spec):
+    out = SUITE / spec["name"] / "page.html"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    r = subprocess.run(["uv", "run", str(RENDER), str(spec["json"]), "-o", str(out)], capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if r.returncode != 0:
+        raise RuntimeError(f"render failed for {spec['name']}: {r.stderr.strip() or r.stdout.strip()}")
+    spec["html"] = out
+    return out
+
+
+def active_specs(only_spec):
+    out = []
+    for name, path in SPECS:
+        if only_spec and name not in only_spec:
+            continue
+        if path is None or not path.exists():
+            if name == "atlantic":
+                print("SKIP atlantic")
+                continue
+            print(f"FAIL spec {name}: missing {path}")
+            sys.exit(2)
+        out.append({"name": name, "json": path})
+    return out
+
+
+def run_scenarios(browser, specs, only):
+    fails, passes, skips = 0, 0, 0
+    for spec in specs:
+        for name, fn in SCENARIOS:
+            if only and name not in only:
+                continue
+            env = Env(browser, spec, name)
+            t0 = time.time()
+            status, msg = "PASS", ""
+            try:
+                r = fn(env)
+                if r == "SKIP":
+                    status = "SKIP"
+                    msg = "not applicable to this spec"
+                if env.errors:
+                    status, msg = "FAIL", "; ".join(env.errors[:3])
+            except Exception as ex:
+                status = "FAIL"
+                msg = (str(ex) or ex.__class__.__name__).splitlines()[0][:600]
+                if not isinstance(ex, AssertionError):
+                    msg += " | " + traceback.format_exc().strip().splitlines()[-3].strip()
+                if env.errors:
+                    msg += " | errors: " + "; ".join(env.errors[:2])
+            finally:
+                env.close()
+            print(f"{status} {name} {spec['name']} ({time.time() - t0:.1f}s)" + (f" - {msg}" if msg else ""), flush=True)
+            if status == "FAIL":
+                fails += 1
+            elif status == "SKIP":
+                skips += 1
+            else:
+                passes += 1
+    return passes, fails, skips
+
+
+# ---------------------------------------------------------------- screenshots
+
+FREEZE = """()=>{const svg=document.querySelector('.sheet svg');svg.pauseAnimations();
+  const NS='http://www.w3.org/2000/svg';const by={};
+  svg.querySelectorAll('circle.pkt').forEach(c=>{const a=c.querySelector('animateMotion');if(!a)return;const d=a.getAttribute('path');(by[d]=by[d]||[]).push([c,a])});
+  Object.entries(by).forEach(([d,list])=>{const p=document.createElementNS(NS,'path');p.setAttribute('d',d);const L=p.getTotalLength();
+    list.forEach(([c,a],j)=>{a.remove();const pt=p.getPointAtLength(L*(j+0.5)/(list.length+1));c.setAttribute('cx',pt.x);c.setAttribute('cy',pt.y)})})}"""
+
+
+def settle(pg):
+    """wait until window and sheet scroll stop moving, then scroll the window to the top."""
+    last, still = None, 0
+    for _ in range(40):
+        cur = ev(pg, "[scrollX,scrollY,document.querySelector('.sheet').scrollLeft,document.querySelector('.sheet').scrollTop,document.querySelector('.chips').scrollLeft]")
+        still = still + 1 if cur == last else 0
+        last = cur
+        if still >= 4:
+            break
+        pg.wait_for_timeout(100)
+    ev(pg, "(()=>{const s=document.querySelector('.sheet');s.scrollLeft=Math.round(s.scrollLeft);window.scrollTo(0,0)})()")
+
+
+def state_setup(pg, state):
+    fid = flow_ids(pg)[0]
+    if state == "load":
+        return
+    if state in ("flow-step1", "flow-last"):
+        press_chip(pg, fid)
+        if state == "flow-step1":
+            pg.locator("#nx").click()
+        else:
+            pg.locator("#scrub").fill(str(count(pg, f"path.flow.f-{fid}")))
+    elif state == "card":
+        nid = clickable_nodes(pg)[0]
+        ev(pg, "id=>document.querySelector('.node[data-id=\"'+CSS.escape(id)+'\"]').dispatchEvent(new MouseEvent('click',{bubbles:true}))", nid)
+    elif state == "night":
+        pg.locator("#neon").click()
+    elif state == "rail":
+        pg.locator("#railbtn").click()
+
+
+SHOTS = [("load", 1440, 900), ("flow-step1", 1440, 900), ("flow-last", 1440, 900), ("card", 1440, 900),
+         ("night", 1440, 900), ("rail", 1440, 900), ("load", 390, 800), ("flow-step1", 390, 800)]
+
+
+def take_shots(browser, spec, outdir):
+    outdir.mkdir(parents=True, exist_ok=True)
+    env = Env(browser, spec, "shots")
+    names = []
+    try:
+        for state, w, h in SHOTS:
+            pg = env.open(w, h, instant=True)
+            state_setup(pg, state)
+            pg.mouse.move(w - 1, h - 1)
+            pg.wait_for_timeout(600)
+            settle(pg)
+            pg.add_style_tag(content="*,*::before,*::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;animation:none!important;transition:none!important;will-change:auto!important}")
+            ev(pg, FREEZE)
+            # a resize and back makes the browser lay out and raster everything once more, so no tile keeps a raster from mid-transition
+            pg.set_viewport_size({"width": w + 1, "height": h})
+            pg.wait_for_timeout(100)
+            pg.set_viewport_size({"width": w, "height": h})
+            pg.wait_for_timeout(300)
+            settle(pg)
+            pg.wait_for_timeout(100)
+            name = f"{state}-{w}x{h}"
+            for _ in range(2):  # the first capture of a page can differ by a few pixels in icon raster; keep the second
+                pg.screenshot(path=str(outdir / f"{name}.png"), full_page=True, animations="disabled")
+            names.append(name)
+            pg.context.close()
+        if env.errors:
+            print(f"FAIL page errors while shooting {spec['name']}: {env.errors[:2]}")
+    finally:
+        env.close()
+    return names, env.errors
+
+
+CMP = """async ([a,b])=>{const load=s=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src='data:image/png;base64,'+s});
+  const [x,y]=await Promise.all([load(a),load(b)]);
+  if(x.width!==y.width||x.height!==y.height)return {size:[x.width,x.height,y.width,y.height],diff:-1};
+  const px=i=>{const c=document.createElement('canvas');c.width=i.width;c.height=i.height;const g=c.getContext('2d');g.drawImage(i,0,0);return g.getImageData(0,0,i.width,i.height).data};
+  const p=px(x),q=px(y);let d=0,bx=[1e9,1e9,-1,-1];for(let k=0;k<p.length;k+=4){if(p[k]!==q[k]||p[k+1]!==q[k+1]||p[k+2]!==q[k+2]||p[k+3]!==q[k+3]){d++;const i=k/4,u=i%x.width,v=Math.floor(i/x.width);bx=[Math.min(bx[0],u),Math.min(bx[1],v),Math.max(bx[2],u),Math.max(bx[3],v)]}}
+  return {size:[x.width,x.height,y.width,y.height],diff:d,box:bx}}"""
+
+
+def baseline(browser, specs, write):
+    bad = 0
+    cmp_page = None
+    if not write:
+        cmp_page = browser.new_context().new_page()
+        cmp_page.set_default_timeout(120000)
+    for spec in specs:
+        render(spec)
+        if write:
+            d = BASE / spec["name"]
+            d.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(spec["html"], d / "page.html")
+            names, errs = take_shots(browser, spec, d)
+            bad += bool(errs)
+            for n in names:
+                print(f"wrote {spec['name']}/{n}.png")
+            print(f"wrote {spec['name']}/page.html")
+        else:
+            cur = SUITE / "shots" / spec["name"]
+            names, errs = take_shots(browser, spec, cur)
+            bad += bool(errs)
+            for n in names:
+                bp = BASE / spec["name"] / f"{n}.png"
+                if not bp.exists():
+                    print(f"MISSING {spec['name']}/{n} (no baseline)")
+                    bad += 1
+                    continue
+                r = cmp_page.evaluate(CMP, [base64.b64encode(bp.read_bytes()).decode(), base64.b64encode((cur / f"{n}.png").read_bytes()).decode()])
+                if r["diff"] == 0:
+                    print(f"same {spec['name']}/{n}")
+                elif r["diff"] < 0:
+                    print(f"DIFF {spec['name']}/{n}: size {r['size'][:2]} -> {r['size'][2:]}")
+                    bad += 1
+                else:
+                    print(f"DIFF {spec['name']}/{n}: {r['diff']} pixels differ, in x {r['box'][0]}-{r['box'][2]} y {r['box'][1]}-{r['box'][3]}")
+                    bad += 1
+    return bad
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--only", help="comma separated scenario names")
+    ap.add_argument("--spec", help="comma separated spec names: " + ",".join(n for n, _ in SPECS))
+    ap.add_argument("--baseline-write", action="store_true")
+    ap.add_argument("--baseline-compare", action="store_true")
+    a = ap.parse_args()
+    only = set(a.only.split(",")) if a.only else None
+    if only:
+        unknown = only - {n for n, _ in SCENARIOS}
+        if unknown:
+            print(f"unknown scenario: {sorted(unknown)}")
+            return 2
+    t0 = time.time()
+    specs = active_specs(set(a.spec.split(",")) if a.spec else None)
+    from playwright.sync_api import sync_playwright
+    with sync_playwright() as p:
+        browser = p.chromium.launch(channel=CHANNEL, args=BROWSER_ARGS)
+        try:
+            if a.baseline_write or a.baseline_compare:
+                bad = baseline(browser, specs, a.baseline_write)
+                print(f"baseline {'write' if a.baseline_write else 'compare'}: {'OK' if not bad else str(bad) + ' problem(s)'} in {time.time() - t0:.1f}s")
+                return 1 if bad else 0
+            for s in specs:
+                render(s)
+            ok, bad, skip = run_scenarios(browser, specs, only)
+        finally:
+            browser.close()
+    print(f"SUMMARY {ok} passed, {bad} failed, {skip} skipped, {time.time() - t0:.1f}s ({', '.join(s['name'] for s in specs)})")
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
