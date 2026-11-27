@@ -6,7 +6,9 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
 <style>
+/* Sections, in order: tokens and theme, page and sheet, player, chip bar, tooltips, card, notes, diagram, flow highlight and motion, neighbourhood hover, steps walk, pause, Night, wide screens, rail, phone. */
 /* Layout: one column; diagram on a fixed white "drawing sheet" (AWS icon colours need it), page chrome follows the theme. */
+/* == Tokens and theme == :root defaults first; the dark OS rule and the data-theme rule (set by Night) set the same values and tie at (0,2,0), so they must stay after :root. */
 :root{
   --bg:#F4F6F8; --fg:#16202B; --muted:#5A6573; --line:#D8DEE5; --card:#FFFFFF; --accent:#E07A00;
   --sheet:#FFFFFF; --r-s:8px; --r-l:14px;
@@ -17,6 +19,7 @@
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
   --bg:#0F151C; --fg:#E6EBF0; --muted:#9AA6B3; --line:#2A3540; --card:#17202A; --accent:#F59E0B; color-scheme:dark}}
 :root[data-theme="dark"]{--bg:#0F151C; --fg:#E6EBF0; --muted:#9AA6B3; --line:#2A3540; --card:#17202A; --accent:#F59E0B; color-scheme:dark}
+/* == Page and sheet == page chrome, the white drawing sheet, details panels. */
 body{background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:15px;line-height:1.5}
 .wrap{max-width:1240px;margin:0 auto;padding-inline:16px;padding-block:20px 48px;display:grid;gap:16px}
 header h1{font-size:24px;margin:0;font-weight:700;letter-spacing:-.01em;text-wrap:balance;text-align:center}
@@ -30,11 +33,13 @@ summary{cursor:pointer;font-weight:600;padding:14px 0;min-height:24px}
 details ol,details ul{margin:0 0 14px;padding-left:20px}
 details li{margin:4px 0}
 
+/* == Player == the #bar rules and the chip bar rules are interleaved below. Order is load-bearing: the phone block at the end overrides #bar, #cap, .media, .chiprow, .chip, .steps and .tools .tool at equal specificity and must stay last. */
 /* control bar: a floating media-style player at the bottom - Back / caption / Next, the scrubber on its lower edge; the flow chips sit in the rail on the left */
 #bar{position:fixed;left:16px;right:16px;bottom:16px;z-index:20;width:min(980px,calc(100% - 32px));margin:0 auto;display:grid;grid-template-columns:auto minmax(0,1fr) auto;
   align-items:center;gap:0 10px;padding:6px 10px 0;border:1px solid var(--line);border-radius:var(--r-l);
   background:color-mix(in srgb,var(--card) 88%,transparent);backdrop-filter:blur(6px);box-shadow:0 8px 24px rgba(15,21,28,.16)}
 .steps{display:contents}
+/* == Chip bar == flow chips and page tools; shares the .tool and .chip rules with the player. */
 .chiprow{position:sticky;top:8px;z-index:20;justify-self:center;max-width:100%;min-width:0;display:flex;align-items:center;gap:6px;padding:4px;border:1px solid var(--line);border-radius:var(--r-l);
   background:color-mix(in srgb,var(--card) 88%,transparent);backdrop-filter:blur(6px);box-shadow:0 6px 18px rgba(15,21,28,.12)}
 .chips{display:flex;gap:6px;flex:1;min-width:0;overflow-x:auto;scrollbar-width:none}
@@ -47,6 +52,7 @@ details li{margin:4px 0}
 #f-all .n::after{content:""}
 .chip[aria-pressed="true"]{background:var(--c);color:#fff}
 #f-all[aria-pressed="true"]{color:var(--bg)}
+/* == Player: caption, transport buttons, scrubber == .tool and .media are shared with the chip bar tools; .tools .tool (0,2,0) overrides .tool by specificity, the phone .media tie needs the later position. */
 #cap{margin:0;min-width:0;font-size:14px;line-height:1.35;border-left:4px solid var(--c,var(--line));padding:2px 0 2px 10px}
 .stepl,.stepr{display:flex}
 .tool{min-height:40px;min-width:40px;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:var(--r-s);padding:0 12px;
@@ -57,10 +63,12 @@ details li{margin:4px 0}
 .tool:disabled{opacity:.4;cursor:default}
 .chip:focus-visible,.tool:focus-visible,#scrub:focus-visible,#cap:focus-visible,.nform textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 #scrub{grid-column:1/-1;width:100%;margin:0;height:14px;accent-color:var(--c,var(--muted))}
+/* == Chip bar: page tools == */
 /* page tools: Note, Pause and Night at the end of the chip bar */
 .tools{display:flex;gap:4px;flex:0 0 auto;padding-left:6px;border-left:1px solid var(--line)}
 .tools .tool{width:32px;min-height:32px;height:32px;padding:0}
 
+/* == Tooltips == body.notip (0,2,2) beats the hover and focus rules (0,2,1) by specificity, so Escape hides them. */
 /* tooltips on hover and keyboard focus; Escape hides them */
 .tip{position:relative}
 .tip::after{content:attr(data-tip);position:absolute;right:0;top:calc(100% + 8px);z-index:40;pointer-events:none;background:var(--fg);color:var(--bg);
@@ -71,6 +79,7 @@ details li{margin:4px 0}
 body.notip .tip::after{opacity:0;visibility:hidden}
 @media (hover:none){.tip::after{display:none}}
 
+/* == Card == */
 /* service card: a popover next to the icon */
 #pop{position:absolute;z-index:18;width:300px;background:var(--card);color:var(--fg);border:1px solid var(--line);border-top:4px solid var(--accent);
   box-shadow:0 10px 30px rgba(0,0,0,.18);padding:14px 16px}
@@ -80,6 +89,7 @@ body.notip .tip::after{opacity:0;visibility:hidden}
 #detail .aws{font:500 13px var(--mono);color:var(--muted);margin-top:2px}
 #detail p{margin:8px 0 0}
 
+/* == Notes == the textarea focus ring is in the shared focus-visible rule under Player; .nform .tool (0,2,0) overrides .tool by specificity. */
 /* notes, kept in this browser */
 .sheet.pin{cursor:crosshair}
 .note,.nform{position:absolute;z-index:16;transform:translate(-50%,-100%);background:#FFF3B0;color:#16202B;border:1px solid #E2C64A;border-radius:var(--r-s) var(--r-s) var(--r-s) 0;box-shadow:0 6px 16px rgba(0,0,0,.15)}
@@ -94,6 +104,7 @@ body.notip .tip::after{opacity:0;visibility:hidden}
 #notes{background:var(--card);border:1px solid var(--line);padding:10px 16px 10px 36px;margin:0}
 #notes:empty{display:none}
 
+/* == Diagram == SVG text, icon boxes, node states, arrows and badges. */
 /* diagram */
 svg text{font-family:var(--sans)}
 .gl{font-size:13px;font-weight:600}
@@ -113,11 +124,13 @@ svg text{font-family:var(--sans)}
 .trunk{stroke:#7D8998;stroke-width:5;fill:none;stroke-linecap:round}
 .flow{fill:none;stroke-width:2.2;transition:opacity .2s}
 body[data-flow] .flow{opacity:.1}
+/* slot: per-flow colour rules. body[data-flow="x"] .f-x ties with body[data-flow] .flow (0,2,1), so this slot must stay after that rule. */
 {{flow_rules}}
 .flabel{font-size:12px;font-weight:600;paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round}
 .badge circle{stroke:#fff;stroke-width:2}
 .bt{font-size:12px;font-weight:700;fill:#fff}
 
+/* == Flow highlight and motion == order is load-bearing: path.flow.on sets the animation shorthand, which resets animation-play-state, and body.still .flow (same specificity) must come after it; body.night .flow (same specificity as path.flow.on, both set filter) must come after it as well. The .sheet.nb rules below are interleaved with this block. */
 /* motion: a pressed flow lights its icons and marches with packets; a hovered icon lights its own arrows; the current step marches */
 body[data-flow] .node{opacity:.35}
 body[data-flow] .node.lit{opacity:1}
@@ -128,11 +141,13 @@ path.flow.on,.sheet.nb path.flow.link,.sheet.walk path.flow.now{stroke-dasharray
 .flbox{fill:#fff;stroke:currentColor;stroke-width:1.2;opacity:0;transition:opacity .2s}
 .sheet.nb .fl.link .flbox,.sheet.walk .fl.seen .flbox{opacity:1}
 .pkt{filter:drop-shadow(0 0 4px currentColor)}
+/* == Neighbourhood hover (.sheet.nb) == order is load-bearing: .sheet.nb .node and .sheet.walk .node tie at (0,3,0), and the !important .flow rules of nb and walk tie too. No tie shows because the script never sets both: nbOn returns while walking and paint calls nbOff. */
 .sheet.nb .flow{opacity:.08!important}
 .sheet.nb .node{opacity:.3}
 .sheet.nb .node.me,.sheet.nb .node.near{opacity:1}
 .sheet.nb .flow.link{opacity:1!important;stroke-width:3.2}
 .sheet.nb .badge.link circle{stroke-width:2}
+/* == Steps walk (.sheet.walk) == see the tie note under Neighbourhood hover. */
 /* steps: later arrows and their labels and badges wait; unreached icons fade */
 .sheet.walk .flow{opacity:0!important}
 .sheet.walk .flow.seen:not(path){opacity:1!important}
@@ -141,8 +156,10 @@ path.flow.on,.sheet.nb path.flow.link,.sheet.walk path.flow.now{stroke-dasharray
 .sheet.walk .node{opacity:1}
 .sheet.walk .node.off{opacity:.12}
 
+/* == Pause == must follow path.flow.on (equal specificity) so its animation-play-state wins over the shorthand. */
 body.still .flow{animation-play-state:paused}
 
+/* == Night == must come after the motion rules (body.night .flow ties with path.flow.on) and after the base .tile, .flabel and .poolbox rules. */
 /* Night: an opt-in dark sheet; every icon sits on a white tile so AWS colours still read on white */
 body.night{background:#05070D}
 body.night #bar,body.night .chiprow{background:rgba(5,7,13,.85);border-color:#22304A}
@@ -155,11 +172,13 @@ body.night .flow{filter:drop-shadow(0 0 3px currentColor) drop-shadow(0 0 8px cu
 body.night .flabel{stroke:#070B16}
 body.night .poolbox{fill:transparent}
 
+/* == Wide screens == */
 /* wide screens: clear space under the floating player */
 @media (min-width:701px){
   .wrap{max-width:none;padding-bottom:calc(var(--dh,60px) + 48px)}
 }
 
+/* == Rail == every selector starts with body.rail and so out-ranks the base chip bar rules by specificity; the block stays after the wide screens block. */
 /* vertical rail (opt-in, wide screens): the committed rail - numbered squares on the left that open to the flow name,
    the switch top-left, and Note, Pause and Night bottom-left */
 @media (min-width:701px){
@@ -183,6 +202,7 @@ body.night .poolbox{fill:transparent}
   body.rail .tools .tip::after{right:auto;left:calc(100% + 10px);top:50%;transform:translateY(-50%)}
 }
 
+/* == Phone == overrides base rules of equal specificity (#bar, #cap, .media, .chiprow, .chip, .steps, .tools .tool), so it must stay the last block. */
 /* phone: the player floats at the bottom, the flow chips stay under the title, service card floating above it */
 @media (max-width:700px){
   .wrap{padding-inline:12px;gap:12px;padding-bottom:calc(var(--dh,200px) + 28px)}
@@ -205,6 +225,7 @@ body.night .poolbox{fill:transparent}
     <h1>{{title}}</h1>
   </header>
 
+  <!-- chip bar: flow chips and page tools -->
   <div class="chiprow" id="chipbar">
     <div class="chips" role="group" aria-label="Highlight a flow">
       <button class="chip" id="f-all" data-f="" aria-pressed="true" aria-label="All flows"><span class="n">All</span><span class="t">flows</span></button>
@@ -218,6 +239,7 @@ body.night .poolbox{fill:transparent}
     </div>
   </div>
 
+  <!-- player: back, caption, next, scrubber -->
   <div id="bar">
     <div class="steps">
       <span class="stepl"><button type="button" class="tool media tip" id="pv" aria-label="Previous arrow" data-tip="Previous arrow (back to overview from arrow 1)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2h2v12H3zM14 2v12L6 8z"/></svg></button></span>
@@ -230,24 +252,32 @@ body.night .poolbox{fill:transparent}
     <span id="hop" class="sr" aria-live="polite"></span>
   </div>
 
+  <!-- drawing sheet; the service card and notes are added here by the script -->
   <div class="sheet">{{svg}}</div>
   <p class="hint">{{hint}}</p>
 
+  <!-- detail panels -->
   {{sections}}
 
 </main>
 
 <script>
+// Sections, in order: setup, packets, flow selection, label boxes, neighbourhood hover, timeline, pause, card, phone caption, notes, Night, rail, Escape and start-up.
 const D = {{detail_map}};
 {
+  // == Setup ==
+  // reads: D, #bar, .sheet, #cap, #pv, #nx, #motion, #scrub, #hop, #nt, #neon, #railbtn, #chipbar, details ol li, .chip (data-f, i, .t), path.flow (f-* class, data-from/to/from-group/to-group), matchMedia max-width 700px, localStorage via store
+  // writes: .flow color, .chip --c, FNAME, FLOWS, FIDS, EDGES, --dh on the root element
   const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
   const phone=matchMedia('(max-width:700px)');
   const NS='http://www.w3.org/2000/svg',bar=$('#bar'),sheet=$('.sheet'),svg=sheet.querySelector('svg'),cap=$('#cap'),intro=cap.textContent;
   const pv=$('#pv'),nx=$('#nx'),mo=$('#motion'),rg=$('#scrub'),hopEl=$('#hop'),nt=$('#nt'),nn=$('#neon'),rl=$('#railbtn'),cb=$('#chipbar');
   const store={get(k){
+    // storage can throw (blocked, private mode, file origin); fall back to null
     try{return localStorage.getItem(k)}catch(e){return null}
   },
   set(k,v){
+    // storage can throw or be full; losing the setting is acceptable
     try{localStorage.setItem(k,v)}catch(e){}
   }};
   const nodesOf=id=>$$(`.node[data-id="${CSS.escape(id)}"]`);
@@ -256,15 +286,21 @@ const D = {{detail_map}};
   const EDGES=$$('path.flow').map(p=>({p,f:[...p.classList].find(c=>c.startsWith('f-')).slice(2),a:p.dataset.from,z:p.dataset.to,ag:p.dataset.fromGroup,zg:p.dataset.toGroup}));
   $$('.flow').forEach(el=>{
     const f=[...el.classList].find(c=>c.startsWith('f-'));
+    // only arrows carry an f-* class; the trunk and other .flow shapes have none
     if(f)el.style.color=`var(--${f.slice(2)})`
   });
   $$('.chip').forEach(c=>{
     const i=c.querySelector('i');
+    // the All chip has no colour swatch
     if(i)c.style.setProperty('--c',i.style.background);
+    // the All chip has an empty data-f and no flow name
     if(c.dataset.f)FNAME[c.dataset.f]=c.querySelector('.t').textContent
   });
   new ResizeObserver(()=>document.documentElement.style.setProperty('--dh',bar.offsetHeight+'px')).observe(bar);
 
+  // == Packets ==
+  // reads: svg .pkt, the edge list passed in (path d, length, flow id), svg current time
+  // writes: .pkt circles with animateMotion inside svg (old ones removed first)
   // packets along arrows
   function traffic(list){
     svg.querySelectorAll('.pkt').forEach(x=>x.remove());
@@ -287,6 +323,9 @@ const D = {{detail_map}};
     })
   }
 
+  // == Flow selection ==
+  // reads: .chip data-f, FLOWS, FIDS, EDGES, intro, phone
+  // writes: flow, walking/pin/hops/h declarations, .chip aria-pressed, body[data-flow], .flow.on, .node.lit, #cap text and --c, #cap aria-expanded; calls overview
   // flow selection and spotlight
   let flow='',walking=false,pin=false,hops=[],h=0;
   function spot(){
@@ -299,6 +338,7 @@ const D = {{detail_map}};
   }
   function caption(){
     cap.classList.remove('open');
+    // only the phone caption is a button with aria-expanded
     if(phone.matches)cap.setAttribute('aria-expanded','false');
     if(flow){
       cap.style.setProperty('--c',`var(--${flow})`);
@@ -311,14 +351,19 @@ const D = {{detail_map}};
   $$('.chip').forEach(c=>c.addEventListener('click',()=>{
     $$('.chip').forEach(x=>x.setAttribute('aria-pressed',x===c?'true':'false'));
     flow=c.dataset.f;
+    // the All chip has an empty flow: clear the attribute instead
     if(flow)document.body.dataset.flow=flow;
     else delete document.body.dataset.flow;
     spot();
     caption();
     overview();
+    // chips only scroll as a strip on a phone; wide layouts show them all
     if(phone.matches)c.scrollIntoView({inline:'center',block:'nearest',behavior:'smooth'})
   }));
 
+  // == Label boxes ==
+  // reads: svg .fl groups (text bounding box)
+  // writes: .flbox x, y, width, height, rx
   // neighbourhood of a hovered or focused icon
   // size each label box from the rendered text, so the box fits whatever font loaded
   function fitLabels(){
@@ -332,15 +377,21 @@ const D = {{detail_map}};
     })
   }
   fitLabels();
+  // older browsers lack document.fonts; the first fitLabels call still ran
   if(document.fonts)document.fonts.ready.then(fitLabels);
+  // == Neighbourhood hover ==
+  // reads: walking, pin, EDGES, node data-id, .fl and .badge data-e
+  // writes: .sheet.nb, .me, .near and .link classes
   function nbOff(){
     sheet.classList.remove('nb');
     $$('.me,.near,.link').forEach(x=>x.classList.remove('me','near','link'))
   }
   function nbOn(n){
+    // hover must not override a step walk or note pin mode
     if(walking||pin)return;
     nbOff();
     const id=n.dataset.id,mine=EDGES.filter(e=>e.a===id||e.z===id);
+    // an icon with no arrows has nothing to highlight
     if(!mine.length)return;
     sheet.classList.add('nb');
     n.classList.add('me');
@@ -351,6 +402,9 @@ const D = {{detail_map}};
     })
   }
 
+  // == Timeline ==
+  // reads: flow, EDGES, hops, h, phone, #bar and #chipbar geometry
+  // writes: walking, hops, h, .sheet.walk, .past/.now/.seen/.off, #scrub max/value/--c/aria-valuetext, #pv and #nx disabled, #hop text, packets, page scroll
   // timeline: step 0 is the overview, steps 1..N walk the arrows of the pressed flow (or all of them)
   function overview(){
     walking=false;
@@ -374,6 +428,7 @@ const D = {{detail_map}};
       const i=hops.indexOf(e);
       e.p.classList.toggle('past',i>=0&&i<h);
       e.p.classList.toggle('now',i===h);
+      // i is -1 for arrows outside the current flow; only reached arrows count
       if(i>=0&&i<=h){
         seen.add(e.f);
         [e.a,e.z].forEach(x=>x&&reached.add(x))
@@ -392,10 +447,12 @@ const D = {{detail_map}};
     setTimeout(follow,30)
   }
   function follow(){
+    // auto-scroll is for the phone layout during a walk; hops[h] may be gone when the 30 ms timer fires after overview
     if(!phone.matches||!walking||!hops[h])return;
     const r=hops[h].p.getBoundingClientRect(),s=sheet.getBoundingClientRect(),b=bar.getBoundingClientRect();
     sheet.scrollBy({left:(r.left+r.width/2)-(s.left+s.width/2),behavior:'smooth'});
     const top=cb.getBoundingClientRect().bottom+8,bot=b.top-12;
+    // scroll only when the arrow lies outside the band between chip bar and player
     if(r.top<top||r.bottom>bot)scrollBy({top:r.top-top-Math.max(0,(bot-top-r.height)/2),behavior:'smooth'})
   }
   nx.onclick=()=>{
@@ -403,6 +460,7 @@ const D = {{detail_map}};
     paint()
   };
   pv.onclick=()=>{
+    // back from arrow 1 returns to the overview
     if(h<=0){
       overview();
       return
@@ -412,6 +470,7 @@ const D = {{detail_map}};
   };
   rg.oninput=()=>{
     const v=+rg.value;
+    // scrubber position 0 is the overview
     if(v===0){
       overview();
       return
@@ -420,6 +479,9 @@ const D = {{detail_map}};
     paint()
   };
 
+  // == Pause ==
+  // reads: body.still
+  // writes: body.still, #motion aria-pressed, svg SMIL pause or resume
   // one switch for dashes and packets (WCAG 2.2.2); motion always starts on, the switch is the only way to stop it
   mo.onclick=()=>{
     const on=!document.body.classList.contains('still');
@@ -428,6 +490,9 @@ const D = {{detail_map}};
     on?svg.pauseAnimations():svg.unpauseAnimations()
   };
 
+  // == Card ==
+  // reads: D, node data-id, sheet scroll and size, pop.hidden, last
+  // writes: #pop (created and appended to .sheet), .node.sel, focus; also wires the node click, key and hover listeners
   // service card
   const pop=document.createElement('div');
   pop.id='pop';
@@ -440,10 +505,12 @@ const D = {{detail_map}};
   function closePop(){
     pop.hidden=true;
     $$('.node.sel').forEach(n=>n.classList.remove('sel'));
+    // restore focus only if a card was opened from an icon
     if(last)last.focus()
   }
   function openPop(n){
     const d=D[n.dataset.id];
+    // an icon without a detail entry opens nothing
     if(!d)return;
     last=n;
     $$('.node.sel').forEach(x=>x.classList.remove('sel'));
@@ -454,6 +521,7 @@ const D = {{detail_map}};
     pop.hidden=false;
     const r=n.getBoundingClientRect(),s=sheet.getBoundingClientRect();
     let x=r.right-s.left+sheet.scrollLeft+8,y=r.top-s.top;
+    // flip the card to the left of the icon when it would overflow the sheet (300 = card width)
     if(x+300>sheet.scrollWidth)x=r.left-s.left+sheet.scrollLeft-308;
     y=Math.min(y,sheet.scrollHeight-pop.offsetHeight-8);
     pop.style.left=Math.max(8,x)+'px';
@@ -462,15 +530,18 @@ const D = {{detail_map}};
   }
   pop.querySelector('.x').onclick=closePop;
   pop.addEventListener('keydown',e=>{
+    // the card holds one control, so Tab is held on the close button
     if(e.key==='Tab'){
       e.preventDefault();
       pop.querySelector('.x').focus()
     }
   });
+  // close on an outside click only; clicks inside the card or on an icon are left to their own handlers
   document.addEventListener('click',e=>{if(!pop.hidden&&!pop.contains(e.target)&&!e.target.closest('.node'))closePop()});
   $$('.node').forEach(n=>{
     n.addEventListener('click',()=>openPop(n));
     n.addEventListener('keydown',e=>{
+      // keyboard activation of an icon; preventDefault stops Space from scrolling
       if(e.key==='Enter'||e.key===' '){
         e.preventDefault();
         openPop(n)
@@ -482,13 +553,18 @@ const D = {{detail_map}};
     n.addEventListener('blur',nbOff)
   });
 
+  // == Phone caption ==
+  // reads: phone, #cap
+  // writes: #cap .open, tabindex, role, aria-expanded
   // caption opens on tap on a phone
   cap.addEventListener('click',()=>{
+    // the caption only expands on a phone
     if(!phone.matches)return;
     const o=cap.classList.toggle('open');
     cap.setAttribute('aria-expanded',o)
   });
   cap.addEventListener('keydown',e=>{
+    // keyboard activation applies only when the caption is a button (phone)
     if((e.key==='Enter'||e.key===' ')&&phone.matches){
       e.preventDefault();
       cap.click()
@@ -511,6 +587,9 @@ const D = {{detail_map}};
   phone.addEventListener('change',layout);
   layout();
 
+  // == Notes ==
+  // reads: localStorage awsk-notes-<pathname>, pin, svg size, #nt
+  // writes: NOTES, pin, #notes list, .note and .nform on .sheet, .sheet.pin, #nt aria-pressed, storage
   // notes, kept in this browser only
   const list=document.createElement('ol');
   list.id='notes';
@@ -518,6 +597,7 @@ const D = {{detail_map}};
   sheet.after(list);
   const key='awsk-notes-'+location.pathname;
   let NOTES=[];
+  // stored value may be corrupt; keep the empty list
   try{NOTES=JSON.parse(store.get(key)||'[]')}catch(e){}
   const at=(x,y)=>[x*svg.clientWidth+'px',y*svg.clientHeight+'px'];
   function renderNotes(){
@@ -551,9 +631,11 @@ const D = {{detail_map}};
     pin=on;
     nt.setAttribute('aria-pressed',on);
     sheet.classList.toggle('pin',on);
+    // entering pin mode clears any hover highlight
     if(on)nbOff()
   }
   function noteForm(x,y){
+    // one open note form at a time
     sheet.querySelector('.nform')?.remove();
     const f=document.createElement('form');
     f.className='nform';
@@ -566,6 +648,7 @@ const D = {{detail_map}};
     f.onsubmit=e=>{
       e.preventDefault();
       const t=ta.value.trim();
+      // an empty note is not saved
       if(t){
         NOTES.push({x,y,t});
         store.set(key,JSON.stringify(NOTES));
@@ -575,10 +658,12 @@ const D = {{detail_map}};
     };
     f.querySelector('[type=button]').onclick=done;
     ta.onkeydown=e=>{
+      // Enter submits, Shift+Enter adds a line
       if(e.key==='Enter'&&!e.shiftKey){
         e.preventDefault();
         f.requestSubmit()
       }
+      // stop the page-level Escape handler from also acting
       if(e.key==='Escape'){
         e.stopPropagation();
         done()
@@ -590,6 +675,7 @@ const D = {{detail_map}};
   }
   nt.onclick=()=>setPin(!pin);
   sheet.addEventListener('click',e=>{
+    // act only in pin mode, and not on existing notes, the form or the card
     if(!pin||e.target.closest('.note,.nform,#pop'))return;
     e.preventDefault();
     e.stopPropagation();
@@ -599,6 +685,7 @@ const D = {{detail_map}};
   },true);
   sheet.addEventListener('keydown',e=>{
     const n=e.target.closest&&e.target.closest('.node');
+    // pin mode only, on an icon, with Enter or Space
     if(!pin||!n||(e.key!=='Enter'&&e.key!==' '))return;
     e.preventDefault();
     e.stopPropagation();
@@ -609,13 +696,18 @@ const D = {{detail_map}};
   addEventListener('resize',renderNotes);
   renderNotes();
 
+  // == Night ==
+  // reads: storage awsk-night, body.night, svg .node use
+  // writes: .tile rects (once), body.night, root data-theme, #neon aria-pressed, storage
   // Night: tiles are added once, and have no fill outside Night
   let tiled=false;
   function setNight(on){
+    // add the white tiles once; they have no fill outside Night
     if(on&&!tiled){
       tiled=true;
       svg.querySelectorAll('.node use').forEach(u=>{
         const b=u.getBBox();
+        // only icon-sized glyphs get a tile; other use sizes are skipped
         if(b.width<20||b.width>80)return;
         const r=document.createElementNS(NS,'rect');
         r.setAttribute('class','tile');
@@ -636,6 +728,9 @@ const D = {{detail_map}};
   nn.onclick=()=>setNight(!document.body.classList.contains('night'));
   setNight(store.get('awsk-night')==='1');
 
+  // == Rail ==
+  // reads: storage awsk-rail, body.rail
+  // writes: body.rail, #railbtn aria-pressed, storage
   // vertical rail switch
   function setRail(on){
     document.body.classList.toggle('rail',on);
@@ -645,20 +740,26 @@ const D = {{detail_map}};
   rl.onclick=()=>setRail(!document.body.classList.contains('rail'));
   setRail(store.get('awsk-rail')==='1');
 
+  // == Escape and start-up ==
+  // reads: pop.hidden, pin, walking
+  // writes: body.notip, popWasOpen; calls closePop, setPin, overview, caption
   // Escape closes the innermost layer only, and hides tooltips (WCAG 1.4.13)
   let popWasOpen=false;
+  // capture phase: record the card state before any other keydown handler can change it
   document.addEventListener('keydown',()=>{popWasOpen=!pop.hidden},true);
   document.addEventListener('keydown',e=>{
+    // other keys leave tooltips and layers alone
     if(e.key!=='Escape')return;
     document.body.classList.add('notip');
     if(popWasOpen)closePop();
     else if(pin){
       setPin(false);
       nt.focus()
-    }else if(walking)overview()
+    }else if(walking)overview() // last layer: leave a step walk
   });
   document.addEventListener('pointermove',()=>document.body.classList.remove('notip'));
   document.addEventListener('focusin',()=>document.body.classList.remove('notip'));
+  // start-up: render the caption and the overview once
   caption();
   overview();
 }
