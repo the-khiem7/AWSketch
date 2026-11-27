@@ -6,7 +6,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
 <style>
-/* Sections, in order: tokens and theme, page and sheet, player, chip bar, tooltips, card, notes, diagram, flow highlight and motion, neighbourhood hover, steps walk, pause, Night, wide screens, rail, phone. */
+/* Sections, in order: tokens and theme, page and sheet, player, chip bar, tooltips, card, diagram, flow highlight and motion, neighbourhood hover, steps walk, pause, Night, wide screens, rail, phone. */
 /* Layout: one column; diagram on a fixed white "drawing sheet" (AWS icon colours need it), page chrome follows the theme. */
 /* == Tokens and theme == :root defaults first; the dark OS rule and the data-theme rule (set by Night) set the same values and tie at (0,2,0), so they must stay after :root. */
 :root{
@@ -24,7 +24,7 @@ body{background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:15px
 .wrap{max-width:1240px;margin:0 auto;padding-inline:16px;padding-block:20px 48px;display:grid;gap:16px}
 header h1{font-size:24px;margin:0;font-weight:700;letter-spacing:-.01em;text-wrap:balance;text-align:center}
 .sr{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.sheet,#pop,details,#notes{border-radius:var(--r-l)}
+.sheet,#pop,details{border-radius:var(--r-l)}
 .sheet{position:relative;background:var(--sheet);border:1px solid var(--line);overflow-x:auto;-webkit-overflow-scrolling:touch}
 .sheet svg{display:block;width:100%;min-width:1100px;height:auto}
 .hint{font-size:13px;color:var(--muted);margin:-8px 0 0}
@@ -61,10 +61,10 @@ details li{margin:4px 0}
 .media svg{width:16px;height:16px;fill:currentColor}
 .tool[aria-pressed="true"]{border-color:var(--fg);box-shadow:inset 0 0 0 1px var(--fg)}
 .tool:disabled{opacity:.4;cursor:default}
-.chip:focus-visible,.tool:focus-visible,#scrub:focus-visible,#cap:focus-visible,.nform textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.chip:focus-visible,.tool:focus-visible,#scrub:focus-visible,#cap:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 #scrub{grid-column:1/-1;width:100%;margin:0;height:14px;accent-color:var(--c,var(--muted))}
 /* == Chip bar: page tools == */
-/* page tools: Note, Pause and Night at the end of the chip bar */
+/* page tools: Pause and Night at the end of the chip bar */
 .tools{display:flex;gap:4px;flex:0 0 auto;padding-left:6px;border-left:1px solid var(--line)}
 .tools .tool{width:32px;min-height:32px;height:32px;padding:0}
 
@@ -88,21 +88,6 @@ body.notip .tip::after{opacity:0;visibility:hidden}
 #detail h2{margin:0;font-size:17px;padding-right:32px}
 #detail .aws{font:500 13px var(--mono);color:var(--muted);margin-top:2px}
 #detail p{margin:8px 0 0}
-
-/* == Notes == the textarea focus ring is in the shared focus-visible rule under Player; .nform .tool (0,2,0) overrides .tool by specificity. */
-/* notes, kept in this browser */
-.sheet.pin{cursor:crosshair}
-.note,.nform{position:absolute;z-index:16;transform:translate(-50%,-100%);background:#FFF3B0;color:#16202B;border:1px solid #E2C64A;border-radius:var(--r-s) var(--r-s) var(--r-s) 0;box-shadow:0 6px 16px rgba(0,0,0,.15)}
-.note{padding:6px 8px;font-size:13px;max-width:220px}
-.note b{font:700 12px var(--mono);margin-right:4px}
-.note button{border:0;background:none;cursor:pointer;color:#6b5a00;font-size:15px;min-width:28px;min-height:28px}
-.nform{padding:8px;display:grid;gap:6px;width:240px}
-.nform label{font:600 12px var(--sans)}
-.nform textarea{display:block;width:100%;box-sizing:border-box;margin-top:4px;font:14px var(--sans);border:1px solid #C9A100;border-radius:6px;padding:6px;resize:vertical}
-.nform div{display:flex;gap:6px}
-.nform .tool{min-height:34px;background:#fff;color:#16202B;border-color:#C9A100}
-#notes{background:var(--card);border:1px solid var(--line);padding:10px 16px 10px 36px;margin:0}
-#notes:empty{display:none}
 
 /* == Diagram == SVG text, icon boxes, node states, arrows and badges. */
 /* diagram */
@@ -180,7 +165,7 @@ body.night .poolbox{fill:transparent}
 
 /* == Rail == every selector starts with body.rail and so out-ranks the base chip bar rules by specificity; the block stays after the wide screens block. */
 /* vertical rail (opt-in, wide screens): the committed rail - numbered squares on the left that open to the flow name,
-   the switch top-left, and Note, Pause and Night bottom-left */
+   the switch top-left, and Pause and Night bottom-left */
 @media (min-width:701px){
   /* display:contents drops the slim bar's own box, so its backdrop-filter cannot become the containing block of the fixed rail */
   body.rail .chiprow{display:contents}
@@ -216,7 +201,7 @@ body.night .poolbox{fill:transparent}
   .chip{width:36px;height:36px;padding:0;justify-content:center;flex:0 0 36px}
   .chip .t,.chip .n::after{display:none}
   .tools .tool{width:36px;min-height:36px;height:36px}
-  #nt,#railbtn{display:none!important}
+  #railbtn{display:none!important}
   #pop{position:fixed!important;left:12px!important;right:12px;top:auto!important;bottom:calc(var(--dh,200px) + 24px);width:auto;max-height:45vh;overflow:auto;z-index:31}
 }
 </style>
@@ -231,9 +216,8 @@ body.night .poolbox{fill:transparent}
       <button class="chip" id="f-all" data-f="" aria-pressed="true" aria-label="All flows"><span class="n">All</span><span class="t">flows</span></button>
       {{chips}}
     </div>
-    <div class="tools" role="toolbar" aria-label="Notes, motion and theme">
+    <div class="tools" role="toolbar" aria-label="Motion and theme">
   <button type="button" class="tool tip" id="railbtn" aria-label="Vertical rail" aria-pressed="false" data-tip="Switch the flows between the bar and a vertical rail on the left">&#8645;</button>
-  <button type="button" class="tool tip" id="nt" aria-label="Add a note" aria-pressed="false" data-tip="Add a note: then click a spot or press Enter on an icon">&#9998;</button>
   <button type="button" class="tool tip" id="motion" aria-label="Pause motion" aria-pressed="false" data-tip="Pause or resume moving dashes and packets"><span aria-hidden="true">&#10074;&#10074;</span></button>
   <button type="button" class="tool tip" id="neon" aria-label="Night mode" aria-pressed="false" data-tip="Night mode: dark sheet, glowing arrows">&#9790;</button>
     </div>
@@ -252,7 +236,7 @@ body.night .poolbox{fill:transparent}
     <span id="hop" class="sr" aria-live="polite"></span>
   </div>
 
-  <!-- drawing sheet; the service card and notes are added here by the script -->
+  <!-- drawing sheet; the service card is added here by the script -->
   <div class="sheet">{{svg}}</div>
   <p class="hint">{{hint}}</p>
 
@@ -262,16 +246,16 @@ body.night .poolbox{fill:transparent}
 </main>
 
 <script>
-// Sections, in order: setup, packets, flow selection, label boxes, neighbourhood hover, timeline, pause, card, phone caption, notes, Night, rail, Escape and start-up.
+// Sections, in order: setup, packets, flow selection, label boxes, neighbourhood hover, timeline, pause, card, phone caption, Night, rail, Escape and start-up.
 const D = {{detail_map}};
 {
   // == Setup ==
-  // reads: D, #bar, .sheet, #cap, #pv, #nx, #motion, #scrub, #hop, #nt, #neon, #railbtn, #chipbar, details ol li, .chip (data-f, i, .t), path.flow (f-* class, data-from/to/from-group/to-group), matchMedia max-width 700px, localStorage via store
+  // reads: D, #bar, .sheet, #cap, #pv, #nx, #motion, #scrub, #hop, #neon, #railbtn, #chipbar, details ol li, .chip (data-f, i, .t), path.flow (f-* class, data-from/to/from-group/to-group), matchMedia max-width 700px, localStorage via store
   // writes: .flow color, .chip --c, FNAME, FLOWS, FIDS, EDGES, --dh on the root element
   const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
   const phone=matchMedia('(max-width:700px)');
   const NS='http://www.w3.org/2000/svg',bar=$('#bar'),sheet=$('.sheet'),svg=sheet.querySelector('svg'),cap=$('#cap'),intro=cap.textContent;
-  const pv=$('#pv'),nx=$('#nx'),mo=$('#motion'),rg=$('#scrub'),hopEl=$('#hop'),nt=$('#nt'),nn=$('#neon'),rl=$('#railbtn'),cb=$('#chipbar');
+  const pv=$('#pv'),nx=$('#nx'),mo=$('#motion'),rg=$('#scrub'),hopEl=$('#hop'),nn=$('#neon'),rl=$('#railbtn'),cb=$('#chipbar');
   const store={get(k){
     // storage can throw (blocked, private mode, file origin); fall back to null
     try{return localStorage.getItem(k)}catch(e){return null}
@@ -325,9 +309,9 @@ const D = {{detail_map}};
 
   // == Flow selection ==
   // reads: .chip data-f, FLOWS, FIDS, EDGES, intro, phone
-  // writes: flow, walking/pin/hops/h declarations, .chip aria-pressed, body[data-flow], .flow.on, .node.lit, #cap text and --c, #cap aria-expanded; calls overview
+  // writes: flow, walking/hops/h declarations, .chip aria-pressed, body[data-flow], .flow.on, .node.lit, #cap text and --c, #cap aria-expanded; calls overview
   // flow selection and spotlight
-  let flow='',walking=false,pin=false,hops=[],h=0;
+  let flow='',walking=false,hops=[],h=0;
   function spot(){
     $$('.flow.on').forEach(e=>e.classList.remove('on'));
     $$('.node.lit').forEach(n=>n.classList.remove('lit'));
@@ -380,15 +364,15 @@ const D = {{detail_map}};
   // older browsers lack document.fonts; the first fitLabels call still ran
   if(document.fonts)document.fonts.ready.then(fitLabels);
   // == Neighbourhood hover ==
-  // reads: walking, pin, EDGES, node data-id, .fl and .badge data-e
+  // reads: walking, EDGES, node data-id, .fl and .badge data-e
   // writes: .sheet.nb, .me, .near and .link classes
   function nbOff(){
     sheet.classList.remove('nb');
     $$('.me,.near,.link').forEach(x=>x.classList.remove('me','near','link'))
   }
   function nbOn(n){
-    // hover must not override a step walk or note pin mode
-    if(walking||pin)return;
+    // hover must not override a step walk
+    if(walking)return;
     nbOff();
     const id=n.dataset.id,mine=EDGES.filter(e=>e.a===id||e.z===id);
     // an icon with no arrows has nothing to highlight
@@ -587,115 +571,6 @@ const D = {{detail_map}};
   phone.addEventListener('change',layout);
   layout();
 
-  // == Notes ==
-  // reads: localStorage awsk-notes-<pathname>, pin, svg size, #nt
-  // writes: NOTES, pin, #notes list, .note and .nform on .sheet, .sheet.pin, #nt aria-pressed, storage
-  // notes, kept in this browser only
-  const list=document.createElement('ol');
-  list.id='notes';
-  list.setAttribute('aria-label','Your notes');
-  sheet.after(list);
-  const key='awsk-notes-'+location.pathname;
-  let NOTES=[];
-  // stored value may be corrupt; keep the empty list
-  try{NOTES=JSON.parse(store.get(key)||'[]')}catch(e){}
-  const at=(x,y)=>[x*svg.clientWidth+'px',y*svg.clientHeight+'px'];
-  function renderNotes(){
-    sheet.querySelectorAll('.note').forEach(n=>n.remove());
-    list.replaceChildren();
-    NOTES.forEach((n,i)=>{
-      const d=document.createElement('div');
-      d.className='note';
-      [d.style.left,d.style.top]=at(n.x,n.y);
-      const b=document.createElement('b');
-      b.textContent=i+1;
-      d.append(b,n.t);
-      const x=document.createElement('button');
-      x.type='button';
-      x.setAttribute('aria-label',`Delete note ${i+1}`);
-      x.textContent='×';
-      x.onclick=e=>{
-        e.stopPropagation();
-        NOTES.splice(i,1);
-        store.set(key,JSON.stringify(NOTES));
-        renderNotes()
-      };
-      d.append(x);
-      sheet.append(d);
-      const li=document.createElement('li');
-      li.textContent=n.t;
-      list.append(li)
-    })
-  }
-  function setPin(on){
-    pin=on;
-    nt.setAttribute('aria-pressed',on);
-    sheet.classList.toggle('pin',on);
-    // entering pin mode clears any hover highlight
-    if(on)nbOff()
-  }
-  function noteForm(x,y){
-    // one open note form at a time
-    sheet.querySelector('.nform')?.remove();
-    const f=document.createElement('form');
-    f.className='nform';
-    [f.style.left,f.style.top]=at(x,y);
-    f.innerHTML='<label>Note<textarea rows="3" maxlength="280"></textarea></label><div><button type="submit" class="tool">Save</button><button type="button" class="tool">Cancel</button></div>';
-    const ta=f.querySelector('textarea'),done=()=>{
-      f.remove();
-      nt.focus()
-    };
-    f.onsubmit=e=>{
-      e.preventDefault();
-      const t=ta.value.trim();
-      // an empty note is not saved
-      if(t){
-        NOTES.push({x,y,t});
-        store.set(key,JSON.stringify(NOTES));
-        renderNotes()
-      }
-      done()
-    };
-    f.querySelector('[type=button]').onclick=done;
-    ta.onkeydown=e=>{
-      // Enter submits, Shift+Enter adds a line
-      if(e.key==='Enter'&&!e.shiftKey){
-        e.preventDefault();
-        f.requestSubmit()
-      }
-      // stop the page-level Escape handler from also acting
-      if(e.key==='Escape'){
-        e.stopPropagation();
-        done()
-      }
-    };
-    f.addEventListener('click',e=>e.stopPropagation());
-    sheet.append(f);
-    ta.focus()
-  }
-  nt.onclick=()=>setPin(!pin);
-  sheet.addEventListener('click',e=>{
-    // act only in pin mode, and not on existing notes, the form or the card
-    if(!pin||e.target.closest('.note,.nform,#pop'))return;
-    e.preventDefault();
-    e.stopPropagation();
-    const s=svg.getBoundingClientRect();
-    setPin(false);
-    noteForm((e.clientX-s.left)/s.width,(e.clientY-s.top)/s.height)
-  },true);
-  sheet.addEventListener('keydown',e=>{
-    const n=e.target.closest&&e.target.closest('.node');
-    // pin mode only, on an icon, with Enter or Space
-    if(!pin||!n||(e.key!=='Enter'&&e.key!==' '))return;
-    e.preventDefault();
-    e.stopPropagation();
-    const r=n.getBoundingClientRect(),s=svg.getBoundingClientRect();
-    setPin(false);
-    noteForm((r.left+r.width/2-s.left)/s.width,(r.top-s.top)/s.height)
-  },true);
-  addEventListener('resize',renderNotes);
-  renderNotes();
-
   // == Night ==
   // reads: storage awsk-night, body.night, svg .node use
   // writes: .tile rects (once), body.night, root data-theme, #neon aria-pressed, storage
@@ -741,8 +616,8 @@ const D = {{detail_map}};
   setRail(store.get('awsk-rail')==='1');
 
   // == Escape and start-up ==
-  // reads: pop.hidden, pin, walking
-  // writes: body.notip, popWasOpen; calls closePop, setPin, overview, caption
+  // reads: pop.hidden, walking
+  // writes: body.notip, popWasOpen; calls closePop, overview, caption
   // Escape closes the innermost layer only, and hides tooltips (WCAG 1.4.13)
   let popWasOpen=false;
   // capture phase: record the card state before any other keydown handler can change it
@@ -752,10 +627,7 @@ const D = {{detail_map}};
     if(e.key!=='Escape')return;
     document.body.classList.add('notip');
     if(popWasOpen)closePop();
-    else if(pin){
-      setPin(false);
-      nt.focus()
-    }else if(walking)overview() // last layer: leave a step walk
+    else if(walking)overview() // last layer: leave a step walk
   });
   document.addEventListener('pointermove',()=>document.body.classList.remove('notip'));
   document.addEventListener('focusin',()=>document.body.classList.remove('notip'));

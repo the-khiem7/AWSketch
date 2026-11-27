@@ -461,57 +461,6 @@ def sc_night(e):
     check(not cls(pg, "body", "night"), "Night came back after reload although turned off")
 
 
-def sc_notes(e):
-    """Today's Note feature (#nt). A later task deletes the feature; delete this scenario with it."""
-    pg = e.open()
-    svg = pg.locator(".sheet svg")
-    notes = lambda: count(pg, ".sheet .note")
-    check(notes() == 0 and count(pg, "#notes li") == 0, "notes present on load")
-    pg.locator("#nt").click()
-    check(attr(pg, "#nt", "aria-pressed") == "true" and cls(pg, ".sheet", "pin"), "Note tool not armed")
-    svg.click(position={"x": 30, "y": 30})
-    check(count(pg, ".nform") == 1, "no note form after clicking the sheet")
-    check(attr(pg, "#nt", "aria-pressed") == "false" and not cls(pg, ".sheet", "pin"), "tool still armed after placing")
-    check(ev(pg, "document.activeElement.tagName") == "TEXTAREA", "textarea not focused")
-    pg.keyboard.type("first note")
-    pg.keyboard.press("Enter")
-    check(count(pg, ".nform") == 0 and notes() == 1, "Enter did not save the note")
-    check("first note" in txt(pg, ".sheet .note") and txt(pg, ".sheet .note b") == "1", "note text or number")
-    check(count(pg, "#notes li") == 1 and txt(pg, "#notes li") == "first note", "notes list")
-    check(active(pg) == "nt", f"focus after saving is {active(pg)!r}")
-    keys = ev(pg, "Object.keys(localStorage).filter(k=>k.startsWith('awsk-notes-'))")
-    check(len(keys) == 1, f"storage keys {keys}")
-    pg.reload()
-    pg.wait_for_load_state("load")
-    check(notes() == 1 and txt(pg, "#notes li") == "first note", "note not persisted across reload")
-    # Escape in the form cancels
-    pg.locator("#nt").click()
-    svg.click(position={"x": 60, "y": 60})
-    pg.keyboard.type("dropped")
-    pg.keyboard.press("Escape")
-    check(count(pg, ".nform") == 0 and notes() == 1, "Escape did not cancel the form")
-    check(active(pg) == "nt", "focus after Escape in form")
-    # Escape with the tool armed disarms it
-    pg.locator("#nt").click()
-    pg.keyboard.press("Escape")
-    check(attr(pg, "#nt", "aria-pressed") == "false", "Escape did not disarm the Note tool")
-    # Enter on a node while armed opens the form, Cancel closes it
-    pg.locator("#nt").click()
-    ids = clickable_nodes(pg)
-    nid, _, _ = pick_node(pg, ids)
-    pg.locator(f'.node[data-id="{nid}"]').focus()
-    pg.keyboard.press("Enter")
-    check(count(pg, ".nform") == 1 and ev(pg, "document.querySelector('#pop').hidden"), "Enter on a node while armed: form, no card")
-    pg.locator(".nform button[type=button]").click()
-    check(count(pg, ".nform") == 0 and notes() == 1, "Cancel did not close the form")
-    # delete
-    pg.locator(".sheet .note button").click()
-    check(notes() == 0 and count(pg, "#notes li") == 0, "delete did not remove the note")
-    pg.reload()
-    pg.wait_for_load_state("load")
-    check(notes() == 0, "deleted note came back after reload")
-
-
 def sc_rail(e):
     pg = e.open(1440, 900)
     chips = ev(pg, "[...document.querySelectorAll('.chip')].map(c=>c.id)")
@@ -531,11 +480,11 @@ def sc_rail(e):
     ys = [r[i]["t"] for i in chips]
     check(ys == sorted(ys) and len(set(ys)) == len(ys), "rail chips not top to bottom")
     check(all(abs(v["w"] - 44) < 1.5 and abs(v["h"] - 44) < 1.5 for v in r.values()), "rail chips not 44 square")
-    rb, nt, mo, nn = (rect(pg, "#" + i) for i in ("railbtn", "nt", "motion", "neon"))
+    rb, mo, nn = (rect(pg, "#" + i) for i in ("railbtn", "motion", "neon"))
     check(abs(rb["l"] - 16) < 1.5 and abs(rb["t"] - 16) < 1.5, f"rail switch not top-left: {rb}")
-    check(all(abs(v["l"] - 16) < 1.5 for v in (nt, mo, nn)), "tools not at the left edge")
-    check(nt["t"] < mo["t"] < nn["t"] and abs(nn["b"] - (900 - 16)) < 1.5, f"tools not stacked at the bottom-left: {nt} {mo} {nn}")
-    check(r[chips[-1]]["b"] < nt["t"] and r[chips[0]]["t"] > rb["b"], "rail chips overlap the switch or the tools")
+    check(all(abs(v["l"] - 16) < 1.5 for v in (mo, nn)), "tools not at the left edge")
+    check(mo["t"] < nn["t"] and abs(nn["b"] - (900 - 16)) < 1.5, f"tools not stacked at the bottom-left: {mo} {nn}")
+    check(r[chips[-1]]["b"] < mo["t"] and r[chips[0]]["t"] > rb["b"], "rail chips overlap the switch or the tools")
     bar = rect(pg, "#bar")
     cw = ev(pg, "document.documentElement.clientWidth")
     check(bar["l"] >= 88 and abs((bar["l"] - 88) - (cw - 16 - bar["r"])) < 2 and bar["l"] > slim_bar["l"], f"player not centred right of the rail: {bar} (slim {slim_bar})")
@@ -543,10 +492,10 @@ def sc_rail(e):
     # tab order: chips, then the tools
     pg.locator("#" + chips[0]).focus()
     seq = [active(pg)]
-    for _ in range(len(chips) - 1 + 4):
+    for _ in range(len(chips) - 1 + 3):
         pg.keyboard.press("Tab")
         seq.append(active(pg))
-    want = chips + ["railbtn", "nt", "motion", "neon"]
+    want = chips + ["railbtn", "motion", "neon"]
     check(seq == want, f"tab order in rail: {seq} != {want}")
     # a keyboard-focused chip opens to the flow name
     pg.locator("#" + chips[-1]).focus()
@@ -627,7 +576,6 @@ def sc_phone(e):
     cb = rect(pg, "#chipbar")
     check(cb["l"] >= 0 and cb["r"] <= 390.5, f"chip bar outside the viewport: {cb}")
     check(ev(pg, "getComputedStyle(document.querySelector('#railbtn')).display") == "none", "rail switch visible on phone")
-    check(ev(pg, "getComputedStyle(document.querySelector('#nt')).display") == "none", "Note tool visible on phone")
     check(ev(pg, "getComputedStyle(document.querySelector('#motion')).display") != "none" and ev(pg, "getComputedStyle(document.querySelector('#neon')).display") != "none", "Pause or Night hidden on phone")
     sh = ev(pg, "(()=>{const s=document.querySelector('.sheet');return {sw:s.scrollWidth,cw:s.clientWidth,ox:getComputedStyle(s).overflowX}})()")
     check(sh["ox"] == "auto" and sh["sw"] > sh["cw"] + 100, f"sheet does not scroll inside its box: {sh}")
@@ -700,8 +648,6 @@ def interact(pg, w):
     if w > 700:
         pg.locator("#railbtn").click()
         pg.locator("#railbtn").click()
-        pg.locator("#nt").click()
-        pg.keyboard.press("Escape")
     pg.wait_for_timeout(300)
 
 
@@ -717,7 +663,7 @@ def sc_errors(e):
 
 SCENARIOS = [
     ("chips", sc_chips), ("walk", sc_walk), ("hover", sc_hover), ("card", sc_card), ("pause", sc_pause),
-    ("night", sc_night), ("notes", sc_notes), ("rail", sc_rail), ("plain", sc_plain), ("phone", sc_phone),
+    ("night", sc_night), ("rail", sc_rail), ("plain", sc_plain), ("phone", sc_phone),
     ("errors", sc_errors),
 ]
 
