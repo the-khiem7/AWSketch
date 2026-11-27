@@ -47,9 +47,7 @@ details li{margin:4px 0}
   padding:0 10px;height:32px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 .chip i{display:none}
 .chip .n{font:700 13px var(--mono)}
-.chip .n::after{content:" \00B7"}
 #f-all{--c:var(--fg)}
-#f-all .n::after{content:""}
 .chip[aria-pressed="true"]{background:var(--c);color:#fff}
 #f-all[aria-pressed="true"]{color:var(--bg)}
 /* == Player: caption, transport buttons, scrubber == .tool and .media are shared with the chip bar tools; .tools .tool (0,2,0) overrides .tool by specificity, the phone .media tie needs the later position. */
@@ -174,7 +172,7 @@ body.night .poolbox{fill:transparent}
   body.rail .chips{position:fixed;left:14px;top:calc(50% + 10px);transform:translateY(-50%);flex:none;flex-direction:column;overflow:visible;gap:10px;z-index:21}
   body.rail .chip{width:44px;height:44px;min-height:44px;padding:0;overflow:hidden;white-space:nowrap;background:var(--card);border:2.5px solid var(--c,var(--muted));transition:width .22s ease}
   body.rail #f-all{--c:var(--muted)}
-  body.rail .chip i,body.rail .chip .n::after{display:none}
+  body.rail .chip i{display:none}
   body.rail .chip .n{flex:0 0 39px;text-align:center;font:700 14px var(--mono)}
   body.rail .chip .t{opacity:0;transition:opacity .15s;padding-right:16px}
   body.rail .chip:hover,body.rail .chip:focus-visible{width:240px}
@@ -199,7 +197,7 @@ body.night .poolbox{fill:transparent}
   .media{width:44px;height:44px}
   .chiprow{justify-self:stretch;top:6px}
   .chip{width:36px;height:36px;padding:0;justify-content:center;flex:0 0 36px}
-  .chip .t,.chip .n::after{display:none}
+  .chip .t{display:none}
   .tools .tool{width:36px;min-height:36px;height:36px}
   #railbtn{display:none!important}
   #pop{position:fixed!important;left:12px!important;right:12px;top:auto!important;bottom:calc(var(--dh,200px) + 24px);width:auto;max-height:45vh;overflow:auto;z-index:31}

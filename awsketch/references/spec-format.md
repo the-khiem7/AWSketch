@@ -27,8 +27,8 @@ A spec is one JSON object. Coordinates are SVG user units on the canvas; `x`, `y
 | Field | Required | Meaning |
 |---|---|---|
 | `id` | yes | Lowercase CSS identifier, `[a-z][a-z0-9-]*`, unique |
-| `label` | yes | Chip text after the number |
-| `color` | yes | Hex colour of lines, labels, badges and chip dot |
+| `label` | yes | Chip text after the number, shown as `1 Label` |
+| `color` | yes | Hex colour of lines, labels, badges and the chip border and pressed fill |
 
 ## groups
 
