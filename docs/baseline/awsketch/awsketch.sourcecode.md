@@ -3,8 +3,8 @@ baseline_schema: "3.0"
 pack: "awsketch"
 document: "sourcecode"
 status: "active"
-updated: "2026-11-28"
-code_ref: "d06b20c"
+updated: "2026-11-29"
+code_ref: "accf9ad"
 ---
 
 # awsketch - Source Code
@@ -108,15 +108,16 @@ One block in `assets/shell.html`, state in `flow`, `walking`, `hops`, `h`. The s
 | Part | Behaviour |
 |---|---|
 | Chips | Set `body[data-flow]`, spotlight (`.on` arrows, `.lit` icons), caption, then `overview()` |
-| Timeline | `overview()` is step 0; `paint()` draws step `h` of `hops` (pressed flow's arrows, or all); `#pv` / `#nx` / `#scrub` in the floating `#bar` drive `h`; no Play (AK-D38); Escape returns to step 0 |
+| Timeline | `overview()` is step 0; `paint()` draws step `h` of `hops` (pressed flow's arrows, or all); `#pv` / `#nx` / `#scrub` in the floating `#bar` drive `h`; no Play (AK-D38); Escape returns to step 0; `caption()` shows the pressed flow's section item, or `All flows` with no flow (the intro is `#intro` in the header, AK-D61); `showCount()` writes the step into the tip `#stip` (`k / N`, shown over the thumb on hover, focus-visible and drag, no fixed counter element) and `--q` on `.scrubw`; `drawDots()` adds one 6px round `.tk` dot per step in `#ticks`; the player width rule `fit()` counts lines of the caption at the 980px reference |
+| Header | `header` is sticky and holds the title and `#intro`; the scroll handler sets `body.hh` (hidden, translateY) on a scroll down past its height and clears it on a scroll up or at the top, `body.scrolled` once it has been away (a phone cuts the intro to 2 lines then), and `--hh` (its height, 0 when not displayed) places the sticky chip bar below it (AK-D61); it has no fixed descendants, so its transform is safe (AK-D39) |
 | Motion | `traffic()` adds `animateMotion` packets; `#motion` pauses them and the dash animation; always on, the OS reduced-motion setting is not read (AK-D23); `march` runs from offset 0 on `path.flow` only (AK-D26) |
 | Neighbourhood | `nbOn()` on hover or focus lights the node's arrows and ends and the labels and badges with the same `data-e`; no tip (AK-D27) |
 | Label boxes | `fitLabels()` sizes each `.flbox` from its text's `getBBox()` on load and after `document.fonts.ready`; the box shows for a linked, pressed or walked label |
 | Card | `openPop()` positions `#pop` next to the icon (CSS pins it above the floating player on a phone); Tab stays inside; Escape closes |
 | Night / tools | `localStorage` `awsk-night`; Night adds `.tile` rects once; `#fitbtn` (`scan`), `#motion` (`pause` / `play`), `#neon` (`moon-star`), `#neutral` and `#dl` sit in `.tools` inside `#chipbar`; `#neutral` toggles `body.neutral`, not stored |
 | Download | `#dl` opens `#dlmenu` (SVG, PNG, WebP; WebP hidden where the canvas cannot encode it); `draw()` clones the svg into an offscreen `.sheet`, drops packets and the walk, hover and selection classes, inlines computed styles and adds the background (Night gradient included); `raster()` draws it at 2x onto a canvas; the export fonts section fetches the page's Google Fonts stylesheet and Latin files at the first export, keeps them in Cache Storage `awsk-fonts` (memory fallback) and embeds them as data URLs (AK-D48, AK-D57) |
-| Fit and zoom | `#fitbtn` toggles `body.fit`, not stored (AK-D46); `body.fit` CSS hides the header, hint and panels, makes `.sheet` a fixed scroll area right of the rail and above the player, and moves the chips to a left rail and the tools to a top-left row, with `.chiprow{display:contents}` as the containing-block guard (AK-D39); `wholeScale()` fits the viewBox (width only on a phone, AK-D55); `setZoom()` sets the svg size and `#zlevel`, steps 1.25 between 0.1 and 4 around the view centre; `#zoom` sits outside `#chipbar`; `follow()` and `openPop()` work inside the scrolled sheet; Escape leaves Fit last |
-| Phone | `layout()` on the `(max-width:700px)` change makes the caption a tap-to-open button; `follow()` scrolls the current arrow into view between `#chipbar` and `#bar`; `--dh` holds the floating player's height; `#bar` is a grid with `#cap` on its own row above Back, `#scrub`, `#ctr` and Next (AK-D54) |
+| Fit and zoom | `#fitbtn` toggles `body.fit`, not stored (AK-D46); `body.fit` CSS hides the header, hint and panels, makes `.sheet` a fixed scroll area over the whole viewport (`inset:4px`) whose padding (56px left, 72px right, 8px top, player height + 28px below) holds the floating controls, floats the chips as a 32px column at the left and the tools and `#zoom` as a column at the right (Download menu and tips open to the left), and the player 76px from both sides (AK-D61), with `.chiprow{display:contents}` as the containing-block guard (AK-D39); `wholeScale()` fits the viewBox into the sheet content box (width only on a phone, AK-D55); `area()` is that box in viewport coordinates; `setZoom()` sets the svg size and `#zlevel`, steps 1.25 between 0.1 and 4 around the centre of the area; `#zoom` sits outside `#chipbar`; `follow()` and `openPop()` work inside the scrolled sheet; Escape leaves Fit last |
+| Phone | `layout()` on the `(max-width:700px)` change makes the caption a tap-to-open button; `follow()` scrolls the current arrow into view between `#chipbar` and `#bar`; `--dh` holds the floating player's height; `#bar` is a grid with `#cap` on its own row above Back, `#scrub` and Next, with no counter column (AK-D54, AK-D61) |
 | Flow list | On a phone `#flowbtn` replaces the chip strip and `.chips` (`#flowlist`) is the list under it, the same chip buttons and press handler (AK-D45); `syncFlowBtn()` copies the pressed chip's number, name and `--c` into the button; `fitList()` ends the list above `#bar`; `setList()` opens and closes it on a pick, Escape, an outside tap or Tab out |
 
 ## Validator

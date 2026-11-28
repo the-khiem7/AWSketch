@@ -3,8 +3,8 @@ baseline_schema: "3.0"
 pack: "awsketch"
 document: "roadmap"
 status: "active"
-updated: "2026-11-28"
-code_ref: "d06b20c"
+updated: "2026-11-29"
+code_ref: "accf9ad"
 ---
 
 # awsketch - Roadmap
@@ -36,12 +36,13 @@ code_ref: "d06b20c"
 | AK-P21 | Phone flow list and player | AK-P19 | complete |
 | AK-P22 | Fit mode and zoom | AK-P20, AK-P21 | complete |
 | AK-P23 | Download and neutral arrows | AK-P22 | complete |
+| AK-P26 | Edge-free Fit layout, mouse-sized controls, step tip, dots, intro under the title | AK-P22 | complete |
 | AK-P24 | Panels as tabs and accordion | AK-P23 | planned |
 | AK-P25 | Light UI animations | AK-P24 | planned |
 
 ## Next action
 
-AK-P24 is next (AK-P18 to AK-P23 are complete) and starts at a gate for the owner: panel variants on the frontdoor design board, no code (AK-D49); at the same gate the owner reviews the phone player (AK-D54), the Fit layout and the zoom group placement, and whether a first-visit hint is still needed (AK-D44). Unused Lucide symbols for later phases are in `.temp/lucide/sprite.svg`. The owner approved on 2026-11-28 running AK-P18 to AK-P25 through Orca workers (agent `kiro`, model from its own config) on branch `rework/shell`, one commit or more per task and an annotated `awsk/*` tag at each checkpoint, without asking between tasks; the run stops only at a gate that needs the owner. AK-P19 to AK-P25 follow in order; AK-P24 starts with a design board for the owner, no code. Still open from before: the `README.md` screenshots and their alt text still show the AK-P9 bar with Play and the phone drawer; the two sample specs carry layout warnings from AK-D28 (warnings for crowded or covered drawing) and could be re-laid; the AWS icon terms text is still unverified (AK-D7, public repo with redistributed icons).
+The panels design board is built (5 variants, panel shape and the panel kinds flows, status, table and compare with links to nodes, AK-D60) and waits for the owner's pick; AK-P24 follows the pick, then AK-P25, and the first-visit hint is taken up after the remaining phases (AK-D62). AK-P26 is complete and replaced the Fit layout, counter, ticks and intro placement the owner reviewed (AK-D61). Unused Lucide symbols for later phases are in `.temp/lucide/sprite.svg`. Work runs through Orca workers on branch `rework/shell` with an annotated `awsk/*` tag at each checkpoint. Still open from before: the `README.md` screenshots and their alt text still show the AK-P9 bar with Play and the phone drawer; the two sample specs carry layout warnings from AK-D28 (warnings for crowded or covered drawing) and could be re-laid; the AWS icon terms text is still unverified (AK-D7, public repo with redistributed icons).
 
 ## AK-P1: Phase 1 - Repo scaffold
 
@@ -205,7 +206,7 @@ AK-P24 is next (AK-P18 to AK-P23 are complete) and starts at a gate for the owne
 
 - Deliver: the caption-length width rule (AK-D43); step counter, per-arrow ticks and Left / Right keys (AK-D44).
 - Acceptance: on the Atlantic page the intro widens the player and a 2-line flow caption returns it to 980px, at 1440 and 1100 wide; ticks match the arrow count of the pressed flow; the owner reviews whether a first-visit hint is still needed.
-- Status: complete, except the owner's review of a first-visit hint, asked at the AK-P24 design board gate.
+- Status: complete; the owner reviewed it on 2026-11-29 and asked for AK-P26; the review of a first-visit hint is deferred until the remaining phases are done (AK-D62).
 - Evidence: on the Atlantic page the player measures 1408px at 1440x900 and 1068px at 1100x800 with the 7-line intro (counted at the 980px reference), flow 1's caption is 5 lines and keeps it wide, and the `width` scenario returns it to 980 for a short flow caption with no oscillation over 10 frames; the ecommerce page stays at 980 content (2 lines). A 2x shot shows `3 / 6` and six ticks under the thumb positions at step 3 of flow 1; the Atlantic page shows `0 / 47` at load. Suite 44 passed, 0 failed, 1 skipped with the new `width`, `counter`, `ticks` and `keys` scenarios. Commit `dcf2ae3`, tag `awsk/p20-done`.
 - Revisions: the scrubber thumb and track are drawn by CSS with a 16px thumb, because the browser's own thumb width is unknown and the ticks must sit under its centre; the lines are counted in a hidden clone at 980px, because counting at the current width would drop below 5 once the player widens and flip it back.
 - Risk: the CSS thumb was checked in Edge only.
@@ -214,7 +215,7 @@ AK-P24 is next (AK-P18 to AK-P23 are complete) and starts at a gate for the owne
 
 - Deliver: the flow button and its list below it, the freed tool row (AK-D45); the caption on its own row above Back, the scrubber with its counter and Next (AK-D54).
 - Acceptance: at 390 the list shows All and 9 named flows of the Atlantic page, opens below the button, never covers the player, closes on a pick, outside tap and Escape; every tool fits the row.
-- Status: complete, except the owner's on-screen review of the phone player, asked at the AK-P24 design board gate.
+- Status: complete; the owner reviewed it on 2026-11-29 and asked for AK-P26, which drops the counter column from the phone row.
 - Evidence: at 390x800 on the Atlantic page the button measures 265x40, the open list 364x490 with 10 rows (All and 9 flows, each with number, name and a dot in the flow colour) and its bottom at 649, above the player top at 691.6; Pause and Night are 36x36 inside the tool row, Back and Next 36x36, and the counter shows beside the scrubber. The new `phonelist` scenario covers pick, Escape, outside tap, second tap, Enter and Tab, Tab out and the button hidden on a wide screen. Before the baseline rewrite every desktop shot compared the same and only the 390x800 shots differed. Suite 47 passed, 0 failed, 1 skipped. Commit `4ee5571`, tag `awsk/p21-done`.
 - Revisions: the chips themselves are the list rows, so a pick runs the one press handler used on wide screens; the All row uses the label font, because the monospace `All` in the 32px number column read as `All  flows`.
 - Risk: checked in Edge under Playwright only, not on a touch device; the open list is not in the screenshot baseline.
@@ -223,7 +224,7 @@ AK-P24 is next (AK-P18 to AK-P23 are complete) and starts at a gate for the owne
 
 - Deliver: Fit, zoom in, zoom out and a zoom level (AK-D46); `#railbtn` and the separate rail view removed; on a phone Fit to the screen width with pinch and the zoom buttons (AK-D55).
 - Acceptance: at 1440x900 and 1280x600 Fit shows the whole Atlantic diagram with no scroll and the rail at the left edge; the card opens next to its node at any zoom; the walk runs in Fit; leaving Fit restores the page.
-- Status: complete, except the owner's on-screen review of the Fit layout, asked at the AK-P24 design board gate.
+- Status: complete; the owner reviewed the Fit layout on 2026-11-29 and asked for AK-P26, which replaces the rail plus top tool row.
 - Evidence: on the Atlantic page Fit shows the whole diagram at 29 percent at 1440x900 (svg 616x686, tools row y 12-56, rail chips 64-576, player 764-884) and at 16 percent at 1280x600, with no scroll; zoom steps by 1.25 around the view centre and the level button returns to the whole diagram; at 49 percent a walk of flow 2 keeps the current arrow on screen and a card opens next to its node inside the view; at 390x800 the svg is 363.8 wide in a 364 sheet and the zoom group ends at 680 above the player top at 692. The new `fit` scenario replaces `rail`. Before the baseline rewrite the shots differed only inside the chip bar, where the Fit button replaced the rail switch. Suite 47 passed, 0 failed, 1 skipped; the baseline compare is all same. Commit `1efceee`, tag `awsk/p22-done`.
 - Revisions: Fit is not stored across reloads, the zoom group shows only in Fit, the wide tools sit in a row at the top-left above the rail chips (which shrink down to 28px high when 10 do not fit), on a phone the zoom group floats above the player, and Escape leaves Fit after the list, card and walk; these placements are the agent's and the owner reviews them at the design board gate.
 - Risk: at 1280x600 the Atlantic diagram fits at 16 percent and its labels need zoom to read; pinch and touch were not tried on a device; the worker saw one `counter` timeout on the Atlantic page that did not recur in four runs.
@@ -237,6 +238,14 @@ AK-P24 is next (AK-P18 to AK-P23 are complete) and starts at a gate for the owne
 - Revisions: the picture is a clone of the drawing with the computed page styles written in as inline styles, so it carries no stylesheet; the file name is the title slug plus the pressed flow's id; Download and Neutral sit after Night in the tool row, which moves the Fit zoom group to 280px.
 - Risk: Safari has no WebP encoder for a canvas, so the WebP choice is hidden where unsupported; Firefox and a published Artifact page were not tested, and an Artifact's content security policy may block the font fetch, which then falls back to the system font; the Night PNG is about 5 times the light PNG because its gradient background compresses poorly.
 
+## AK-P26: Phase 26 - Edge-free Fit layout, mouse-sized controls, step tip, dots, intro under the title
+
+- Deliver: the owner's feedback 1 to 6 of 2026-11-29 (AK-D61) in `assets/shell.html`: wide-screen controls of 32px with 16px icons; Fit with a sheet that spans the viewport and floating controls in its padding (chips left, tools and zoom group right, nothing on top, Download menu to the left); `#ctr` removed and the step shown in the tip `#stip` and `aria-valuetext`; 6px round dots instead of ticks; the intro under the title in a sticky header that hides on scroll down and returns on scroll up, with the player showing only step captions. The suite scenarios `fit`, `counter`, `ticks`, `width`, `phone`, `download` changed and `header` is new; the wording of `awsketch/SKILL.md` and `references/layout-rules.md` follows.
+- Acceptance: in Fit at 1440x900 and 1280x600 the sheet reaches the viewport edges within the gap; the left chips, the right column, the player and the diagram do not overlap; nothing sits along the top; every wide control is under 40px; no fixed counter; dots are round, 6px, one per arrow in its flow colour; the intro is under the title and not in the player; the header hides after a scroll down and shows after a scroll up; no page error and no sideways scroll at 1440x900, 1100x800 and 390x800.
+- Status: complete; the owner has not yet reviewed the result on screen.
+- Evidence: Atlantic page in Fit at 1440x900: sheet 4,4 1432x892, left chip column 12,12 32x374, right column 1380,12 36x306 (every control 32x32, the level button 36x32), player 219,826 1002x54, diagram 352.6,13.1 718.9x799.9 at 34 percent; at 1280x600 the same columns and the diagram at 21 percent (449.2x499.8). Suite 56 passed, 0 failed, 1 skipped (`plain` on ecommerce) on all three specs. Baseline compare before the rewrite: 24 of 24 shots differed (Fit shots by 525,006 pixels on ecommerce, 355,356 on plain-arrows and 586,628 on Atlantic, all within x 4-1439 y 4-899; every other shot changed height because the header grew and the player shrank); after `--baseline-write` the compare is all same. Shots in `.temp/shots-t10a/`.
+- Revisions: the phone flow list is `box-sizing:border-box` so its cap ends at the player (it ended 2px under it once the header became sticky); the `width` scenario reads the load player as the short one-line player.
+- Risk: checked in Edge under Playwright only; the sticky header on a phone moves the chip bar when it shows, and scroll anchoring after the 2-line cut of the intro was seen working only in the suite; the tip does not show on a touch tap alone.
 ## AK-P24: Phase 24 - Panels as tabs and accordion
 
 - Deliver: panel variants on the frontdoor design board for the owner, then the chosen panels as tabs on desktop and an accordion on a phone (AK-D49).

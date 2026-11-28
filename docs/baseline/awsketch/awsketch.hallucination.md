@@ -3,8 +3,8 @@ baseline_schema: "3.0"
 pack: "awsketch"
 document: "hallucination"
 status: "active"
-updated: "2026-11-28"
-code_ref: "cfdd6a6"
+updated: "2026-11-29"
+code_ref: "accf9ad"
 ---
 
 # awsketch - Decisions and Open Questions
@@ -47,27 +47,30 @@ code_ref: "cfdd6a6"
 | AK-D35 | A link-only source edit is reconciled by comparison, then stamped | decided | AK-D16, AK-D18 |
 | AK-D36 | The chip row scrolls sideways past about five flows | lesson; threshold changed by AK-D38 | AK-D29, AK-D38 |
 | AK-D37 | Labels and badges stayed put while routing moved their arrow | lesson | AK-D3, AK-D24, AK-D27, AK-D28 |
-| AK-D38 | Floating player, slim chip bar and vertical rail view | decided; Note removed by AK-D40; rail switch and rail view replaced by AK-D46 | AK-D13, AK-D23, AK-D36, AK-D39, AK-D40, AK-D46 |
+| AK-D38 | Floating player, slim chip bar and vertical rail view | decided; Note removed by AK-D40; rail switch and rail view replaced by AK-D46; Fit placement, tools and player content amended by AK-D61 | AK-D13, AK-D23, AK-D36, AK-D39, AK-D40, AK-D46, AK-D61 |
 | AK-D39 | A blurred bar became the containing block of the fixed rail | lesson | AK-D38, AK-D51 |
 | AK-D40 | Notes removed from the page | decided | AK-D13, AK-D38 |
 | AK-D41 | Chip number and name without a separator | decided | AK-D38 |
 | AK-D42 | Lucide SVG icons for every page control | decided | AK-D38 |
-| AK-D43 | Player widens to the screen for a caption of 5 or more lines | decided | AK-D38 |
-| AK-D44 | Scrubber shows a step counter, per-arrow ticks and takes arrow keys | decided | AK-D13, AK-D38 |
+| AK-D43 | Player widens to the screen for a caption of 5 or more lines | decided; applies to step captions only, the intro left the player (AK-D61) | AK-D38, AK-D61 |
+| AK-D44 | Scrubber shows a step counter, per-arrow ticks and takes arrow keys | decided; counter and ticks replaced by tip and dots (AK-D61); hint line deferred (AK-D62) | AK-D13, AK-D38, AK-D61, AK-D62 |
 | AK-D45 | Phone flow chips become one button with a list opening below it | decided | AK-D38, AK-D54 |
-| AK-D46 | Fit mode with zoom; the rail exists only in Fit | decided | AK-D38, AK-D55 |
+| AK-D46 | Fit mode with zoom; the rail exists only in Fit | decided; rail and top tool row replaced by two floating columns (AK-D61) | AK-D38, AK-D55, AK-D61 |
 | AK-D47 | Download of the drawn picture and a neutral-arrows switch | decided; highlight settled by AK-D53, Neutral scope by AK-D58 | AK-D6, AK-D53, AK-D58 |
 | AK-D48 | Export fonts fetched in the browser at the first export and cached | decided; cache location in AK-D57 | AK-D5, AK-D47, AK-D57 |
-| AK-D49 | Panels as tabs on desktop and accordion on phone, designed on a board first | decided | AK-D17 |
+| AK-D49 | Panels as tabs on desktop and accordion on phone, designed on a board first | decided; panel-kinds rejection reversed by AK-D60 | AK-D17, AK-D60 |
 | AK-D50 | New UI animations also ignore reduced-motion | decided | AK-D23, AK-D56 |
 | AK-D51 | Shell regression tests in Playwright, outside the skill folder | decided | AK-D39 |
 | AK-D53 | A download keeps a pressed flow's highlight | decided | AK-Q8, AK-D47 |
-| AK-D54 | Phone player layout | decided | AK-Q9, AK-D45 |
+| AK-D54 | Phone player layout | decided; counter column removed by AK-D61 | AK-Q9, AK-D45, AK-D61 |
 | AK-D55 | Fit mode on a phone | decided | AK-Q10, AK-D46 |
 | AK-D56 | Light UI animations | decided | AK-Q11, AK-D50 |
 | AK-D57 | Export font cache in Cache Storage | decided | AK-Q12, AK-D48 |
 | AK-D58 | Neutral switch greys the drawing only, not remembered | decided | AK-Q13, AK-D47 |
 | AK-D59 | Shell script written one statement per line | decided | AK-Q14, AK-D51 |
+| AK-D60 | Panels board: 5 variants, panel shape and four panel kinds | decided; reverses the panel-kinds line of AK-D49 | AK-D49 |
+| AK-D61 | Edge-free Fit layout, mouse-sized controls, step tip, dot milestones, intro under the title | decided; amends AK-D38, AK-D43, AK-D44, AK-D46 and AK-D54 where it differs | AK-D38, AK-D39, AK-D43, AK-D44, AK-D46, AK-D54, AK-D55 |
+| AK-D62 | First-visit hint deferred until the remaining phases are done | decided; amends the hint line of AK-D44 | AK-D44 |
 
 ## Closed decisions
 
@@ -488,6 +491,28 @@ Closes AK-Q14.
 - Why: the script packed several statements on one line, for example the whole `spot()` function on one line, so an edit anchored on text inside the line is easy to misplace and a one-word change shows the whole line in a diff [agent].
 - Cost: the script grows from about 130 to an estimated 300 to 350 lines, and a rendered page no longer matches the previous page byte for byte, so AK-P18 compares the suite results and screenshots instead [agent].
 - Breaks if ignored: edits to one statement keep landing beside it on the same line, and reviews of shell changes read whole functions to find one change.
+
+### AK-D60: The panels design board shows 5 variants and covers the panel shape and the four panel kinds
+
+- Decision: the panels board built before AK-P24 shows 5 variants and covers the panel shape (tabs on a wide screen, accordion on a phone) and the panel kinds flows, status, table and compare, with links to nodes. Owner, 2026-11-29.
+- Why: the owner wants to see the panel kinds before choosing [user]. AK-D49 rejected building them from the agent's proposal and asked for the shapes to be drawn first; the board is that drawing [agent].
+- Breaks if ignored: the owner picks a panel shape without having seen the kinds that fill it, and the kinds are redone after the pick.
+- Rejected: a board with the shape only (the AK-D49 rejection of the panel kinds is reversed by the owner) [user]; fewer or more than 5 variants (the owner's number) [user].
+
+### AK-D61: Fit has no edge strips, controls are mouse-sized, the step shows in a tip, milestones are dots and the intro sits under the title
+
+- Decision: owner feedback on the Atlantic page in Fit at 1440x900, Owner, 2026-11-29. (1) On a wide screen every page control (tools, zoom group, rail chips, Back, Next) is about 32px with 16px icons; the phone keeps its touch sizes. (2) In Fit the sheet spans the viewport less a 4px gap and the controls float over its padding; the diagram is scaled into the sheet content box, so no control covers it at the whole-diagram zoom. (3) The flow chips are a column at the left; the tools (Fit, Pause, Night, Neutral, Download) and then the zoom group (zoom out, level, zoom in) are a column at the right; nothing sits along the top; the Download menu opens to the left of its button; the rail shrink rule stays and the right column fits 1280x600. (4) The h / N counter #ctr is removed as a fixed element, also on a phone; the step shows in a tip #stip over the scrubber thumb while the pointer, keyboard focus or a drag is on the scrubber, and ria-valuetext carries it. (5) The per-arrow ticks are 6px round dots in the flow colour, centred on the track at each arrow's thumb position, against a 16px thumb, also on a phone. (6) The overview intro moves from the player to the header under the title; the header is sticky, hides while the page scrolls down and shows again on scroll up; the player holds only step captions and the 5-line widening rule (AK-D43) applies to them.
+- Agent placement choices [agent]: the player with no flow pressed shows All flows, a pressed flow shows its caption; Fit shows the intro nowhere (the header is not displayed, as before); sheet padding 56px left, 72px right, 8px top and player height plus 28px below, controls 12px from the left and 24px from the right (clear of the scrollbar of a zoomed diagram) and the player 76px from both sides at 20px from the bottom; the right column keeps the DOM order top to bottom with a 14px break before the zoom group; right column tips open to the left; rail chips shrink down to 24px; the dots carry a 1.5px ring in the card colour so they show on the filled track; the tip is 52px wide and clamped inside the player and Escape hides it; the chip bar sticks under the visible header through --hh; on a phone the intro is cut to 2 lines while the header is away from the top of the page (ody.scrolled), so the returning header does not fill the screen; the phone flow list is ox-sizing:border-box so its cap ends at the player.
+- Why: the owner wants the diagram to have more space and no fixed strips [user]; a counter column beside the caption and a long intro inside the player waste width and height [user]. The padding approach keeps the controls off the drawing without a strip [agent].
+- Breaks if ignored: a strip or a 44px control returns and the whole-diagram zoom shrinks; a blur, filter or transform on an ancestor of the fixed chips and tools pulls them off their edges again (AK-D39), which is why the header, not the chip bar, is the element that transforms and holds no fixed descendant.
+- Rejected: keeping #ctr beside the caption (owner removed it) [user]; the intro shown in Fit (header hidden to give the diagram the space) [agent]; an empty caption with no step (leaves a gap between Back and Next) [agent]; a vertical page strip on the left or top for the controls (the feedback) [user].
+- Amends: AK-D38 (tools and chips placement in Fit, player content), AK-D43 (the line count is of step captions, not the intro), AK-D44 (counter and ticks replaced by tip and dots), AK-D46 (rail plus top row replaced by two floating columns), AK-D54 (the phone second row has no counter column).
+### AK-D62: The first-visit hint is deferred until the remaining phases are done
+
+- Decision: the first-visit hint pointing at Next (the AK-D44 fallback, reviewed with AK-P20) is not decided now; the owner takes it up again after the remaining phases are complete. Owner, 2026-11-29.
+- Why: the owner wants to judge the step tip and the dots of AK-D61 in use before deciding whether the scrubber still needs a hint [user].
+- Breaks if ignored: a hint layer is added before the owner has seen whether the tip and dots make it unnecessary.
+- Rejected: deciding the hint at the panels board gate (the date AK-P20 named) [user].
 
 ## Open questions
 
