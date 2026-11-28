@@ -12,6 +12,8 @@ import subprocess
 import sys
 import time
 import traceback
+import urllib.request
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 try:
@@ -35,6 +37,8 @@ SPECS = [
 BROWSER_ARGS = ["--disable-gpu", "--disable-gpu-rasterization", "--disable-lcd-text", "--font-render-hinting=none",
                 "--num-raster-threads=1", "--disable-partial-raster", "--disable-skia-runtime-opts", "--force-color-profile=srgb"]
 SIZES = [(1440, 900), (1100, 800), (1280, 600), (390, 800)]
+GF_HOSTS = ("fonts.googleapis.com", "fonts.gstatic.com")
+PLAIN_RGB = "rgb(125, 137, 152)"
 
 
 # ---------------------------------------------------------------- helpers
@@ -136,6 +140,9 @@ def edge_nodes(pg):
       if(x&&!o.includes(x)&&document.querySelector('.node[data-id="'+CSS.escape(x)+'"]'))o.push(x)}));return o})()""")
 
 
+TOOLS = ["fitbtn", "motion", "neon", "neutral", "dl"]
+
+
 def clickable_nodes(pg):
     return ev(pg, "[...document.querySelectorAll('.node')].map(n=>n.dataset.id).filter(id=>D[id])")
 
@@ -143,10 +150,13 @@ def clickable_nodes(pg):
 class Env:
     def __init__(self, browser, spec, scenario):
         self.browser, self.spec, self.scenario = browser, spec, scenario
-        self.errors, self.ctxs = [], []
+        self.errors, self.ctxs, self.gf = [], [], []
 
-    def open(self, w=1440, h=900, url=None, instant=False):
-        ctx = self.browser.new_context(viewport={"width": w, "height": h})
+    def open(self, w=1440, h=900, url=None, instant=False, net=False, ctx=None, init=None):
+        """net=True leaves the network alone (the font checks) and records every request to the two Google Fonts hosts in self.gf."""
+        ctx = ctx or self.browser.new_context(viewport={"width": w, "height": h})
+        if init:
+            ctx.add_init_script(init)
         if instant:
             # screenshots only: smooth scrolls of the shell land at once, so no frame is captured mid-scroll
             ctx.add_init_script("""(()=>{const fix=o=>o&&typeof o==='object'?Object.assign({},o,{behavior:'instant'}):o;
@@ -159,8 +169,10 @@ class Env:
                 route.continue_()
             else:
                 route.fulfill(status=200, content_type="text/css", body="")
-        ctx.route("**/*", handle)
+        if not net:
+            ctx.route("**/*", handle)
         pg = ctx.new_page()
+        pg.on("request", lambda r: self.gf.append(r.url) if any(h_ in r.url for h_ in GF_HOSTS) else None)
         pg.set_default_timeout(8000)
         tag = f"{self.spec['name']}/{self.scenario}"
         pg.on("pageerror", lambda x: self.errors.append(f"{tag} pageerror: {x}"))
@@ -471,16 +483,19 @@ def sc_icons(e):
     ev(pg, "id=>document.querySelector('.node[data-id=\"'+CSS.escape(id)+'\"]').dispatchEvent(new MouseEvent('click',{bubbles:true}))", ids[0])
     check(not ev(pg, "document.querySelector('#pop').hidden"), "card did not open")
     # every control button of the chip bar tools, the player and the card holds a Lucide symbol that exists in the page
-    rows = ev(pg, """()=>[...document.querySelectorAll('.tools button, #zoom #zin, #zoom #zout, #bar button, #pop button')].map(b=>{
+    rows = ev(pg, """()=>[...document.querySelectorAll('.tools .tool, #zoom #zin, #zoom #zout, #bar button, #pop button')].map(b=>{
       const u=b.querySelector('svg use'),h=u&&u.getAttribute('href');
       return {id:b.id||b.className,href:h,found:!!(h&&h.startsWith('#i-')&&document.querySelector('svg symbol'+h)),text:b.textContent.trim()}})""")
-    check(len(rows) == 8, f"expected 8 control buttons, found {len(rows)}: {rows}")
+    check(len(rows) == 10, f"expected 10 control buttons, found {len(rows)}: {rows}")
     for r in rows:
         check(r["found"], f"{r['id']}: no svg use resolving to a symbol ({r['href']})")
         check(r["text"] == "", f"{r['id']}: control still holds text {r['text']!r}")
     syms = ev(pg, "[...document.querySelectorAll('body > svg > symbol')].map(s=>s.id)")
     used = {r["href"][1:] for r in rows} | {"i-play", "i-chevron-down"}
     check(set(syms) == used, f"sprite symbols {sorted(syms)} differ from the symbols used {sorted(used)}")
+    # the tools fit the slim bar without overlap at two widths
+    slim_tools(e, 1440, 900)
+    slim_tools(e, 1100, 800)
     # Pause swaps its icon with the state
     href = lambda: ev(pg, "document.querySelector('#motion use').getAttribute('href')")
     check(href() == "#i-pause", "Pause shows the wrong icon while motion runs")
@@ -581,11 +596,11 @@ def fit_wide(e, w, h):
     check(all(abs(q["w"] - 44) < 1.5 and 28 - 0.5 <= q["h"] <= 44.5 for q in r.values()), f"{tag}: rail chips not 44 wide or not 28..44 high: {[(q['w'], q['h']) for q in r.values()]}")
     if len(chips) <= 10:
         check(all(abs(q["h"] - 44) < 1.5 for q in r.values()), f"{tag}: rail chips shrank although they fit")
-    tools = {i: rect(pg, "#" + i) for i in ("fitbtn", "motion", "neon")}
+    tools = {i: rect(pg, "#" + i) for i in TOOLS}
     zoomb = {i: rect(pg, "#" + i) for i in ("zout", "zlevel", "zin")}
     check(len({round(q["t"]) for q in list(tools.values()) + list(zoomb.values())}) == 1, f"{tag}: tools and zoom group not on one row")
-    row = [tools["fitbtn"], tools["motion"], tools["neon"], zoomb["zout"], zoomb["zlevel"], zoomb["zin"]]
-    check([q["l"] for q in row] == sorted(q["l"] for q in row), f"{tag}: tool row not Fit, Pause, Night, zoom out, level, zoom in")
+    row = [tools[i] for i in TOOLS] + [zoomb["zout"], zoomb["zlevel"], zoomb["zin"]]
+    check([q["l"] for q in row] == sorted(q["l"] for q in row), f"{tag}: tool row not Fit, Pause, Night, Neutral, Download, zoom out, level, zoom in")
     check(r[chips[0]]["t"] >= max(q["b"] for q in row) - 0.5, f"{tag}: rail chips overlap the tool row")
     bar, sheet_r = rect(pg, "#bar"), rect(pg, ".sheet")
     items = {**{i: r[i] for i in chips}, **tools, **zoomb, "bar": bar, "sheet": sheet_r}
@@ -604,10 +619,10 @@ def fit_wide(e, w, h):
     until(lambda: rect(pg, "#" + chips[1])["w"], lambda x: abs(x - 44) < 2, "hovered chip closes again")
     pg.locator("#" + chips[0]).focus()
     seq = [active(pg)]
-    for _ in range(len(chips) - 1 + 6):
+    for _ in range(len(chips) - 1 + len(TOOLS) + 3):
         pg.keyboard.press("Tab")
         seq.append(active(pg))
-    want = chips + ["fitbtn", "motion", "neon", "zout", "zlevel", "zin"]
+    want = chips + TOOLS + ["zout", "zlevel", "zin"]
     check(seq == want, f"{tag}: tab order in Fit: {seq} != {want}")
     pg.locator("#" + chips[-1]).focus()
     until(lambda: rect(pg, "#" + chips[-1])["w"], lambda x: abs(x - 240) < 2, "focused chip opens to 240")
@@ -758,7 +773,7 @@ def fit_phone(e):
     check(fb["w"] > 0 and fb["t"] < 60 and cbar["t"] < 60, f"{tag}: flow button not at the top: {fb}")
     check(ev(pg, "getComputedStyle(document.querySelector('.chips')).position") != "fixed", f"{tag}: rail chips on a phone")
     check(ev(pg, "getComputedStyle(document.querySelector('#flowlist')).display") == "none", f"{tag}: flow list open without a tap")
-    tools = {i: rect(pg, "#" + i) for i in ("fitbtn", "motion", "neon")}
+    tools = {i: rect(pg, "#" + i) for i in TOOLS}
     for i, q in tools.items():
         check(inside(q, 390, 800) and q["w"] > 0, f"{tag}: #{i} outside the viewport: {q}")
         check(q["l"] >= fb["r"] - 0.5 and abs(q["t"] - tools["fitbtn"]["t"]) < 1, f"{tag}: #{i} not on the flow button row: {q}")
@@ -873,8 +888,8 @@ def sc_phone(e):
     check(cb["l"] >= 0 and cb["r"] <= 390.5, f"chip bar outside the viewport: {cb}")
     check(count(pg, "#railbtn") == 0, "rail switch still in the page")
     check(ev(pg, "getComputedStyle(document.querySelector('#fitbtn')).display") != "none" and rect(pg, "#fitbtn")["r"] <= 390.5, "Fit button hidden or outside the viewport on phone")
-    check(ev(pg, "getComputedStyle(document.querySelector('#motion')).display") != "none" and ev(pg, "getComputedStyle(document.querySelector('#neon')).display") != "none", "Pause or Night hidden on phone")
-    for i in ("fitbtn", "motion", "neon"):
+    check(all(ev(pg, "i=>getComputedStyle(document.querySelector('#'+i)).display", i) != "none" for i in TOOLS), "a page tool is hidden on phone")
+    for i in TOOLS:
         r = rect(pg, "#" + i)
         check(r["l"] >= 0 and r["r"] <= 390.5 and r["w"] > 0, f"#{i} outside the viewport: {r}")
     check(ev(pg, "document.querySelector('#chipbar').scrollWidth<=document.querySelector('#chipbar').clientWidth"), "tool row scrolls sideways")
@@ -1041,6 +1056,10 @@ def interact(pg, w):
     pg.locator("#motion").click()
     pg.locator("#neon").click()
     pg.locator("#neon").click()
+    pg.locator("#neutral").click()
+    pg.locator("#neutral").click()
+    pg.locator("#dl").click()
+    pg.keyboard.press("Escape")
     # Fit on, one pass over the zoom group, Fit off
     pg.locator("#fitbtn").click()
     pg.locator("#zin").click()
@@ -1240,9 +1259,402 @@ def sc_keys(e):
     ev(pg, "document.querySelector('#tf').remove()")
 
 
+SVGNS = "{http://www.w3.org/2000/svg}"
+WALK_CLASSES = {"now", "past", "seen", "off", "on", "link", "me", "near", "sel", "walk", "nb"}
+
+
+def slug(s):
+    return re.sub(r"[^a-z0-9]+", "-", s.lower()).strip("-")
+
+
+def export(pg, fmt, expect=None):
+    """open the menu, pick a format, return (suggested file name, bytes)."""
+    pg.locator("#dl").click()
+    with pg.expect_download(timeout=40000) as d:
+        pg.locator(f'#dlmenu [data-fmt="{fmt}"]').click()
+    dl = d.value
+    name = dl.suggested_filename
+    data = Path(dl.path()).read_bytes()
+    check(not ev(pg, "document.querySelector('#hop').textContent").startswith("The picture could not"), "export reported a failure")
+    return name, data
+
+
+def style_of(el):
+    out = {}
+    for part in (el.get("style") or "").split(";"):
+        if ":" in part:
+            k, v = part.split(":", 1)
+            out[k.strip()] = v.strip()
+    return out
+
+
+def flow_elems(root):
+    return [el for el in root.iter(f"{SVGNS}path") if "flow" in (el.get("class") or "").split()]
+
+
+def screen_flow_state(pg):
+    return ev(pg, """()=>[...document.querySelectorAll('path.flow')].map(p=>{const c=getComputedStyle(p);return [+c.opacity,parseFloat(c.strokeWidth),c.stroke]})""")
+
+
+def screen_node_opacity(pg):
+    return ev(pg, "()=>[...document.querySelectorAll('.node')].map(n=>+getComputedStyle(n).opacity)")
+
+
+def vb_size(pg):
+    return ev(pg, "(()=>{const v=document.querySelector('.sheet svg').viewBox.baseVal;return [Math.round(v.width),Math.round(v.height)]})()")
+
+
+def check_svg(pg, data, tag, want_flow, fonts):
+    """the exported SVG is a standalone, still drawing of the overview as the screen shows it."""
+    text = data.decode("utf-8")
+    root = ET.fromstring(text)
+    check(root.tag == f"{SVGNS}svg" and root.get("viewBox"), f"{tag}: not an svg with a viewBox")
+    for el in root.iter():
+        toks = set((el.get("class") or "").split())
+        check(not (toks & WALK_CLASSES), f"{tag}: walk or hover class {toks & WALK_CLASSES} on <{el.tag.split('}')[1]}>")
+        check(el.tag != f"{SVGNS}animateMotion" and "pkt" not in toks, f"{tag}: packet or animateMotion in the picture")
+        check(el.tag not in (f"{SVGNS}animate", f"{SVGNS}set", f"{SVGNS}animateTransform"), f"{tag}: animation element in the picture")
+        check(el.get("tabindex") is None, f"{tag}: tabindex left in the picture")
+    check("<script" not in text and "href=\"http" not in text and "url(http" not in text and "stylesheet" not in text, f"{tag}: the picture refers to something outside itself")
+    check(not re.search(r"var\(--", text), f"{tag}: the picture still uses a page custom property")
+    st = [style_of(el) for el in flow_elems(root)]
+    scr = want_flow
+    check(len(st) == len(scr), f"{tag}: {len(st)} flow paths in the picture, {len(scr)} on the screen")
+    for i, (a, b) in enumerate(zip(st, scr)):
+        check(abs(float(a["opacity"]) - b[0]) < 0.02, f"{tag}: arrow {i} opacity {a['opacity']} != screen {b[0]}")
+        check(abs(float(a["stroke-width"].replace("px", "")) - b[1]) < 0.05, f"{tag}: arrow {i} stroke-width {a['stroke-width']} != screen {b[1]}")
+        check(a["stroke"] == b[2], f"{tag}: arrow {i} stroke {a['stroke']} != screen {b[2]}")
+    if fonts:
+        check_faces(text, tag)
+    return root
+
+
+def check_faces(text, tag):
+    if True:
+        faces = re.findall(r"@font-face\s*\{[^}]*\}", text)
+        fam = set()
+        for f in faces:
+            if "src:url(data:font/" in f:
+                lo_hi = [int(x) for x in re.search(r"font-weight:\s*([\d ]+);", f).group(1).split()]
+                fam |= {(re.search(r'font-family:\s*"([^"]+)"', f).group(1), w) for w in (400, 500, 600, 700) if lo_hi[0] <= w <= lo_hi[-1]}
+        want = {("IBM Plex Sans", w) for w in (400, 500, 600, 700)} | {("IBM Plex Mono", 500)}
+        check(fam == want, f"{tag}: embedded faces {sorted(fam)} != {sorted(want)}")
+        check(all(len(re.search(r"base64,([^)]*)\)", f).group(1)) > 5000 for f in faces), f"{tag}: an embedded font is too small")
+
+
+IMG_JS = """async ([b,mime])=>{const i=new Image();await new Promise((ok,no)=>{i.onload=ok;i.onerror=no;i.src='data:'+mime+';base64,'+b});
+  const c=document.createElement('canvas');c.width=i.naturalWidth;c.height=i.naturalHeight;const g=c.getContext('2d');g.drawImage(i,0,0);
+  return {w:i.naturalWidth,h:i.naturalHeight,px:[...g.getImageData(12,12,1,1).data]}}"""
+
+
+def decode_img(pg, data, mime):
+    return ev(pg, IMG_JS, [base64.b64encode(data).decode(), mime])
+
+
+def net_up():
+    try:
+        urllib.request.urlopen("https://fonts.googleapis.com/css2?family=IBM+Plex+Sans", timeout=6).read(100)
+        return True
+    except Exception:
+        return False
+
+
+NET = {}
+
+
+def have_net():
+    if "up" not in NET:
+        NET["up"] = net_up()
+    return NET["up"]
+
+
+def menu_state(pg):
+    return ev(pg, "()=>({hidden:document.querySelector('#dlmenu').hidden,exp:document.querySelector('#dl').getAttribute('aria-expanded')})")
+
+
+def check_menu(pg, w, h, tag):
+    """open, position, keyboard, Escape, outside tap and pick of the download menu."""
+    btn = rect(pg, "#dl")
+    check(attr(pg, "#dl", "aria-haspopup") == "menu" and attr(pg, "#dl", "aria-expanded") == "false", f"{tag}: #dl attributes")
+    check(attr(pg, "#dl", "aria-label") and ev(pg, "document.querySelector('#dl').dataset.tip"), f"{tag}: #dl has no label or tip")
+    check(ev(pg, "document.querySelector('#dl use').getAttribute('href')") == "#i-download", f"{tag}: #dl icon")
+    check(menu_state(pg)["hidden"], f"{tag}: menu open on load")
+    pg.locator("#dl").click()
+    s = menu_state(pg)
+    check(not s["hidden"] and s["exp"] == "true", f"{tag}: click did not open the menu: {s}")
+    m, bar = rect(pg, "#dlmenu"), rect(pg, "#bar")
+    btn = rect(pg, "#dl")
+    check(m["t"] >= btn["b"] - 0.5, f"{tag}: menu not below its button: {m} {btn}")
+    check(inside(m, w, h), f"{tag}: menu outside the viewport: {m}")
+    check(apart(m, bar), f"{tag}: menu covers the player: {m} {bar}")
+    for i in ev(pg, "[...document.querySelectorAll('.chip')].map(c=>c.id)"):
+        if ev(pg, "i=>getComputedStyle(document.querySelector('#'+i)).position", i) == "fixed":
+            check(apart(m, rect(pg, "#" + i)), f"{tag}: menu covers rail chip {i}")
+    items = ev(pg, "[...document.querySelectorAll('#dlmenu [data-fmt]')].filter(b=>!b.hidden).map(b=>b.dataset.fmt)")
+    check(items[:2] == ["svg", "png"], f"{tag}: menu items {items}")
+    check(ev(pg, "document.activeElement.dataset.fmt") == "svg", f"{tag}: focus not on the first item after opening")
+    # keyboard: Down and Up move inside the menu, Left and Right do not walk the arrows
+    pg.keyboard.press("ArrowDown")
+    check(ev(pg, "document.activeElement.dataset.fmt") == "png", f"{tag}: ArrowDown did not reach PNG")
+    pg.keyboard.press("ArrowUp")
+    check(ev(pg, "document.activeElement.dataset.fmt") == "svg", f"{tag}: ArrowUp did not return to SVG")
+    pg.keyboard.press("End")
+    check(ev(pg, "document.activeElement.dataset.fmt") == items[-1], f"{tag}: End did not reach the last item")
+    pg.keyboard.press("ArrowRight")
+    check(not cls(pg, ".sheet", "walk"), f"{tag}: ArrowRight in the menu walked the arrows")
+    # Escape closes and returns focus
+    pg.keyboard.press("Escape")
+    check(menu_state(pg)["hidden"] and active(pg) == "dl" and attr(pg, "#dl", "aria-expanded") == "false", f"{tag}: Escape: {menu_state(pg)} focus {active(pg)!r}")
+    # outside tap
+    pg.locator("#dl").click()
+    pg.mouse.click(3, h - 3 if w < 700 else 3)
+    check(menu_state(pg)["hidden"] and active(pg) == "dl", f"{tag}: outside tap: {menu_state(pg)} focus {active(pg)!r}")
+    # the button toggles
+    pg.locator("#dl").click()
+    pg.locator("#dl").click()
+    check(menu_state(pg)["hidden"], f"{tag}: second click on the button did not close the menu")
+    # keyboard reach: Enter opens, Enter on an item downloads, the menu closes and focus returns
+    pg.locator("#dl").focus()
+    pg.keyboard.press("Enter")
+    check(not menu_state(pg)["hidden"], f"{tag}: Enter did not open the menu")
+    with pg.expect_download(timeout=40000):
+        pg.keyboard.press("Enter")
+    check(menu_state(pg)["hidden"] and active(pg) == "dl", f"{tag}: a pick left the menu open or focus elsewhere: {menu_state(pg)} {active(pg)!r}")
+    # Tab out closes
+    pg.keyboard.press("Enter")
+    pg.keyboard.press("End")
+    pg.keyboard.press("Tab")
+    check(menu_state(pg)["hidden"], f"{tag}: Tab out of the menu left it open")
+
+
+def sc_download(e):
+    spec = e.spec["name"]
+    pg = e.open()
+    title = ev(pg, "document.title")
+    fids = flow_ids(pg)
+    check(ev(pg, "document.querySelector('[data-fmt=webp]').hidden") == (not ev(pg, "document.createElement('canvas').toDataURL('image/webp').startsWith('data:image/webp')")), "WebP item visibility does not follow the encoder")
+    check_menu(pg, 1440, 900, f"{spec} 1440x900")
+    # Fit: the menu sits below the button inside the viewport
+    pg.locator("#fitbtn").click()
+    pg.mouse.move(1439, 899)
+    pg.wait_for_timeout(250)
+    check_menu(pg, 1440, 900, f"{spec} Fit 1440x900")
+    pg.locator("#fitbtn").click()
+    pg2 = e.open(1100, 800)
+    check_menu(pg2, 1100, 800, f"{spec} 1100x800")
+    pg3 = e.open(1280, 600)
+    pg3.locator("#fitbtn").click()
+    pg3.mouse.move(1279, 599)
+    pg3.wait_for_timeout(250)
+    check_menu(pg3, 1280, 600, f"{spec} Fit 1280x600")
+    pg4 = e.open(390, 800)
+    check_menu(pg4, 390, 800, f"{spec} 390x800")
+    # formats and names
+    W, H = vb_size(pg)
+    base = slug(title)
+    # All: every arrow drawn at full strength; a walk step and a hover must not show in the picture
+    scr_all = screen_flow_state(pg)
+    nodes_all = screen_node_opacity(pg)
+    check(all(r[0] == 1 for r in scr_all), "arrows not all at full strength on the screen at the overview")
+    pg.locator("#nx").click()
+    nid, x, y = pick_node(pg, edge_nodes(pg))
+    pg.mouse.move(x, y)
+    # the page runs with the font hosts stubbed empty here, so these pictures use the system font; the embedded faces are checked in font_checks
+    fonts = False
+    name, data = export(pg, "svg")
+    check(name == f"{base}.svg", f"SVG file name {name!r}, want {base + '.svg'!r}")
+    root = check_svg(pg, data, f"{spec} svg All", scr_all, fonts)
+    check(all(abs(float(style_of(g)["opacity"]) - o) < 0.01 for g, o in zip([g for g in root.iter(f"{SVGNS}g") if "node" in (g.get("class") or "").split()], nodes_all)), "node opacities differ from the screen at All")
+    check(int(root.get("width")) == W and int(root.get("height")) == H and root.get("viewBox").split()[2:] == [str(W), str(H)], "picture size is not the viewBox size")
+    pg.keyboard.press("Escape")
+    # PNG and WebP: 2x the viewBox
+    name, data = export(pg, "png")
+    check(name == f"{base}.png", f"PNG file name {name!r}")
+    im = decode_img(pg, data, "image/png")
+    check([im["w"], im["h"]] == [2 * W, 2 * H], f"PNG is {im['w']}x{im['h']}, want {2 * W}x{2 * H}")
+    check(sum(im["px"][:3]) > 700, f"light PNG corner is not light: {im['px']}")
+    if not ev(pg, "document.querySelector('[data-fmt=webp]').hidden"):
+        name, data = export(pg, "webp")
+        check(name == f"{base}.webp", f"WebP file name {name!r}")
+        check(data[:4] == b"RIFF" and data[8:12] == b"WEBP", "WebP file is not WebP")
+        im = decode_img(pg, data, "image/webp")
+        check([im["w"], im["h"]] == [2 * W, 2 * H], f"WebP is {im['w']}x{im['h']}, want {2 * W}x{2 * H}")
+    # a pressed flow: that flow highlighted, the others dimmed, with the name of the flow in the file name
+    f = fids[0]
+    press_chip(pg, f)
+    until(lambda: opacities(pg, f"path.flow:not(.f-{f})"), lambda v: all(abs(o - 0.1) < 0.005 for o in v), "other flows dimmed and settled")
+    until(lambda: screen_node_opacity(pg), lambda v: all(abs(o - 0.35) < 0.005 or o == 1 for o in v), "nodes settled")
+    scr_f = screen_flow_state(pg)
+    nodes_f = screen_node_opacity(pg)
+    pg.locator("#nx").click()
+    pg.mouse.move(x, y)
+    name, data = export(pg, "svg")
+    check(name == f"{base}-{slug(f)}.svg", f"pressed-flow file name {name!r}, want {base}-{slug(f)}.svg")
+    root = check_svg(pg, data, f"{spec} svg flow {f}", scr_f, fonts)
+    ops = [float(style_of(p)["opacity"]) for p in flow_elems(root)]
+    check(any(o == 1 for o in ops) and any(o < 0.5 for o in ops), f"flow {f}: picture does not show one flow lit and the others dimmed: {sorted(set(ops))}")
+    got = [float(style_of(g)["opacity"]) for g in root.iter(f"{SVGNS}g") if "node" in (g.get("class") or "").split()]
+    check(all(abs(a - b) < 0.01 for a, b in zip(got, nodes_f)), f"node opacities differ from the screen with a flow pressed: {[(i, a, b) for i, (a, b) in enumerate(zip(got, nodes_f)) if abs(a - b) >= 0.01][:5]} {len(got)} {len(nodes_f)}")
+    name, data = export(pg, "png")
+    check(name == f"{base}-{slug(f)}.png", f"pressed-flow PNG file name {name!r}")
+    pg.keyboard.press("Escape")
+    press_chip(pg, "")
+    # Night: dark sheet and tiles
+    pg.locator("#neon").click()
+    pg.mouse.move(1439, 899)
+    pg.wait_for_timeout(300)
+    name, data = export(pg, "png")
+    im = decode_img(pg, data, "image/png")
+    check(sum(im["px"][:3]) < 150, f"Night PNG corner is not dark: {im['px']}")
+    name, data = export(pg, "svg")
+    root = ET.fromstring(data.decode("utf-8"))
+    check(len([r for r in root.iter(f"{SVGNS}rect") if "tile" in (r.get("class") or "").split() and style_of(r)["fill"] == "rgb(255, 255, 255)"]) > 0, "Night picture has no white icon tiles")
+    check("radialGradient" in data.decode("utf-8"), "Night picture has no gradient sheet")
+    pg.locator("#neon").click()
+    if have_net():
+        font_checks(e)
+    else:
+        print("  SKIP download font checks: the network to fonts.googleapis.com is down", flush=True)
+
+
+def font_checks(e):
+    """the first export fetches the Plex files, later exports (also after a reload) make no request, an offline export still completes."""
+    ctx = e.browser.new_context(viewport={"width": 1440, "height": 900})
+    pg = e.open(net=True, ctx=ctx)
+    pg.wait_for_timeout(500)
+    n0 = len(e.gf)
+    first_data = export(pg, "svg")[1]
+    first = len(e.gf) - n0
+    check_faces(first_data.decode("utf-8"), "first export")
+    check(first >= 1, "the first export made no request to the font hosts")
+    n1 = len(e.gf)
+    name, data = export(pg, "svg")
+    check(len(e.gf) == n1, f"a second export made {len(e.gf) - n1} request(s) to the font hosts: {e.gf[n1:]}")
+    check(b"data:font/woff2;base64" in data, "second export lost the embedded fonts")
+    export(pg, "png")
+    check(len(e.gf) == n1, "a PNG export made a font request")
+    cached = ev(pg, "(async()=>{const c=await caches.open('awsk-fonts');return (await c.keys()).map(r=>r.url)})()")
+    check(sum(u.startswith("https://fonts.gstatic.com/") for u in cached) >= 2, f"cache holds {len(cached)} entries: {cached}")
+    pg.reload()
+    pg.wait_for_load_state("load")
+    pg.wait_for_timeout(500)
+    n2 = len(e.gf)
+    name, data = export(pg, "svg")
+    check(len(e.gf) == n2, f"an export after a reload made {len(e.gf) - n2} request(s) to the font hosts: {e.gf[n2:]}")
+    check(data.count(b"data:font/woff2;base64") == 2, "export after a reload lost the embedded fonts")
+    # the same context offline: the cache still serves the fonts
+    ctx.set_offline(True)
+    pg.reload()
+    pg.wait_for_load_state("load")
+    name, data = export(pg, "svg")
+    check(data.count(b"data:font/woff2;base64") == 2, "offline export with a filled cache lost the fonts")
+    ctx.close()
+    # a fresh context offline has an empty cache: the export completes with the system font
+    ctx = e.browser.new_context(viewport={"width": 1440, "height": 900})
+    ctx.set_offline(True)
+    pg = e.open(net=True, ctx=ctx)
+    for fmt in ("svg", "png"):
+        name, data = export(pg, fmt)
+        check(len(data) > 1000, f"offline {fmt} export is empty")
+        if fmt == "svg":
+            check(b"@font-face" not in data, "offline export with an empty cache embeds fonts")
+            check(b"IBM Plex Sans" in data, "offline export lost the font stack")
+    e.errors[:] = [x for x in e.errors if "net::ERR" not in x]
+    ctx.close()
+    # no Cache Storage: the fonts are kept in memory for the page load
+    ctx = e.browser.new_context(viewport={"width": 1440, "height": 900})
+    pg = e.open(net=True, ctx=ctx, init="Object.defineProperty(window,'caches',{value:undefined,configurable:true})")
+    check(ev(pg, "typeof caches") == "undefined", "caches was not removed for the fallback check")
+    export(pg, "svg")
+    n3 = len(e.gf)
+    name, data = export(pg, "svg")
+    check(len(e.gf) == n3 and data.count(b"data:font/woff2;base64") == 2, f"without Cache Storage a second export made {len(e.gf) - n3} request(s) or lost fonts")
+    ctx.close()
+
+
+def plain_colour(pg):
+    return ev(pg, "(()=>{const p=document.querySelector('path.plain');return p?getComputedStyle(p).stroke:null})()")
+
+
+def neutral_state(pg):
+    return ev(pg, """()=>{const q=s=>[...document.querySelectorAll(s)];
+      return {arrows:q('path.flow').map(p=>getComputedStyle(p).stroke),badges:q('.badge circle').map(c=>getComputedStyle(c).fill),labels:q('.flabel').map(t=>getComputedStyle(t).fill),
+        marks:q('marker path[class]').map(m=>getComputedStyle(m).fill),
+        chips:q('.chip[data-f]').map(c=>getComputedStyle(c).borderTopColor),ticks:q('#ticks .tk').map(t=>getComputedStyle(t).backgroundColor),cap:getComputedStyle(document.querySelector('#cap')).borderLeftColor}}""")
+
+
+def sc_neutral(e):
+    pg = e.open()
+    fids = flow_ids(pg)
+    check(attr(pg, "#neutral", "aria-pressed") == "false" and not cls(pg, "body", "neutral"), "Neutral on at load")
+    check(attr(pg, "#neutral", "aria-label") and ev(pg, "document.querySelector('#neutral').dataset.tip"), "Neutral button has no label or tip")
+    check(ev(pg, "document.querySelector('#neutral use').getAttribute('href')") in ("#i-droplet-off", "#i-palette"), "Neutral icon")
+    grey = plain_colour(pg) or PLAIN_RGB
+    check(grey == PLAIN_RGB, f"plain arrow colour {grey}")
+    press_chip(pg, fids[0])
+    pg.mouse.move(1439, 899)
+    pg.wait_for_timeout(300)
+    off = neutral_state(pg)
+    check(any(c != grey for c in off["arrows"]) and any(c != grey for c in off["labels"]) and any(c != grey for c in off["badges"]), "flow colours are already grey before Neutral")
+    for night in (False, True):
+        if night:
+            pg.locator("#neon").click()
+            off = neutral_state(pg)
+        pg.locator("#neutral").click()
+        check(attr(pg, "#neutral", "aria-pressed") == "true" and cls(pg, "body", "neutral"), "Neutral did not turn on")
+        on = neutral_state(pg)
+        tag = "night" if night else "light"
+        for k in ("arrows", "badges", "labels", "marks"):
+            check(on[k] and all(c == grey for c in on[k]), f"{tag}: Neutral left a {k[:-1]} coloured: {sorted(set(on[k]))}")
+        for k in ("chips", "ticks", "cap"):
+            check(on[k] == off[k], f"{tag}: Neutral changed the {k}: {on[k]} vs {off[k]}")
+        # a download taken with Neutral on is neutral
+        name, data = export(pg, "svg")
+        root = ET.fromstring(data.decode("utf-8"))
+        for p in flow_elems(root):
+            check(style_of(p)["stroke"] == grey, f"{tag}: exported arrow stroke {style_of(p)['stroke']}")
+        for c in root.iter(f"{SVGNS}circle"):
+            if (c.get("class") or "").startswith("b-"):
+                check(style_of(c)["fill"] == grey, f"{tag}: exported badge fill {style_of(c)['fill']}")
+        labels = [t for t in root.iter(f"{SVGNS}text") if "flabel" in (t.get("class") or "").split()]
+        check(labels and all(style_of(t)["fill"] == grey for t in labels), f"{tag}: exported labels not grey")
+        check(all(style_of(m.find(f"{SVGNS}path"))["fill"] == grey for m in root.iter(f"{SVGNS}marker")), f"{tag}: exported markers not grey")
+        pg.locator("#neutral").click()
+        check(attr(pg, "#neutral", "aria-pressed") == "false" and not cls(pg, "body", "neutral"), "Neutral did not turn off")
+        back = neutral_state(pg)
+        check(back == off, f"{tag}: colours not restored after Neutral off")
+        name, data = export(pg, "svg")
+        root = ET.fromstring(data.decode("utf-8"))
+        check(any(style_of(p)["stroke"] != grey for p in flow_elems(root)), f"{tag}: exported arrows grey with Neutral off")
+    pg.locator("#neon").click()
+    # not stored
+    pg.locator("#neutral").click()
+    check(ev(pg, "Object.keys(localStorage).filter(k=>/neutral/.test(k)).length") == 0, "Neutral is stored")
+    pg.reload()
+    pg.wait_for_load_state("load")
+    check(attr(pg, "#neutral", "aria-pressed") == "false" and not cls(pg, "body", "neutral"), "Neutral came back after a reload")
+
+
+def slim_tools(e, w, h):
+    pg = e.open(w, h)
+    cb = rect(pg, "#chipbar")
+    r = {i: rect(pg, "#" + i) for i in TOOLS}
+    names = list(r)
+    for i, a in enumerate(names):
+        check(inside(r[a], w, h) and within(r[a], cb) and r[a]["w"] > 0, f"{w}x{h}: #{a} outside the chip bar or viewport: {r[a]} {cb}")
+        check(abs(r[a]["t"] - r[names[0]]["t"]) < 1, f"{w}x{h}: #{a} not on the tool row")
+        for b in names[i + 1:]:
+            check(apart(r[a], r[b]), f"{w}x{h}: #{a} overlaps #{b}")
+    ch = rect(pg, ".chips")
+    check(ch["r"] <= r["fitbtn"]["l"] + 0.5, f"{w}x{h}: the chip strip overlaps the tools: {ch} {r['fitbtn']}")
+    check(ev(pg, "document.querySelector('#chipbar').scrollWidth<=document.querySelector('#chipbar').clientWidth"), f"{w}x{h}: chip bar scrolls sideways")
+    no_hscroll(pg, f"{w}x{h} slim tools")
+
+
+
 SCENARIOS = [
     ("chips", sc_chips), ("walk", sc_walk), ("hover", sc_hover), ("card", sc_card), ("pause", sc_pause),
-    ("night", sc_night), ("icons", sc_icons), ("fit", sc_fit), ("plain", sc_plain), ("phone", sc_phone), ("phonelist", sc_phonelist),
+    ("night", sc_night), ("neutral", sc_neutral), ("download", sc_download), ("icons", sc_icons), ("fit", sc_fit), ("plain", sc_plain), ("phone", sc_phone), ("phonelist", sc_phonelist),
     ("width", sc_width), ("counter", sc_counter), ("ticks", sc_ticks), ("keys", sc_keys),
     ("errors", sc_errors),
 ]
