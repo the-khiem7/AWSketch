@@ -4,7 +4,7 @@ pack: "awsketch"
 document: "roadmap"
 status: "active"
 updated: "2026-11-28"
-code_ref: "40efe5d"
+code_ref: "dcf2ae3"
 ---
 
 # awsketch - Roadmap
@@ -32,7 +32,7 @@ code_ref: "40efe5d"
 | AK-P17 | Floating player and two chip views | AK-P9 | complete |
 | AK-P18 | Shell regression suite and source layout | AK-P17 | complete |
 | AK-P19 | Notes removed, chip text, Lucide icons | AK-P18 | complete |
-| AK-P20 | Desktop player width and scrubber | AK-P19 | planned |
+| AK-P20 | Desktop player width and scrubber | AK-P19 | complete |
 | AK-P21 | Phone flow list and player | AK-P19 | planned |
 | AK-P22 | Fit mode and zoom | AK-P20, AK-P21 | planned |
 | AK-P23 | Download and neutral arrows | AK-P22 | planned |
@@ -41,7 +41,7 @@ code_ref: "40efe5d"
 
 ## Next action
 
-AK-P20 is next (AK-P18 and AK-P19 are complete): the caption-length player width (AK-D43) and the step counter, per-arrow ticks and Left / Right keys (AK-D44); the owner's review of a first-visit hint is asked at the AK-P24 design board gate. Unused Lucide symbols for later phases are in `.temp/lucide/sprite.svg`. The owner approved on 2026-11-28 running AK-P18 to AK-P25 through Orca workers (agent `kiro`, model from its own config) on branch `rework/shell`, one commit or more per task and an annotated `awsk/*` tag at each checkpoint, without asking between tasks; the run stops only at a gate that needs the owner. AK-P19 to AK-P25 follow in order; AK-P24 starts with a design board for the owner, no code. Still open from before: the `README.md` screenshots and their alt text still show the AK-P9 bar with Play and the phone drawer; the two sample specs carry layout warnings from AK-D28 (warnings for crowded or covered drawing) and could be re-laid; the AWS icon terms text is still unverified (AK-D7, public repo with redistributed icons).
+AK-P21 is next (AK-P18 to AK-P20 are complete): the phone flow button with its list below it (AK-D45) and the phone player with the caption on its own row (AK-D54); the owner's on-screen review of the phone player and of a first-visit hint are asked at the AK-P24 design board gate. Unused Lucide symbols for later phases are in `.temp/lucide/sprite.svg`. The owner approved on 2026-11-28 running AK-P18 to AK-P25 through Orca workers (agent `kiro`, model from its own config) on branch `rework/shell`, one commit or more per task and an annotated `awsk/*` tag at each checkpoint, without asking between tasks; the run stops only at a gate that needs the owner. AK-P19 to AK-P25 follow in order; AK-P24 starts with a design board for the owner, no code. Still open from before: the `README.md` screenshots and their alt text still show the AK-P9 bar with Play and the phone drawer; the two sample specs carry layout warnings from AK-D28 (warnings for crowded or covered drawing) and could be re-laid; the AWS icon terms text is still unverified (AK-D7, public repo with redistributed icons).
 
 ## AK-P1: Phase 1 - Repo scaffold
 
@@ -205,7 +205,10 @@ AK-P20 is next (AK-P18 and AK-P19 are complete): the caption-length player width
 
 - Deliver: the caption-length width rule (AK-D43); step counter, per-arrow ticks and Left / Right keys (AK-D44).
 - Acceptance: on the Atlantic page the intro widens the player and a 2-line flow caption returns it to 980px, at 1440 and 1100 wide; ticks match the arrow count of the pressed flow; the owner reviews whether a first-visit hint is still needed.
-- Status: planned.
+- Status: complete, except the owner's review of a first-visit hint, asked at the AK-P24 design board gate.
+- Evidence: on the Atlantic page the player measures 1408px at 1440x900 and 1068px at 1100x800 with the 7-line intro (counted at the 980px reference), flow 1's caption is 5 lines and keeps it wide, and the `width` scenario returns it to 980 for a short flow caption with no oscillation over 10 frames; the ecommerce page stays at 980 content (2 lines). A 2x shot shows `3 / 6` and six ticks under the thumb positions at step 3 of flow 1; the Atlantic page shows `0 / 47` at load. Suite 44 passed, 0 failed, 1 skipped with the new `width`, `counter`, `ticks` and `keys` scenarios. Commit `dcf2ae3`, tag `awsk/p20-done`.
+- Revisions: the scrubber thumb and track are drawn by CSS with a 16px thumb, because the browser's own thumb width is unknown and the ticks must sit under its centre; the lines are counted in a hidden clone at 980px, because counting at the current width would drop below 5 once the player widens and flip it back.
+- Risk: the CSS thumb was checked in Edge only; on a phone the counter is hidden until the phone player is rebuilt.
 
 ## AK-P21: Phase 21 - Phone flow list and player
 
