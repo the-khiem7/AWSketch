@@ -6,7 +6,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
 <style>
-/* Sections, in order: tokens and theme, page and sheet, player, chip bar, download menu, tooltips, card, diagram, flow highlight and motion, neighbourhood hover, steps walk, pause, Night, Neutral, wide screens, Fit, phone. */
+/* Sections, in order: tokens and theme, page and sheet, header, player, chip bar, download menu, tooltips, card, diagram, flow highlight and motion, neighbourhood hover, steps walk, pause, Night, Neutral, wide screens, Fit, phone. */
 /* Layout: one column; diagram on a fixed white "drawing sheet" (AWS icon colours need it), page chrome follows the theme. */
 /* == Tokens and theme == :root defaults first; the dark OS rule and the data-theme rule (set by Night) set the same values and tie at (0,2,0), so they must stay after :root. */
 :root{
@@ -21,8 +21,7 @@
 :root[data-theme="dark"]{--bg:#0F151C; --fg:#E6EBF0; --muted:#9AA6B3; --line:#2A3540; --card:#17202A; --accent:#F59E0B; color-scheme:dark}
 /* == Page and sheet == page chrome, the white drawing sheet, details panels. */
 body{background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:15px;line-height:1.5}
-.wrap{max-width:1240px;margin:0 auto;padding-inline:16px;padding-block:20px 48px;display:grid;gap:16px}
-header h1{font-size:24px;margin:0;font-weight:700;letter-spacing:-.01em;text-wrap:balance;text-align:center}
+.wrap{max-width:1240px;margin:0 auto;padding-inline:16px;padding-block:10px 48px;display:grid;gap:16px}
 .sr{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .sheet,#pop,details{border-radius:var(--r-l)}
 .sheet{position:relative;background:var(--sheet);border:1px solid var(--line);overflow-x:auto;-webkit-overflow-scrolling:touch}
@@ -32,15 +31,22 @@ details{background:var(--card);border:1px solid var(--line);padding:0 16px}
 summary{cursor:pointer;font-weight:600;padding:14px 0;min-height:24px}
 details ol,details ul{margin:0 0 14px;padding-left:20px}
 details li{margin:4px 0}
+/* == Header == title and overview intro. The header is sticky and the script hides it while the page scrolls down (body.hh) and shows it again on scroll up. It has no fixed descendants, so its transform cannot become a containing block for anything; it must stay that way. --hh is its height as the script reports it (0 in Fit, where it is not displayed), and the chip bar sticks below it. */
+header{position:sticky;top:0;z-index:26;margin-inline:-16px;padding:10px 16px 8px;background:var(--bg);transition:transform .2s ease}
+header h1{font-size:24px;margin:0;font-weight:700;letter-spacing:-.01em;text-wrap:balance;text-align:center}
+.intro{max-width:min(100%,960px);margin:6px auto 0;font-size:14px;line-height:1.45;color:var(--muted);text-align:center;text-wrap:pretty}
+.intro:empty{display:none}
+body.hh header{transform:translateY(-100%);pointer-events:none}
+body.hh{--hh:0px}
 
-/* == Player == the #bar rules and the chip bar rules are interleaved below. Order is load-bearing: the phone block at the end overrides #bar, #cap, .media, .chiprow, .chip, .steps and .tools .tool at equal specificity and must stay last. */
-/* control bar: a floating media-style player at the bottom - Back / caption / Next, the scrubber on its lower edge; in Fit the flow chips sit in a rail on the left */
+/* == Player == the #bar rules and the chip bar rules are interleaved below. Order is load-bearing: the phone block at the end overrides #bar, #cap, .media, .chiprow, .chip, .steps, .tool, .tools .tool and #zoom .tool at equal specificity and must stay last. */
+/* control bar: a floating media-style player at the bottom - Back / caption / Next, the scrubber on its lower edge; in Fit the flow chips float in a column at the left and the tools at the right */
 #bar{position:fixed;left:16px;right:16px;bottom:16px;z-index:20;width:min(980px,calc(100% - 32px));margin:0 auto;display:grid;grid-template-columns:auto minmax(0,1fr) auto;
   align-items:center;gap:0 10px;padding:6px 10px 0;border:1px solid var(--line);border-radius:var(--r-l);
   background:color-mix(in srgb,var(--card) 88%,transparent);backdrop-filter:blur(6px);box-shadow:0 8px 24px rgba(15,21,28,.16)}
 .steps{display:contents}
 /* == Chip bar == flow chips and page tools; shares the .tool and .chip rules with the player. */
-.chiprow{position:sticky;top:8px;z-index:20;justify-self:center;max-width:100%;min-width:0;display:flex;align-items:center;gap:6px;padding:4px;border:1px solid var(--line);border-radius:var(--r-l);
+.chiprow{position:sticky;top:calc(var(--hh,0px) + var(--ct,8px));z-index:20;justify-self:center;max-width:100%;min-width:0;display:flex;align-items:center;gap:6px;padding:4px;border:1px solid var(--line);border-radius:var(--r-l);
   background:color-mix(in srgb,var(--card) 88%,transparent);backdrop-filter:blur(6px);box-shadow:0 6px 18px rgba(15,21,28,.12)}
 .chips{display:flex;gap:6px;flex:1;min-width:0;overflow-x:auto;scrollbar-width:none}
 .chip{flex:0 0 auto;font:500 13px var(--sans);border:2px solid var(--c,var(--fg));background:transparent;color:var(--fg);border-radius:var(--r-s);
@@ -55,20 +61,18 @@ details li{margin:4px 0}
 /* == Player: caption, transport buttons, scrubber, control icons (.ic) == .tool and .media are shared with the chip bar tools; .tools .tool (0,2,0) overrides .tool by specificity, the phone .media tie needs the later position. */
 #cap{margin:0;min-width:0;font-size:14px;line-height:1.35;border-left:4px solid var(--c,var(--line));padding:2px 0 2px 10px}
 .stepl{display:flex}
-.stepr{display:flex;align-items:center;gap:8px}
-/* tabular figures keep the counter width fixed while the step changes; the script sets min-width for the widest text of the walk */
-.ctr{font:500 13px var(--sans);font-variant-numeric:tabular-nums;color:var(--muted);text-align:center;white-space:nowrap}
-.tool{min-height:40px;min-width:40px;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:var(--r-s);padding:0 12px;
+.tool{min-height:32px;min-width:32px;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:var(--r-s);padding:0 12px;
   font:500 14px var(--sans);cursor:pointer;flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;gap:6px}
-.media{width:40px;height:40px;padding:0;border-radius:50%}
+.media{width:32px;height:32px;padding:0;border-radius:50%}
 .ic{width:1em;height:1em;flex-shrink:0;vertical-align:-.125em}
-.tool .ic,#pop .x .ic{width:18px;height:18px}
+.tool .ic{width:16px;height:16px}
+#pop .x .ic{width:18px;height:18px}
 .tool[aria-pressed="true"]{border-color:var(--fg);box-shadow:inset 0 0 0 1px var(--fg)}
 .tool:disabled{opacity:.4;cursor:default}
 .chip:focus-visible,#flowbtn:focus-visible,.tool:focus-visible,#scrub:focus-visible,#cap:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-/* the ticks sit over the scrubber in a layer that takes no pointer events and adds no height; --tw is the thumb width the tick offsets are computed from */
+/* the dots sit over the scrubber in a layer that takes no pointer events and adds no height; --tw is the thumb width the dot offsets are computed from */
 .scrubw{grid-column:1/-1;position:relative;height:14px;--tw:16px}
-/* the thumb is drawn here, not by the browser, so its width is known and the ticks can sit under its centre; --q is the thumb position as a fraction of the range */
+/* the thumb is drawn here, not by the browser, so its width is known and the dots can sit under its centre; --q is the thumb position as a fraction of the range */
 #scrub{display:block;width:100%;margin:0;height:14px;-webkit-appearance:none;appearance:none;background:transparent;cursor:pointer;--fill:calc(var(--tw)/2 + var(--q,0)*(100% - var(--tw)))}
 #scrub::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(to right,var(--c,var(--muted)) var(--fill),var(--line) var(--fill))}
 #scrub::-webkit-slider-thumb{-webkit-appearance:none;box-sizing:border-box;width:var(--tw);height:var(--tw);margin-top:-6px;border-radius:50%;border:2px solid var(--card);background:var(--c,var(--muted))}
@@ -76,10 +80,16 @@ details li{margin:4px 0}
 #scrub::-moz-range-progress{height:4px;border-radius:2px;background:var(--c,var(--muted))}
 #scrub::-moz-range-thumb{box-sizing:border-box;width:var(--tw);height:var(--tw);border-radius:50%;border:2px solid var(--card);background:var(--c,var(--muted))}
 #ticks{position:absolute;inset:0;pointer-events:none}
-.tk{position:absolute;top:3px;width:2px;height:8px;margin-left:-1px;border-radius:1px;background:var(--c);left:calc(var(--tw)/2 + var(--p)*(100% - var(--tw)))}
+/* a milestone: a 6px dot on the 4px track (the track is centred in the 14px box, so its centre is 7px down); the card-coloured ring keeps it visible on the filled part of the track, which has the same colour */
+.tk{position:absolute;top:4px;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:var(--c);box-shadow:0 0 0 1.5px var(--card);left:calc(var(--tw)/2 + var(--p)*(100% - var(--tw)))}
+/* the step tip: shown above the thumb while the pointer is over the scrubber, it has keyboard focus or it is dragged; the fixed width and the clamp keep it inside the player at both ends of the range */
+#stip{position:absolute;bottom:calc(100% + 2px);left:clamp(26px,calc(var(--tw)/2 + var(--q,0)*(100% - var(--tw))),calc(100% - 26px));width:52px;transform:translateX(-50%);z-index:3;pointer-events:none;
+  background:var(--fg);color:var(--bg);font:500 12px/1.35 var(--sans);font-variant-numeric:tabular-nums;text-align:center;padding:3px 0;border-radius:var(--r-s);white-space:nowrap;opacity:0;visibility:hidden;transition:opacity .12s}
+#scrub:hover~#stip,#scrub:focus-visible~#stip,#scrub:active~#stip{opacity:1;visibility:visible}
+body.notip #stip{opacity:0;visibility:hidden}
 .capm{position:absolute;left:-9999px;top:0;visibility:hidden;pointer-events:none;margin:0;padding:0;border:0;box-sizing:content-box;font-size:14px;line-height:1.35}
 /* == Chip bar: page tools == */
-/* page tools: Pause and Night at the end of the chip bar */
+/* page tools: Fit, Pause, Night, Neutral and Download at the end of the chip bar */
 .tools{display:flex;gap:4px;flex:0 0 auto;padding-left:6px;border-left:1px solid var(--line)}
 .tools .tool{width:32px;min-height:32px;height:32px;padding:0}
 
@@ -175,6 +185,7 @@ body.still .flow{animation-play-state:paused}
 /* Night: an opt-in dark sheet; every icon sits on a white tile so AWS colours still read on white */
 body.night{background:#05070D}
 body.night #bar,body.night .chiprow{background:rgba(5,7,13,.85);border-color:#22304A}
+body.night header{background:#05070D}
 body.night .sheet{background:radial-gradient(ellipse at 30% 0%,var(--night-a) 0%,var(--night-b) 60%);border-color:#1C2A44}
 body.night .sheet svg rect:not(.hit):not(.tile){fill:transparent!important;stroke:#3A5A8C!important}
 body.night .sheet svg text{fill:#C9D6EC!important}
@@ -207,51 +218,56 @@ body.fit .sheet>svg{min-width:0;max-width:none}
 #zoom .tool{box-shadow:0 4px 14px rgba(15,21,28,.12)}
 #zlevel{min-width:64px;font-variant-numeric:tabular-nums}
 /* == Fit, wide screens == every selector starts with body.fit and so out-ranks the base chip bar rules by specificity; the block stays after the wide screens block. */
-/* Fit: tools in a row top-left (Fit, Pause, Night, Neutral, Download, then the zoom group), the flow chips as a rail of numbered squares below them that open to the flow name,
-   the diagram in the area right of the rail and above the player */
+/* Fit: no edge strips. The sheet spans the viewport less a 4px gap; the controls float over its padding: the flow chips in a column at the left, the tools and then the zoom group in a column at the right, the player at the bottom. Nothing sits along the top. The diagram is scaled into the content box of the sheet, so no control covers it at the whole-diagram scale */
 @media (min-width:701px){
   /* display:contents drops the slim bar's own box, so its backdrop-filter cannot become the containing block of the fixed rail chips and tools */
   body.fit .chiprow{display:contents}
   body.fit .wrap{padding:0}
-  body.fit .sheet{position:fixed;left:88px;right:16px;top:64px;bottom:calc(var(--dh,60px) + 28px);display:flex;overflow:auto}
-  /* auto margins centre a diagram smaller than the area and become 0 when it is larger, so a zoomed diagram scrolls from its top-left corner */
+  /* the padding is the room of the floating controls: 56px left (12 + a 32px chip + 12), 72px right (24 + a 36px control + 12), 8px on top, and below the player height plus its 20px offset and an 8px gap; the right offset of 24px also keeps the controls clear of the sheet scrollbar of a zoomed diagram */
+  body.fit .sheet{position:fixed;inset:4px;display:flex;overflow:auto;padding:8px 72px calc(var(--dh,60px) + 28px) 56px}
+  /* auto margins centre a diagram smaller than the content box and become 0 when it is larger, so a zoomed diagram scrolls from its top-left corner */
   body.fit .sheet>svg{flex:none;margin:auto}
-  body.fit #bar{left:88px;width:min(980px,calc(100% - 104px))}
+  body.fit #bar{left:76px;right:76px;bottom:20px;width:min(980px,calc(100% - 152px))}
   body.fit #bar.wide{width:auto;margin:0}
-  /* the column shrinks its squares (not below 28px) when the page has more chips than the height holds */
-  body.fit .chips{position:fixed;left:14px;top:64px;max-height:calc(100vh - 76px);flex:none;flex-direction:column;overflow:visible;gap:8px;z-index:21}
-  body.fit .chip{flex:0 1 auto;width:44px;height:44px;min-height:28px;padding:0;overflow:hidden;white-space:nowrap;background:var(--card);border:2.5px solid var(--c,var(--muted));transition:width .22s ease}
+  /* the column shrinks its squares (not below 24px) when the page has more chips than the height holds */
+  body.fit .chips{position:fixed;left:12px;top:12px;max-height:calc(100vh - 24px);flex:none;flex-direction:column;overflow:visible;gap:6px;z-index:21}
+  body.fit .chip{flex:0 1 auto;width:32px;height:32px;min-height:24px;padding:0;overflow:hidden;white-space:nowrap;background:var(--card);border:2.5px solid var(--c,var(--muted));transition:width .22s ease}
   body.fit #f-all{--c:var(--muted)}
   body.fit .chip i{display:none}
-  body.fit .chip .n{flex:0 0 39px;text-align:center;font:700 14px var(--mono)}
+  body.fit .chip .n{flex:0 0 27px;text-align:center;font:700 13px/1 var(--mono)}
   body.fit .chip .t{opacity:0;transition:opacity .15s;padding-right:16px}
   body.fit .chip:hover,body.fit .chip:focus-visible{width:240px}
   body.fit .chip:hover .t,body.fit .chip:focus-visible .t{opacity:1}
   body.fit .chip[aria-pressed="true"]{background:var(--c,var(--muted));color:#fff;box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--c,var(--muted))}
   body.fit #f-all[aria-pressed="true"]{color:#fff}
-  body.fit .tools{position:fixed;left:16px;top:12px;z-index:22;gap:8px;padding:0;border:0}
-  body.fit .tools .tool,#zoom .tool{width:44px;height:44px;min-height:44px;box-shadow:0 4px 14px rgba(15,21,28,.12)}
-  body.fit #zlevel{width:auto;min-width:64px;padding:0 8px}
-  #zoom{left:280px;top:12px}
-  body.fit .tools .tip::after,#zoom .tip::after{right:auto;left:0}
+  body.fit .tools{position:fixed;right:24px;top:12px;z-index:22;flex-direction:column;align-items:center;gap:6px;padding:0;border:0}
+  body.fit .tools .tool,#zoom .tool{width:32px;height:32px;min-height:32px;padding:0;box-shadow:0 4px 14px rgba(15,21,28,.12)}
+  body.fit #zlevel{width:36px;min-width:36px;font-size:12px}
+  /* the zoom group starts below the five tools: 12px offset + 5 x 32px + 4 gaps of 6px + a 14px break between the groups */
+  #zoom{right:24px;top:calc(12px + 5*32px + 4*6px + 14px);flex-direction:column;align-items:center;gap:6px}
+  /* tips and the download menu open to the left of the right column, into the sheet */
+  body.fit .tools .tip::after,#zoom .tip::after{right:calc(100% + 8px);top:50%;transform:translateY(-50%)}
+  body.fit #dlmenu{right:calc(100% + 8px);top:0}
 }
 
-/* == Phone == overrides base rules of equal specificity (#bar, #cap, .media, .chiprow, .chip, .steps, .tools .tool), so it must stay the last block. */
-/* phone: the player floats at the bottom (caption row, then Back / scrubber / counter / Next), the chip row is one flow button with its list under it, service card floating above the player */
+/* == Phone == overrides base rules of equal specificity (#bar, #cap, .media, .chiprow, .chip, .steps, .tool, .tools .tool, #zoom .tool), so it must stay the last block. The controls keep their touch sizes here. */
+/* phone: the player floats at the bottom (caption row, then Back / scrubber / Next), the chip row is one flow button with its list under it, service card floating above the player */
 @media (max-width:700px){
   .wrap{padding-inline:12px;gap:12px;padding-bottom:calc(var(--dh,200px) + 28px)}
-  /* the steps wrapper and the two button groups stay display:contents so the caption, Back, the scrubber and the counter-and-Next group are cells of this grid */
-  #bar{left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));width:auto;margin:0;z-index:30;grid-template-columns:36px minmax(0,1fr) auto 36px;align-items:center;gap:6px;padding:8px;
+  header{margin-inline:-12px;padding-inline:12px}
+  /* while the header is away from the top of the page, its intro is cut to 2 lines, so the header that returns on scroll up does not fill the screen; the script sets body.scrolled */
+  body.scrolled .intro{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  /* the steps wrapper stays display:contents so the caption, Back and Next are cells of this grid */
+  #bar{left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));width:auto;margin:0;z-index:30;grid-template-columns:36px minmax(0,1fr) 36px;align-items:center;gap:6px;padding:8px;
     background:color-mix(in srgb,var(--card) 94%,transparent)}
-  .stepr{display:contents}
   #cap{grid-column:1/-1;grid-row:1;font-size:13.5px;cursor:pointer;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
   #cap.open{display:block;max-height:40vh;overflow:auto}
   .stepl{grid-column:1;grid-row:2}
   .scrubw{grid-column:2;grid-row:2}
-  #ctr{grid-column:3;grid-row:2;justify-self:end}
-  #nx{grid-column:4;grid-row:2}
+  #nx{grid-column:3;grid-row:2}
   .media{width:36px;height:36px;min-width:36px;min-height:36px}
-  .chiprow{justify-self:stretch;top:6px;gap:8px}
+  .tool .ic{width:18px;height:18px}
+  .chiprow{justify-self:stretch;--ct:6px;gap:8px}
   #flowbtn{display:flex;flex:1 1 0;min-width:0;height:40px;align-items:center;gap:8px;padding:0 10px;font:500 14px var(--sans);text-align:left;cursor:pointer;
     border:2px solid var(--c,var(--fg));border-radius:var(--r-s);background:var(--c,var(--fg));color:#fff}
   #flowbtn[data-f=""]{color:var(--bg)}
@@ -260,7 +276,7 @@ body.fit .sheet>svg{min-width:0;max-width:none}
   #flowbtn .ic{width:18px;height:18px;transition:transform .15s}
   #flowbtn[aria-expanded="true"] .ic{transform:rotate(180deg)}
   /* the chips are the rows of the list under the button; the list is capped by the script so it stays above the player */
-  .chips{display:none;position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:25;flex:none;flex-direction:column;gap:4px;padding:6px;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;
+  .chips{display:none;box-sizing:border-box;position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:25;flex:none;flex-direction:column;gap:4px;padding:6px;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;
     background:var(--card);border:1px solid var(--line);border-radius:var(--r-l);box-shadow:0 8px 24px rgba(15,21,28,.16)}
   .chips.open{display:flex}
   .chip{width:auto;height:44px;padding:0 12px;justify-content:flex-start;flex:0 0 auto;font-size:14px}
@@ -273,7 +289,7 @@ body.fit .sheet>svg{min-width:0;max-width:none}
   .tools .tool{width:36px;min-width:36px;min-height:36px;height:36px}
   /* the zoom group floats at the right just above the player; --dh is the player height */
   #zoom{right:8px;bottom:calc(var(--dh,200px) + 20px);gap:4px}
-  #zoom .tool{min-height:40px}
+  #zoom .tool{min-width:40px;min-height:40px}
   #zoom .tip::after{top:auto;bottom:calc(100% + 8px);right:0;left:auto}
   #pop{position:fixed!important;left:12px!important;right:12px;top:auto!important;bottom:calc(var(--dh,200px) + 24px);width:auto;max-height:45vh;overflow:auto;z-index:31}
 }
@@ -343,6 +359,7 @@ SOFTWARE.
 <main class="wrap">
   <header>
     <h1>{{title}}</h1>
+    <p class="intro" id="intro">{{intro}}</p>
   </header>
 
   <!-- chip bar: flow chips and page tools -->
@@ -353,7 +370,7 @@ SOFTWARE.
       {{chips}}
     </div>
     <div class="tools" role="toolbar" aria-label="Motion and theme">
-  <button type="button" class="tool tip" id="fitbtn" aria-label="Fit to screen" aria-pressed="false" data-tip="Fit: hide the title and panels and show the whole diagram, flows on the left"><svg class="ic" aria-hidden="true"><use href="#i-scan"/></svg></button>
+  <button type="button" class="tool tip" id="fitbtn" aria-label="Fit to screen" aria-pressed="false" data-tip="Fit: hide the title and panels and show the whole diagram, flows on the left, tools on the right"><svg class="ic" aria-hidden="true"><use href="#i-scan"/></svg></button>
   <button type="button" class="tool tip" id="motion" aria-label="Pause motion" aria-pressed="false" data-tip="Pause or resume moving dashes and packets"><svg class="ic" aria-hidden="true"><use href="#i-pause"/></svg></button>
   <button type="button" class="tool tip" id="neon" aria-label="Night mode" aria-pressed="false" data-tip="Night mode: dark sheet, glowing arrows"><svg class="ic" aria-hidden="true"><use href="#i-moon-star"/></svg></button>
   <button type="button" class="tool tip" id="neutral" aria-label="Neutral colours" aria-pressed="false" data-tip="Neutral: draw every flow arrow, badge and label in grey"><svg class="ic" aria-hidden="true"><use href="#i-droplet-off"/></svg></button>
@@ -379,14 +396,12 @@ SOFTWARE.
   <div id="bar">
     <div class="steps">
       <span class="stepl"><button type="button" class="tool media tip" id="pv" aria-label="Previous arrow" data-tip="Back (Left arrow): previous arrow, or the overview from arrow 1"><svg class="ic" aria-hidden="true"><use href="#i-chevron-left"/></svg></button></span>
-      <p id="cap" aria-live="polite">{{intro}}</p>
-      <span class="stepr">
-        <span id="ctr" class="ctr" aria-hidden="true">0 / 0</span>
-        <button type="button" class="tool media tip" id="nx" aria-label="Next arrow" data-tip="Next (Right arrow): next arrow, or start the walk from arrow 1"><svg class="ic" aria-hidden="true"><use href="#i-chevron-right"/></svg></button>
-      </span>
+      <p id="cap" aria-live="polite">All flows</p>
+      <button type="button" class="tool media tip" id="nx" aria-label="Next arrow" data-tip="Next (Right arrow): next arrow, or start the walk from arrow 1"><svg class="ic" aria-hidden="true"><use href="#i-chevron-right"/></svg></button>
     </div>
     <div class="scrubw">
       <input id="scrub" type="range" min="0" max="1" value="0" aria-label="Arrow" title="Drag to walk the arrows; far left shows them all">
+      <span id="stip" aria-hidden="true">0 / 0</span>
       <div id="ticks" aria-hidden="true"></div>
     </div>
     <span id="hop" class="sr" aria-live="polite"></span>
@@ -402,7 +417,7 @@ SOFTWARE.
 </main>
 
 <script>
-// Sections, in order: setup, packets, flow selection, flow list, label boxes, neighbourhood hover, timeline, step counter and ticks, player width, arrow keys, pause, card, phone caption, Night, Neutral, download menu, export picture, export fonts, Fit and zoom, Escape and start-up.
+// Sections, in order: setup, packets, flow selection, flow list, label boxes, neighbourhood hover, timeline, step tip and dots, player width, header, arrow keys, pause, card, phone caption, Night, Neutral, download menu, export picture, export fonts, Fit and zoom, Escape and start-up.
 const D = {{detail_map}};
 {
   // == Setup ==
@@ -410,7 +425,7 @@ const D = {{detail_map}};
   // writes: .flow color, .chip --c, FNAME, FLOWS, FIDS, EDGES, --dh on the root element
   const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
   const phone=matchMedia('(max-width:700px)');
-  const NS='http://www.w3.org/2000/svg',bar=$('#bar'),sheet=$('.sheet'),svg=sheet.querySelector('svg'),cap=$('#cap'),intro=cap.textContent;
+  const NS='http://www.w3.org/2000/svg',bar=$('#bar'),sheet=$('.sheet'),svg=sheet.querySelector('svg'),cap=$('#cap');
   const pv=$('#pv'),nx=$('#nx'),mo=$('#motion'),rg=$('#scrub'),hopEl=$('#hop'),nn=$('#neon'),cb=$('#chipbar');
   const fitOn=()=>document.body.classList.contains('fit');
   const store={get(k){
@@ -465,7 +480,7 @@ const D = {{detail_map}};
   }
 
   // == Flow selection ==
-  // reads: .chip data-f, FLOWS, FIDS, EDGES, intro, phone
+  // reads: .chip data-f, FLOWS, FIDS, EDGES, phone
   // writes: flow, walking/hops/h declarations, .chip aria-pressed, body[data-flow], .flow.on, .node.lit, #cap text and --c, #cap aria-expanded; calls overview
   // flow selection and spotlight
   let flow='',walking=false,hops=[],h=0;
@@ -485,8 +500,9 @@ const D = {{detail_map}};
       cap.style.setProperty('--c',`var(--${flow})`);
       cap.innerHTML=FLOWS[FIDS.indexOf(flow)]||''
     }else{
+      // the overview intro lives under the page title; with no flow the player names the view and has no step caption
       cap.style.setProperty('--c','var(--line)');
-      cap.textContent=intro
+      cap.textContent='All flows'
     }
   }
   $$('.chip').forEach(c=>c.addEventListener('click',()=>{
@@ -597,8 +613,8 @@ const D = {{detail_map}};
   }
 
   // == Timeline ==
-  // reads: flow, EDGES, hops, h, phone, body.fit, #bar, #chipbar and .sheet geometry
-  // writes: walking, hops, h, .sheet.walk, .past/.now/.seen/.off, #scrub max/value/--c/aria-valuetext, #pv and #nx disabled, #hop text, packets, page and sheet scroll; calls drawTicks, showCount and fit
+  // reads: flow, EDGES, hops, h, phone, body.fit, #bar, #chipbar and .sheet geometry, area (the free area of the sheet)
+  // writes: walking, hops, h, .sheet.walk, .past/.now/.seen/.off, #scrub max/value/--c/aria-valuetext, #pv and #nx disabled, #hop text, packets, page and sheet scroll; calls drawDots, showCount and fit
   // timeline: step 0 is the overview, steps 1..N walk the arrows of the pressed flow (or all of them)
   function overview(){
     walking=false;
@@ -612,7 +628,7 @@ const D = {{detail_map}};
     pv.disabled=true;
     nx.disabled=!hops.length;
     traffic(EDGES.filter(e=>e.f===flow));
-    drawTicks();
+    drawDots();
     showCount();
     // the caption and the walk length are both settled here; this runs on load, a flow press, All and Escape
     fit()
@@ -650,10 +666,10 @@ const D = {{detail_map}};
     if(!(phone.matches||fitOn())||!walking||!hops[h])return;
     const r=hops[h].p.getBoundingClientRect(),s=sheet.getBoundingClientRect();
     if(!phone.matches){
-      // wide Fit: the sheet is the scroll area; move it only when the arrow is not wholly inside it (8px inset), and then centre the arrow on the sides that failed
-      const m=8+sheet.clientLeft,vl=s.left+m,vr=s.right-m,vt=s.top+m,vb=s.bottom-m,
-        dx=r.left<vl||r.right>vr?(r.left+r.width/2)-(s.left+s.width/2):0,
-        dy=r.top<vt||r.bottom>vb?(r.top+r.height/2)-(s.top+s.height/2):0;
+      // wide Fit: the sheet is the scroll area; move it only when the arrow is not wholly inside the free area (the content box, clear of the floating controls), and then centre the arrow on the sides that failed
+      const a=area(),
+        dx=r.left<a.l||r.right>a.r?(r.left+r.width/2)-(a.l+a.r)/2:0,
+        dy=r.top<a.t||r.bottom>a.b?(r.top+r.height/2)-(a.t+a.b)/2:0;
       if(dx||dy)sheet.scrollBy({left:dx,top:dy,behavior:'smooth'});
       return
     }
@@ -687,18 +703,17 @@ const D = {{detail_map}};
     paint()
   };
 
-  // == Step counter and ticks ==
+  // == Step tip and dots ==
   // reads: walking, h, hops, #scrub value and max
-  // writes: #ctr text and min-width, #ticks children (one .tk per step, --c and --p), #scrub --q
-  // the live region #hop announces each step, so the counter is aria-hidden and is not read twice
-  const ctr=$('#ctr'),ticks=$('#ticks');
+  // writes: #stip text, .scrubw --q, #ticks children (one .tk dot per step, --c and --p)
+  // the live region #hop announces each step and #scrub carries aria-valuetext, so the tip is aria-hidden and is not read twice; it takes no space until the pointer, focus or a drag is on the scrubber
+  const stip=$('#stip'),ticks=$('#ticks');
   function showCount(){
-    ctr.textContent=`${walking?h+1:0} / ${hops.length}`;
-    // the widest text of this walk fixes the width, so the layout does not move from one step to the next
-    rg.style.setProperty('--q',+rg.max?rg.value/rg.max:0);
-    ctr.style.minWidth=`${2*String(hops.length).length+3}ch`
+    stip.textContent=`${walking?h+1:0} / ${hops.length}`;
+    // --q is set on the wrapper because the tip and the scrubber both read it
+    rg.parentElement.style.setProperty('--q',+rg.max?rg.value/rg.max:0)
   }
-  function drawTicks(){
+  function drawDots(){
     ticks.replaceChildren();
     hops.forEach((e,i)=>{
       const t=document.createElement('i');
@@ -710,7 +725,7 @@ const D = {{detail_map}};
   }
 
   // == Player width ==
-  // reads: cap content, #bar, #pv, .stepr and #cap box metrics, phone, window resize, document.fonts
+  // reads: cap content, #bar, #pv, #nx and #cap box metrics, phone, window resize, document.fonts
   // writes: #bar.wide, #bar data-lines, a hidden clone of the caption (.capm, created once)
   // the player is wide from 5 caption lines; the lines are counted in a clone at the 980px reference width, never at the current width, so widening cannot change the count
   const REF=980,ref=document.createElement('p'),px=(cs,...k)=>k.reduce((s,n)=>s+parseFloat(cs[n]),0);
@@ -726,7 +741,7 @@ const D = {{detail_map}};
     }
     const cs=getComputedStyle(bar),cc=getComputedStyle(cap),
       box=cs.boxSizing==='border-box'?px(cs,'paddingLeft','paddingRight','borderLeftWidth','borderRightWidth'):0,
-      inner=REF-box-px(cs,'paddingLeft','paddingRight','borderLeftWidth','borderRightWidth')-pv.offsetWidth-ctr.parentElement.offsetWidth-2*px(cs,'columnGap')-px(cc,'paddingLeft','paddingRight','borderLeftWidth','borderRightWidth');
+      inner=REF-box-px(cs,'paddingLeft','paddingRight','borderLeftWidth','borderRightWidth')-pv.offsetWidth-nx.offsetWidth-2*px(cs,'columnGap')-px(cc,'paddingLeft','paddingRight','borderLeftWidth','borderRightWidth');
     ref.style.width=inner+'px';
     ref.innerHTML=cap.innerHTML;
     const lines=Math.round(ref.getBoundingClientRect().height/parseFloat(getComputedStyle(ref).lineHeight));
@@ -746,6 +761,32 @@ const D = {{detail_map}};
     document.fonts.addEventListener('loadingdone',fit)
   }
   phone.addEventListener('change',fit);
+
+  // == Header ==
+  // reads: window scroll, header height
+  // writes: --hh on the root element, body.hh (header hidden), body.scrolled (header away from the top of the page); calls refit
+  // the header hides while the page scrolls down and returns on scroll up; the chip bar sticks below it through --hh
+  const head=$('header');
+  let lastY=scrollY;
+  new ResizeObserver(()=>document.documentElement.style.setProperty('--hh',head.offsetHeight+'px')).observe(head);
+  window.addEventListener('scroll',()=>{
+    const y=scrollY,d=y-lastY;
+    // the top of the page always shows the header in full
+    if(y<=0){
+      document.body.classList.remove('hh','scrolled');
+      lastY=0;
+      return
+    }
+    // a few pixels of travel are jitter (trackpad, rubber band) and change nothing
+    if(Math.abs(d)<4)return;
+    lastY=y;
+    if(d>0&&y>head.offsetHeight)document.body.classList.add('hh','scrolled');
+    else if(d<0)document.body.classList.remove('hh');
+    // a class change can move the page (scroll anchoring); read the position again so that move is not taken for the viewer scrolling up
+    lastY=scrollY;
+    // the open phone flow list hangs from the chip bar, which moves with the header
+    refit()
+  },{passive:true});
 
   // == Arrow keys ==
   // reads: #pv and #nx disabled, #scrub, the focused element
@@ -806,8 +847,9 @@ const D = {{detail_map}};
     pop.hidden=false;
     const r=n.getBoundingClientRect(),s=sheet.getBoundingClientRect();
     // in wide Fit the sheet scrolls in both directions and is clipped to the viewport, so the card is kept inside the part of it that is on screen
-    const view=fitOn()&&!phone.matches,x0=view?sheet.scrollLeft:0,y0=view?sheet.scrollTop:0,
-      x1=view?x0+sheet.clientWidth:sheet.scrollWidth,y1=view?y0+sheet.clientHeight:sheet.scrollHeight;
+    // the floating controls sit in the sheet padding, so the card keeps out of it
+    const view=fitOn()&&!phone.matches,cs=getComputedStyle(sheet),x0=view?sheet.scrollLeft+px(cs,'paddingLeft'):0,y0=view?sheet.scrollTop+px(cs,'paddingTop'):0,
+      x1=view?sheet.scrollLeft+sheet.clientWidth-px(cs,'paddingRight'):sheet.scrollWidth,y1=view?sheet.scrollTop+sheet.clientHeight-px(cs,'paddingBottom'):sheet.scrollHeight;
     let x=r.right-s.left+sheet.scrollLeft+8,y=r.top-s.top;
     // flip the card to the left of the icon when it would overflow the sheet (300 = card width)
     if(x+300>x1)x=r.left-s.left+sheet.scrollLeft-308;
@@ -1120,15 +1162,20 @@ const D = {{detail_map}};
   }
 
   // == Fit and zoom ==
-  // reads: svg viewBox, .sheet size and border, phone, pop.hidden, walking, window and sheet scroll
+  // reads: svg viewBox, .sheet size, border and padding, phone, pop.hidden, walking, window and sheet scroll
   // writes: body.fit, #fitbtn aria-pressed, #zoom hidden, svg inline width and height, #zlevel text, #zin and #zout disabled, sheet and window scroll, pop.hidden and .node.sel; calls follow
-  // Fit hides the header, hint and panels, puts the flow chips in a left rail and scales the whole diagram into the free area (on a phone: to the sheet width); the zoom buttons scale from there. Not stored: every load starts outside Fit
+  // Fit hides the header, hint and panels, floats the flow chips at the left and the tools and zoom buttons at the right, and scales the whole diagram into the free area, which is the sheet content box (on a phone: to the sheet width); the zoom buttons scale from there. Not stored: every load starts outside Fit
   const ft=$('#fitbtn'),zm=$('#zoom'),zi=$('#zin'),zo=$('#zout'),zl=$('#zlevel');
   const VB=svg.viewBox.baseVal,STEP=1.25,ZMIN=.1,ZMAX=4;
   let zoom=1,manual=false;
+  // the free area of the sheet in viewport coordinates: inside the border and the padding that holds the floating controls
+  function area(){
+    const s=sheet.getBoundingClientRect(),cs=getComputedStyle(sheet),b=sheet.clientLeft;
+    return {l:s.left+b+px(cs,'paddingLeft'),r:s.left+b+sheet.clientWidth-px(cs,'paddingRight'),t:s.top+b+px(cs,'paddingTop'),b:s.top+b+sheet.clientHeight-px(cs,'paddingBottom')}
+  }
   function wholeScale(){
-    // border-box minus borders: scrollbars of a zoomed diagram must not change the measure
-    const b=sheet.clientLeft,cw=sheet.offsetWidth-2*b,ch=sheet.offsetHeight-2*b;
+    // border-box minus borders and padding: scrollbars of a zoomed diagram must not change the measure
+    const b=sheet.clientLeft,cs=getComputedStyle(sheet),cw=sheet.offsetWidth-2*b-px(cs,'paddingLeft','paddingRight'),ch=sheet.offsetHeight-2*b-px(cs,'paddingTop','paddingBottom');
     // a phone fits the width only; fitting the height as well would make the labels unreadable
     const s=phone.matches?cw/VB.width:Math.min(cw/VB.width,ch/VB.height);
     // rounded down, so a rounding error never makes the whole diagram overflow its area
@@ -1143,8 +1190,8 @@ const D = {{detail_map}};
   }
   function setZoom(z,keep){
     // the point at the centre of the view stays there: its place in the diagram is a fraction of the svg box before and after; on a phone the page scrolls vertically, so the window is the vertical view
-    const a=svg.getBoundingClientRect(),s=sheet.getBoundingClientRect(),
-      cx=s.left+sheet.clientLeft+sheet.clientWidth/2,cy=phone.matches?innerHeight/2:s.top+sheet.clientTop+sheet.clientHeight/2,
+    const a=svg.getBoundingClientRect(),v=area(),
+      cx=(v.l+v.r)/2,cy=phone.matches?innerHeight/2:(v.t+v.b)/2,
       fx=Math.min(1,Math.max(0,(cx-a.left)/a.width)),fy=Math.min(1,Math.max(0,(cy-a.top)/a.height));
     zoom=z;
     showZoom();

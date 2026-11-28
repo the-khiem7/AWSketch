@@ -524,9 +524,9 @@ def within(a, o, tol=1.5):
 
 
 def view_rect(pg):
-    """the part of the sheet that shows the diagram: the padding box, without the borders."""
-    return ev(pg, """()=>{const s=document.querySelector('.sheet'),r=s.getBoundingClientRect();
-      return {l:r.left+s.clientLeft,t:r.top+s.clientTop,r:r.left+s.clientLeft+s.clientWidth,b:r.top+s.clientTop+s.clientHeight}}""")
+    """the free area of the sheet: its content box, inside the border and the padding that holds the floating controls."""
+    return ev(pg, """()=>{const s=document.querySelector('.sheet'),r=s.getBoundingClientRect(),c=getComputedStyle(s),p=k=>parseFloat(c[k]);
+      return {l:r.left+s.clientLeft+p('paddingLeft'),t:r.top+s.clientTop+p('paddingTop'),r:r.left+s.clientLeft+s.clientWidth-p('paddingRight'),b:r.top+s.clientTop+s.clientHeight-p('paddingBottom')}}""")
 
 
 def fit_state(pg):
@@ -537,9 +537,9 @@ def fit_state(pg):
 
 
 def centre_frac(pg):
-    return ev(pg, """()=>{const s=document.querySelector('.sheet'),r=s.getBoundingClientRect(),v=document.querySelector('.sheet>svg').getBoundingClientRect(),
-      cx=r.left+s.clientLeft+s.clientWidth/2,cy=r.top+s.clientTop+s.clientHeight/2;
-      return {fx:(cx-v.left)/v.width,fy:(cy-v.top)/v.height,bigx:v.width>s.clientWidth+2,bigy:v.height>s.clientHeight+2}}""")
+    a = view_rect(pg)
+    return ev(pg, """a=>{const v=document.querySelector('.sheet>svg').getBoundingClientRect(),cx=(a.l+a.r)/2,cy=(a.t+a.b)/2;
+      return {fx:(cx-v.left)/v.width,fy:(cy-v.top)/v.height,bigx:v.width>a.r-a.l+2,bigy:v.height>a.b-a.t+2}}""", a)
 
 
 def visible_node(pg, ids, skip=()):
@@ -549,7 +549,8 @@ def visible_node(pg, ids, skip=()):
             continue
         x, y, ok = ev(pg, """id=>{const n=document.querySelector('.node[data-id="'+CSS.escape(id)+'"]'),s=document.querySelector('.sheet'),v=s.getBoundingClientRect(),
           r=n.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2,t=document.elementFromPoint(x,y);
-          const inView=x>v.left+s.clientLeft+20&&x<v.left+s.clientLeft+s.clientWidth-20&&y>v.top+s.clientTop+20&&y<v.top+s.clientTop+s.clientHeight-20;
+          // the controls float over the sheet padding, so a node under them is not on screen
+          const inView=x>v.left+s.clientLeft+64&&x<v.left+s.clientLeft+s.clientWidth-80&&y>v.top+s.clientTop+20&&y<v.top+s.clientTop+s.clientHeight-90;
           return [x,y,inView&&!!(t&&t.closest('.node')===n)]}""", nid)
         if ok:
             return nid, x, y
@@ -590,33 +591,47 @@ def fit_wide(e, w, h):
     # rail chips: one column at the left edge, top to bottom, squares that may shrink in height only
     r = {i: rect(pg, "#" + i) for i in chips}
     xs = {round(q["l"]) for q in r.values()}
-    check(len(xs) == 1 and max(xs) < 40, f"{tag}: rail chips not one column at the left edge: {xs}")
+    check(len(xs) == 1 and max(xs) < 24, f"{tag}: rail chips not one column at the left edge: {xs}")
     ys = [r[i]["t"] for i in chips]
     check(ys == sorted(ys) and len(set(ys)) == len(ys), f"{tag}: rail chips not top to bottom")
-    check(all(abs(q["w"] - 44) < 1.5 and 28 - 0.5 <= q["h"] <= 44.5 for q in r.values()), f"{tag}: rail chips not 44 wide or not 28..44 high: {[(q['w'], q['h']) for q in r.values()]}")
+    check(all(abs(q["w"] - 32) < 1.5 and 24 - 0.5 <= q["h"] <= 32.5 for q in r.values()), f"{tag}: rail chips not 32 wide or not 24..32 high: {[(q['w'], q['h']) for q in r.values()]}")
     if len(chips) <= 10:
-        check(all(abs(q["h"] - 44) < 1.5 for q in r.values()), f"{tag}: rail chips shrank although they fit")
+        check(all(abs(q["h"] - 32) < 1.5 for q in r.values()), f"{tag}: rail chips shrank although they fit")
     tools = {i: rect(pg, "#" + i) for i in TOOLS}
     zoomb = {i: rect(pg, "#" + i) for i in ("zout", "zlevel", "zin")}
-    check(len({round(q["t"]) for q in list(tools.values()) + list(zoomb.values())}) == 1, f"{tag}: tools and zoom group not on one row")
-    row = [tools[i] for i in TOOLS] + [zoomb["zout"], zoomb["zlevel"], zoomb["zin"]]
-    check([q["l"] for q in row] == sorted(q["l"] for q in row), f"{tag}: tool row not Fit, Pause, Night, Neutral, Download, zoom out, level, zoom in")
-    check(r[chips[0]]["t"] >= max(q["b"] for q in row) - 0.5, f"{tag}: rail chips overlap the tool row")
-    bar, sheet_r = rect(pg, "#bar"), rect(pg, ".sheet")
-    items = {**{i: r[i] for i in chips}, **tools, **zoomb, "bar": bar, "sheet": sheet_r}
+    col = [tools[i] for i in TOOLS] + [zoomb["zout"], zoomb["zlevel"], zoomb["zin"]]
+    # the tools and the zoom group are one vertical column at the right: Fit, Pause, Night, Neutral, Download, zoom out, level, zoom in
+    check(max(q["r"] for q in col) - min(q["r"] for q in col) < 6 and min(q["l"] for q in col) > w * 0.9, f"{tag}: tools and zoom group not one column at the right edge: {col}")
+    check([q["t"] for q in col] == sorted(q["t"] for q in col), f"{tag}: right column not Fit, Pause, Night, Neutral, Download, zoom out, level, zoom in from the top")
+    check(max(q["b"] for q in col) <= h - 8, f"{tag}: right column does not fit the height: {col[-1]}")
+    # every page control is mouse sized
+    sizes = {i: rect(pg, "#" + i) for i in TOOLS + ["zout", "zlevel", "zin", "pv", "nx"]}
+    check(all(q["w"] < 40 and q["h"] < 40 for q in list(sizes.values()) + list(r.values())), f"{tag}: a control is 40px or more: {[(k, q['w'], q['h']) for k, q in sizes.items() if q['w'] >= 40 or q['h'] >= 40]}")
+    bar, sheet_r, svg_r = rect(pg, "#bar"), rect(pg, ".sheet"), rect(pg, ".sheet>svg")
+    # no edge strips: the sheet spans the viewport but for a small gap, and nothing runs along the top
+    check(sheet_r["l"] <= 8 and sheet_r["t"] <= 8 and sheet_r["r"] >= w - 8 and sheet_r["b"] >= h - 8, f"{tag}: the sheet does not reach the viewport edges: {sheet_r}")
+    top = [(k, q) for k, q in {**r, **tools, **zoomb}.items() if q["t"] < 40]
+    check(all(q["w"] < 60 for k, q in top), f"{tag}: a control spans the top edge: {top}")
+    check(not any(q["l"] > r[chips[0]]["r"] + 4 and q["r"] < min(c["l"] for c in col) - 4 for k, q in top), f"{tag}: a control sits between the left chips and the right column at the top: {top}")
+    # at the whole-diagram scale the left chips, the right column, the player and the diagram do not overlap each other
+    items = {**{i: r[i] for i in chips}, **tools, **zoomb, "bar": bar, "svg": svg_r}
     names = list(items)
     for i, a in enumerate(names):
         check(inside(items[a], w, h), f"{tag}: {a} outside the viewport: {items[a]}")
         for b in names[i + 1:]:
             check(apart(items[a], items[b]), f"{tag}: {a} overlaps {b}: {items[a]} {items[b]}")
-    cw = ev(pg, "document.documentElement.clientWidth")
-    check(bar["l"] >= 88 - 0.5 and abs((bar["l"] - 88) - (cw - 16 - bar["r"])) < 2, f"{tag}: player not centred right of the rail: {bar}")
-    check(sheet_r["l"] >= 88 - 1 and sheet_r["b"] <= bar["t"] + 0.5, f"{tag}: diagram area not right of the rail and above the player")
-    # a chip opens on hover and on keyboard focus
+    check(bar["l"] >= max(q["r"] for q in r.values()) and bar["r"] <= min(q["l"] for q in col) and abs(bar["l"] - (w - bar["r"])) < 2, f"{tag}: player not centred between the chips and the right column: {bar}")
+    check(sheet_r["b"] >= bar["b"] and v["b"] <= bar["t"] + 0.5, f"{tag}: diagram area not above the player")
+    # the download menu opens to the left of its button, inside the viewport
+    pg.locator("#dl").click()
+    mn, db = rect(pg, "#dlmenu"), tools["dl"]
+    check(mn["r"] <= db["l"] and inside(mn, w, h), f"{tag}: download menu not left of its button inside the viewport: {mn} {db}")
+    pg.keyboard.press("Escape")
+    pg.mouse.move(w - 1, h - 1)    # a chip opens on hover and on keyboard focus
     pg.locator("#" + chips[1]).hover()
     until(lambda: rect(pg, "#" + chips[1])["w"], lambda x: abs(x - 240) < 2, "hovered chip opens to 240")
     pg.mouse.move(w - 1, h - 1)
-    until(lambda: rect(pg, "#" + chips[1])["w"], lambda x: abs(x - 44) < 2, "hovered chip closes again")
+    until(lambda: rect(pg, "#" + chips[1])["w"], lambda x: abs(x - 32) < 2, "hovered chip closes again")
     pg.locator("#" + chips[0]).focus()
     seq = [active(pg)]
     for _ in range(len(chips) - 1 + len(TOOLS) + 3):
@@ -906,12 +921,14 @@ def sc_phone(e):
     for i in ("pv", "nx"):
         r = rect(pg, "#" + i)
         check(abs(r["w"] - 36) < 0.5 and abs(r["h"] - 36) < 0.5, f"#{i} is not 36x36: {r}")
-    # the caption has its own full-width row above Back, scrubber, counter and Next
-    cp, sw, ct, pv_, nx_ = rect(pg, "#cap"), rect(pg, ".scrubw"), rect(pg, "#ctr"), rect(pg, "#pv"), rect(pg, "#nx")
+    # the caption has its own full-width row above Back, scrubber and Next; no counter takes a column
+    check(count(pg, "#ctr") == 0, "a fixed counter element is still in the page")
+    cp, sw, pv_, nx_ = rect(pg, "#cap"), rect(pg, ".scrubw"), rect(pg, "#pv"), rect(pg, "#nx")
     check(cp["w"] >= b["w"] - 24 and cp["b"] <= min(pv_["t"], sw["t"], nx_["t"]) + 0.5, f"caption is not a full-width row above the controls: {cp} {b}")
-    check(pv_["r"] <= sw["l"] + 0.5 and sw["r"] <= ct["l"] + 0.5 and ct["r"] <= nx_["l"] + 0.5, f"row order is not Back, scrubber, counter, Next: {pv_} {sw} {ct} {nx_}")
+    check(pv_["r"] <= sw["l"] + 0.5 and sw["r"] <= nx_["l"] + 0.5, f"row order is not Back, scrubber, Next: {pv_} {sw} {nx_}")
+    check(sw["r"] > nx_["l"] - 12 and sw["l"] < pv_["r"] + 12, f"the scrubber does not fill the row between Back and Next: {pv_} {sw} {nx_}")
     check(abs((pv_["t"] + pv_["b"]) / 2 - (nx_["t"] + nx_["b"]) / 2) < 1 and abs((sw["t"] + sw["b"]) / 2 - (pv_["t"] + pv_["b"]) / 2) < 2, "Back, scrubber and Next are not on one row")
-    check(ev(pg, "getComputedStyle(document.querySelector('#ctr')).display") != "none" and count(pg, "#ticks .tk") >= 1, "counter hidden or ticks missing on phone")
+    check(count(pg, "#ticks .tk") >= 1, "dots missing on phone")
     # the --dh space under the page matches the player height
     check(abs(ev(pg, "parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--dh'))") - b["h"]) < 1, "--dh differs from the player height")
     fid = flow_ids(pg)[0]
@@ -1091,10 +1108,10 @@ def bar_state(pg, label, fit=False):
     s = ev(pg, BAR_JS)
     check(s["wide"] == (s["lines"] >= 5), f"{label}: wide={s['wide']} with {s['lines']} lines at 980")
     if s["wide"]:
-        gap = 104 if fit else 32
+        gap = 152 if fit else 32
         check(abs(s["w"] - (s["vw"] - gap)) < 1.5, f"{label}: wide player is {s['w']}px, want {s['vw'] - gap}")
     else:
-        check(abs(s["cw"] - 980) < 1.5, f"{label}: normal player content width {s['cw']}")
+        check(abs(s["cw"] - (min(980, s["vw"] - 152) if fit else 980)) < 1.5, f"{label}: normal player content width {s['cw']}")
         check(ev(pg, LIVE_LINES_JS) == s["lines"], f"{label}: counted {s['lines']} lines at 980 but the caption shows {ev(pg, LIVE_LINES_JS)}")
     return s
 
@@ -1125,22 +1142,23 @@ def sc_width(e):
         pg.locator("#nx").click()
         check(ev(pg, BAR_JS) == states["all"], "a walk step changed the player")
         if e.spec["name"] == "atlantic":
-            check(s0["wide"], f"atlantic intro is not wide at {w}x{h}: {s0}")
+            # the intro is under the title; with no flow the player holds a one-line name, so it is not wide
+            check(not s0["wide"] and s0["lines"] == 1, f"atlantic load player is not the short one at {w}x{h}: {s0}")
             short = [f for f in fids if states[f]["lines"] <= 2]
             check(short, f"no atlantic flow with a 1 or 2 line caption: {[states[f]['lines'] for f in fids]}")
             for f in short:
                 check(not states[f]["wide"], f"short flow {f} is wide")
             check(any(states[f]["wide"] for f in fids), "no atlantic flow is wide")
         if e.spec["name"] == "ecommerce" and w == 1440:
-            # the intro of this page is 2 lines at 980, so it keeps the 980px player
-            check(not s0["wide"] and s0["lines"] == 2, f"ecommerce load: {s0}")
+            # the load player holds a one-line name, so it keeps the 980px width
+            check(not s0["wide"] and s0["lines"] == 1, f"ecommerce load: {s0}")
             print(f"  ecommerce {w}x{h}: load {s0['w']:.0f}px / {s0['lines']} lines (content 980px)", flush=True)
         # in Fit the player keeps its centring or widens to the space right of the rail
         pg.locator("#fitbtn").click()
         bar_state(pg, f"{e.spec['name']} {w}x{h} Fit", fit=True)
         st = ev(pg, BAR_JS)
         if st["wide"]:
-            check(abs(st["l"] - 88) < 1.5 and abs(st["vw"] - 16 - st["r"]) < 1.5, f"wide player in Fit not between 88px and the right gap: {st}")
+            check(abs(st["l"] - 76) < 1.5 and abs(st["vw"] - 76 - st["r"]) < 1.5, f"wide player in Fit not between the two 76px margins: {st}")
         pg.context.close()
 
 
@@ -1150,36 +1168,81 @@ def steps_info(pg):
       return (f?all.filter(p=>p.classList.contains('f-'+f)):all).map(p=>getComputedStyle(p).color)}""")
 
 
+def tip_state(pg):
+    return ev(pg, """()=>{const t=document.querySelector('#stip'),s=getComputedStyle(t),r=t.getBoundingClientRect(),b=document.querySelector('#scrub').getBoundingClientRect(),
+      w=document.querySelector('.scrubw'),tw=parseFloat(getComputedStyle(w).getPropertyValue('--tw')),q=parseFloat(getComputedStyle(w).getPropertyValue('--q'));
+      return {vis:s.visibility==='visible'&&+s.opacity>0.5,l:r.left,r:r.right,t:r.top,b:r.bottom,cx:(r.left+r.right)/2,thumb:b.left+tw/2+q*(b.width-tw),sb:b.top,vw:document.documentElement.clientWidth}}""")
+
+
 def sc_counter(e):
     pg = e.open(1440, 900)
-    ctr = lambda: norm(txt(pg, "#ctr"))
-    check(attr(pg, "#ctr", "aria-hidden") == "true", "counter is not aria-hidden (the #hop live region announces the step)")
-    check(ev(pg, "getComputedStyle(document.querySelector('#ctr')).fontVariantNumeric").find("tabular-nums") >= 0, "counter has no tabular figures")
+    check(count(pg, "#ctr") == 0 and count(pg, ".ctr") == 0, "a fixed counter element is still in the page")
+    check(attr(pg, "#stip", "aria-hidden") == "true", "the step tip is not aria-hidden (the #hop live region and aria-valuetext announce the step)")
+    check(ev(pg, "getComputedStyle(document.querySelector('#stip')).position") == "absolute", "the step tip takes space in the layout")
+    tip = lambda: norm(txt(pg, "#stip"))
     fids = flow_ids(pg)
+    # the caption fills the player between Back and Next, with no counter column
+    cp, pv_, nx_ = rect(pg, "#cap"), rect(pg, "#pv"), rect(pg, "#nx")
+    check(cp["l"] - pv_["r"] < 14 and nx_["l"] - cp["r"] < 14, f"a column sits beside the caption: {pv_} {cp} {nx_}")
     for f in [fids[0], ""]:
         press_chip(pg, f)
         n = int(attr(pg, "#scrub", "max"))
-        check(ctr() == f"0 / {n}", f"overview counter {ctr()!r}, want '0 / {n}'")
-        width = rect(pg, "#ctr")["w"]
+        check(tip() == f"0 / {n}", f"overview tip {tip()!r}, want '0 / {n}'")
+        check(attr(pg, "#scrub", "aria-valuetext").startswith("Overview"), "overview aria-valuetext")
         for k in range(1, n + 1):
             pg.locator("#nx").click()
-            check(ctr() == f"{k} / {n}", f"step {k}: counter {ctr()!r}")
-            check(abs(rect(pg, "#ctr")["w"] - width) < 0.5, f"counter width jumps at step {k}: {rect(pg, '#ctr')['w']} vs {width}")
+            check(tip() == f"{k} / {n}", f"step {k}: tip {tip()!r}")
+            check(attr(pg, "#scrub", "aria-valuetext").startswith(f"Arrow {k} of {n}: "), f"step {k}: aria-valuetext {attr(pg, '#scrub', 'aria-valuetext')!r}")
         pg.locator("#pv").click()
-        check(ctr() == f"{n - 1} / {n}", f"Back from the last step: {ctr()!r}")
+        check(tip() == f"{n - 1} / {n}", f"Back from the last step: {tip()!r}")
         pg.keyboard.press("Escape")
-        check(ctr() == f"0 / {n}", f"Escape: counter {ctr()!r}")
+        check(tip() == f"0 / {n}", f"Escape: tip {tip()!r}")
+    # the tip shows over the thumb while hovering, focusing and dragging, and is hidden otherwise
+    press_chip(pg, fids[0])
+    n = int(attr(pg, "#scrub", "max"))
+    pg.locator("#scrub").fill(str(max(1, n // 2)))
+    pg.mouse.move(1439, 899)
+    ev(pg, "document.activeElement&&document.activeElement.blur()")
+    check(not tip_state(pg)["vis"], "the step tip is visible with no pointer and no focus")
+    box = rect(pg, "#scrub")
+    pg.mouse.move(box["l"] + box["w"] * 0.8, box["t"] + box["h"] / 2)
+    s = until(lambda: tip_state(pg), lambda v: v["vis"], "tip on hover")
+    check(abs(s["cx"] - s["thumb"]) < 1.5 and s["b"] <= s["sb"] + 0.5, f"tip not above the thumb: {s}")
+    pg.mouse.move(1439, 899)
+    until(lambda: tip_state(pg), lambda v: not v["vis"], "tip hidden after the pointer leaves")
+    pg.locator("#scrub").focus()
+    pg.keyboard.press("ArrowRight")
+    until(lambda: tip_state(pg), lambda v: v["vis"], "tip on keyboard focus")
+    ev(pg, "document.activeElement.blur()")
+    until(lambda: tip_state(pg), lambda v: not v["vis"], "tip hidden after blur")
+    box = rect(pg, "#scrub")
+    pg.mouse.move(box["l"] + box["w"] * 0.3, box["t"] + box["h"] / 2)
+    pg.mouse.down()
+    pg.mouse.move(box["l"] + box["w"] * 0.5, box["t"] + box["h"] / 2)
+    s = until(lambda: tip_state(pg), lambda v: v["vis"], "tip while dragging")
+    check(abs(s["cx"] - s["thumb"]) < 1.5, f"tip does not follow the dragged thumb: {s}")
+    pg.mouse.up()
+    # the tip stays inside the viewport at both ends of the range
+    for v_ in ("0", str(n)):
+        pg.locator("#scrub").fill(v_)
+        pg.locator("#scrub").focus()
+        pg.keyboard.press("Home" if v_ == "0" else "End")
+        s = until(lambda: tip_state(pg), lambda x: x["vis"], f"tip at {v_}")
+        bar = rect(pg, "#bar")
+        check(s["l"] >= bar["l"] - 0.5 and s["r"] <= bar["r"] + 0.5, f"tip leaves the player at {v_}: {s} {bar}")
     pg.context.close()
-    # on a phone the counter is shown in the player's second row and the page does not scroll sideways
+    # on a phone there is no counter column; the scrubber fills the row and the tip shows over its thumb
     pg = e.open(390, 800)
-    ctr = pg.locator("#ctr")
-    check(ev(pg, "getComputedStyle(document.querySelector('#ctr')).display") != "none", "counter hidden at 390px")
+    check(count(pg, "#ctr") == 0, "a counter element on the phone")
     press_chip(pg, flow_ids(pg)[0])
     pg.locator("#nx").click()
-    check(norm(txt(pg, "#ctr")) == f"1 / {attr(pg, '#scrub', 'max')}", "phone counter text")
-    no_hscroll(pg, "390x800 counter and ticks")
-    check(count(pg, "#ticks .tk") == int(attr(pg, "#scrub", "max")), "phone ticks missing")
-
+    check(norm(txt(pg, "#stip")) == f"1 / {attr(pg, '#scrub', 'max')}", "phone tip text")
+    box = rect(pg, "#scrub")
+    pg.mouse.move(box["l"] + box["w"] * 0.5, box["t"] + box["h"] / 2)
+    s = until(lambda: tip_state(pg), lambda v: v["vis"], "phone tip on hover")
+    check(s["l"] >= 0 and s["r"] <= 390, f"phone tip outside the viewport: {s}")
+    no_hscroll(pg, "390x800 step tip and dots")
+    check(count(pg, "#ticks .tk") == int(attr(pg, "#scrub", "max")), "phone dots missing")
 
 def sc_ticks(e):
     pg = e.open(1440, 900)
@@ -1192,7 +1255,13 @@ def sc_ticks(e):
         cols = steps_info(pg)
         ticks = ev(pg, "[...document.querySelectorAll('#ticks .tk')].map(t=>{const r=t.getBoundingClientRect();return {c:getComputedStyle(t).backgroundColor,x:r.left+r.width/2,pe:getComputedStyle(t).pointerEvents}})")
         check(len(ticks) == n == len(cols), f"flow {f!r}: {len(ticks)} ticks, {n} steps, {len(cols)} arrows")
-        check(all(t["pe"] == "none" for t in ticks), "a tick takes pointer events")
+        check(all(t["pe"] == "none" for t in ticks), "a dot takes pointer events")
+        dots = ev(pg, """()=>{const s=document.querySelector('#scrub').getBoundingClientRect(),tw=parseFloat(getComputedStyle(document.querySelector('.scrubw')).getPropertyValue('--tw'));
+          return {tw,dots:[...document.querySelectorAll('#ticks .tk')].map(t=>{const r=t.getBoundingClientRect(),c=getComputedStyle(t);return {w:r.width,h:r.height,round:parseFloat(c.borderTopLeftRadius)>=r.width/2-0.01,cy:r.top+r.height/2-s.top}})}}""")
+        check(all(abs(d["w"] - 6) < 0.5 and abs(d["h"] - 6) < 0.5 and d["round"] and d["w"] < dots["tw"] / 2 for d in dots["dots"]), f"flow {f!r}: dots are not round 6px dots smaller than the thumb: {dots}")
+        check(all(abs(d["cy"] - 7) < 1 for d in dots["dots"]), f"flow {f!r}: dots not centred on the track: {dots}")
+        if not f:
+            check(len(set(cols)) > 1, "All flows: the dots are not coloured per arrow")
         check([t["c"] for t in ticks] == cols, f"flow {f!r}: tick colours differ from the arrow colours")
         check(abs(rect(pg, "#scrub")["h"] - h0) < 0.01 and abs(rect(pg, ".scrubw")["h"] - h0) < 0.01, "ticks changed the scrubber height")
         # an independent range input of the same box, with a continuous value: a click at a tick's x gives the value of that step
@@ -1214,6 +1283,48 @@ def sc_ticks(e):
         check(abs(ticks[0]["x"] - (r["l"] + tw / 2 + (r["w"] - tw) / n)) < 2, "first tick x")
         check(abs(ticks[-1]["x"] - (r["l"] + r["w"] - tw / 2)) < 2, "last tick x")
         pg.mouse.move(1439, 899)
+
+
+def head_state(pg):
+    return ev(pg, """()=>{const h=document.querySelector('header').getBoundingClientRect(),c=document.querySelector('#chipbar').getBoundingClientRect();
+      return {ht:h.top,hb:h.bottom,ct:c.top,y:scrollY,max:document.documentElement.scrollHeight-innerHeight,cls:document.body.className}}""")
+
+
+def sc_header(e):
+    import json
+    want = norm(json.loads(e.spec["json"].read_text(encoding="utf-8")).get("intro", ""))
+    for w, h in ((1440, 900), (390, 800)):
+        tag = f"{e.spec['name']} {w}x{h}"
+        pg = e.open(w, h)
+        check(want and norm(txt(pg, "#intro")) == want, f"{tag}: the intro is not in the header under the title: {norm(txt(pg, '#intro'))[:60]!r}")
+        check(ev(pg, "document.querySelector('#intro').parentElement.tagName") == "HEADER", f"{tag}: #intro is not in the header")
+        r1, ri = rect(pg, "header h1"), rect(pg, "#intro")
+        check(ri["t"] >= r1["b"] - 0.5 and ri["l"] >= 0 and ri["r"] <= w + 0.5, f"{tag}: the intro is not under the title: {r1} {ri}")
+        check(want[:40] not in norm(txt(pg, "#cap")) and ev(pg, "document.querySelector('#bar').contains(document.querySelector('#intro'))") is False, f"{tag}: the intro is in the player")
+        check(norm(txt(pg, "#cap")) == "All flows", f"{tag}: the player with no step holds {norm(txt(pg, '#cap'))!r}")
+        no_hscroll(pg, f"{tag} header")
+        s0 = head_state(pg)
+        check(s0["ht"] >= -0.5 and s0["hb"] > 0 and "hh" not in s0["cls"].split(), f"{tag}: header not shown at the top: {s0}")
+        if s0["max"] < 400:
+            print(f"  {tag}: page too short to scroll, scroll part skipped", flush=True)
+        else:
+            pg.mouse.move(w // 2, h // 2)
+            pg.mouse.wheel(0, 600)
+            s1 = until(lambda: head_state(pg), lambda v: v["y"] > 300 and v["hb"] <= 0.5, f"{tag}: header hides after a scroll down")
+            check("hh" in s1["cls"].split(), f"{tag}: body.hh not set after a scroll down: {s1}")
+            check(s1["ct"] < 40, f"{tag}: chip bar did not move up under the hidden header: {s1}")
+            pg.mouse.wheel(0, -120)
+            s2 = until(lambda: head_state(pg), lambda v: v["y"] > 0 and v["ht"] > -1 and v["hb"] > 20, f"{tag}: header shows after a scroll up")
+            check(abs(s2["ht"]) < 1.5 and s2["ct"] >= s2["hb"] - 1, f"{tag}: header not stuck at the top with the chip bar under it: {s2}")
+            pg.mouse.wheel(0, 300)
+            until(lambda: head_state(pg), lambda v: v["hb"] <= 0.5, f"{tag}: header hides again")
+            pg.mouse.wheel(0, -5000)
+            s3 = until(lambda: head_state(pg), lambda v: v["y"] == 0 and v["ht"] > -1, f"{tag}: back at the top")
+            check(s3["hb"] > 20 and "hh" not in s3["cls"].split(), f"{tag}: header not shown at the top again: {s3}")
+        # Fit: the header and so the intro are not shown
+        pg.locator("#fitbtn").click()
+        check(ev(pg, "getComputedStyle(document.querySelector('header')).display") == "none", f"{tag}: header shown in Fit")
+        pg.context.close()
 
 
 def sc_keys(e):
@@ -1384,7 +1495,10 @@ def check_menu(pg, w, h, tag):
     check(not s["hidden"] and s["exp"] == "true", f"{tag}: click did not open the menu: {s}")
     m, bar = rect(pg, "#dlmenu"), rect(pg, "#bar")
     btn = rect(pg, "#dl")
-    check(m["t"] >= btn["b"] - 0.5, f"{tag}: menu not below its button: {m} {btn}")
+    if w > 700 and ev(pg, "document.body.classList.contains('fit')"):
+        check(m["r"] <= btn["l"] + 0.5 and m["t"] >= btn["t"] - 0.5, f"{tag}: menu not left of its button: {m} {btn}")
+    else:
+        check(m["t"] >= btn["b"] - 0.5, f"{tag}: menu not below its button: {m} {btn}")
     check(inside(m, w, h), f"{tag}: menu outside the viewport: {m}")
     check(apart(m, bar), f"{tag}: menu covers the player: {m} {bar}")
     for i in ev(pg, "[...document.querySelectorAll('.chip')].map(c=>c.id)"):
@@ -1655,7 +1769,7 @@ def slim_tools(e, w, h):
 SCENARIOS = [
     ("chips", sc_chips), ("walk", sc_walk), ("hover", sc_hover), ("card", sc_card), ("pause", sc_pause),
     ("night", sc_night), ("neutral", sc_neutral), ("download", sc_download), ("icons", sc_icons), ("fit", sc_fit), ("plain", sc_plain), ("phone", sc_phone), ("phonelist", sc_phonelist),
-    ("width", sc_width), ("counter", sc_counter), ("ticks", sc_ticks), ("keys", sc_keys),
+    ("width", sc_width), ("counter", sc_counter), ("ticks", sc_ticks), ("header", sc_header), ("keys", sc_keys),
     ("errors", sc_errors),
 ]
 
