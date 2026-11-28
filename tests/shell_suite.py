@@ -105,6 +105,9 @@ def active_node(pg):
 
 
 def press_chip(pg, f):
+    # on a phone the chips are the rows of a list under the flow button; open it first
+    if ev(pg, "matchMedia('(max-width:700px)').matches") and not ev(pg, "document.querySelector('#flowlist').classList.contains('open')"):
+        pg.locator("#flowbtn").click()
     pg.locator("#f-all" if not f else f"#f-{f}").click()
 
 
@@ -476,7 +479,7 @@ def sc_icons(e):
         check(r["found"], f"{r['id']}: no svg use resolving to a symbol ({r['href']})")
         check(r["text"] == "", f"{r['id']}: control still holds text {r['text']!r}")
     syms = ev(pg, "[...document.querySelectorAll('body > svg > symbol')].map(s=>s.id)")
-    used = {r["href"][1:] for r in rows} | {"i-play"}
+    used = {r["href"][1:] for r in rows} | {"i-play", "i-chevron-down"}
     check(set(syms) == used, f"sprite symbols {sorted(syms)} differ from the symbols used {sorted(used)}")
     # Pause swaps its icon with the state
     href = lambda: ev(pg, "document.querySelector('#motion use').getAttribute('href')")
@@ -609,6 +612,11 @@ def sc_phone(e):
     check(cb["l"] >= 0 and cb["r"] <= 390.5, f"chip bar outside the viewport: {cb}")
     check(ev(pg, "getComputedStyle(document.querySelector('#railbtn')).display") == "none", "rail switch visible on phone")
     check(ev(pg, "getComputedStyle(document.querySelector('#motion')).display") != "none" and ev(pg, "getComputedStyle(document.querySelector('#neon')).display") != "none", "Pause or Night hidden on phone")
+    for i in ("motion", "neon"):
+        r = rect(pg, "#" + i)
+        check(r["l"] >= 0 and r["r"] <= 390.5 and r["w"] > 0, f"#{i} outside the viewport: {r}")
+    check(ev(pg, "document.querySelector('#chipbar').scrollWidth<=document.querySelector('#chipbar').clientWidth"), "tool row scrolls sideways")
+    check("All flows" in norm(txt(pg, "#flowbtn")), "flow button does not show All flows")
     sh = ev(pg, "(()=>{const s=document.querySelector('.sheet');return {sw:s.scrollWidth,cw:s.clientWidth,ox:getComputedStyle(s).overflowX}})()")
     check(sh["ox"] == "auto" and sh["sw"] > sh["cw"] + 100, f"sheet does not scroll inside its box: {sh}")
     ev(pg, "document.querySelector('.sheet').scrollLeft=150")
@@ -620,7 +628,15 @@ def sc_phone(e):
     check(b["l"] >= 0 and b["r"] <= 390.5 and b["b"] <= 800.5 and b["t"] > 0, f"player outside the viewport: {b}")
     for i in ("pv", "nx"):
         r = rect(pg, "#" + i)
-        check(r["w"] >= 40 and r["h"] >= 40, f"#{i} too small to tap: {r}")
+        check(abs(r["w"] - 36) < 0.5 and abs(r["h"] - 36) < 0.5, f"#{i} is not 36x36: {r}")
+    # the caption has its own full-width row above Back, scrubber, counter and Next
+    cp, sw, ct, pv_, nx_ = rect(pg, "#cap"), rect(pg, ".scrubw"), rect(pg, "#ctr"), rect(pg, "#pv"), rect(pg, "#nx")
+    check(cp["w"] >= b["w"] - 24 and cp["b"] <= min(pv_["t"], sw["t"], nx_["t"]) + 0.5, f"caption is not a full-width row above the controls: {cp} {b}")
+    check(pv_["r"] <= sw["l"] + 0.5 and sw["r"] <= ct["l"] + 0.5 and ct["r"] <= nx_["l"] + 0.5, f"row order is not Back, scrubber, counter, Next: {pv_} {sw} {ct} {nx_}")
+    check(abs((pv_["t"] + pv_["b"]) / 2 - (nx_["t"] + nx_["b"]) / 2) < 1 and abs((sw["t"] + sw["b"]) / 2 - (pv_["t"] + pv_["b"]) / 2) < 2, "Back, scrubber and Next are not on one row")
+    check(ev(pg, "getComputedStyle(document.querySelector('#ctr')).display") != "none" and count(pg, "#ticks .tk") >= 1, "counter hidden or ticks missing on phone")
+    # the --dh space under the page matches the player height
+    check(abs(ev(pg, "parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--dh'))") - b["h"]) < 1, "--dh differs from the player height")
     fid = flow_ids(pg)[0]
     n = count(pg, f"path.flow.f-{fid}")
     press_chip(pg, fid)
@@ -655,6 +671,92 @@ def sc_phone(e):
     pg.keyboard.press("Escape")
     check(ev(pg, "document.querySelector('#pop').hidden"), "Escape did not close the card on phone")
     no_hscroll(pg, "390x800 end")
+
+
+def sc_phonelist(e):
+    pg = e.open(390, 800)
+    fids = flow_ids(pg)
+    names = ev(pg, "[...document.querySelectorAll('.chip')].map(c=>[c.querySelector('.n').textContent.trim(),c.querySelector('.t').textContent.trim()])")
+    fb = lambda: norm(ev(pg, "document.querySelector('#flowbtn').innerText"))
+    is_open = lambda: ev(pg, "document.querySelector('#flowlist').classList.contains('open')")
+    check(fb() == "All flows", f"button text {fb()!r}, want 'All flows'")
+    check(attr(pg, "#flowbtn", "aria-expanded") == "false" and attr(pg, "#flowbtn", "aria-controls") == "flowlist", "button aria-expanded or aria-controls")
+    check(ev(pg, "document.querySelector('#flowlist').getBoundingClientRect().height") == 0, "list is shown while closed")
+    check(ev(pg, "document.querySelector('#flowbtn svg use').getAttribute('href')") == "#i-chevron-down", "button has no chevron-down icon")
+    b = rect(pg, "#flowbtn")
+    check(b["l"] >= 0 and b["r"] <= 390.5, f"button outside the viewport: {b}")
+
+    def open_list():
+        pg.locator("#flowbtn").click()
+        check(is_open() and attr(pg, "#flowbtn", "aria-expanded") == "true", "tap did not open the list")
+    open_list()
+    ls, bar, b = rect(pg, "#flowlist"), rect(pg, "#bar"), rect(pg, "#flowbtn")
+    check(ls["t"] >= b["b"] - 0.5 and ls["t"] - b["b"] <= 16, f"list is not directly below the button: {ls} {b}")
+    check(ls["l"] >= 0 and ls["r"] <= 390.5, f"list outside the viewport: {ls}")
+    check(ls["b"] <= bar["t"] + 0.5, f"list covers the player: {ls} {bar}")
+    rows = ev(pg, """[...document.querySelectorAll('#flowlist .chip')].map(c=>{const r=c.getBoundingClientRect(),n=c.querySelector('.n'),t=c.querySelector('.t'),i=c.querySelector('i');
+      return {n:n.textContent.trim(),t:t.textContent.trim(),pressed:c.getAttribute('aria-pressed'),w:r.width,h:r.height,tw:t.getBoundingClientRect().width,
+        col:getComputedStyle(c).borderTopColor,dot:i?getComputedStyle(i).backgroundColor:null,dotw:i?i.getBoundingClientRect().width:0}})""")
+    check(len(rows) == len(fids) + 1, f"{len(rows)} rows, want {len(fids) + 1}")
+    for r, (n, t) in zip(rows, names):
+        check(r["n"] == n and r["t"] == t and r["tw"] > 0 and r["h"] >= 40, f"row {n} {t}: {r}")
+    for r in rows[1:]:
+        check(r["dot"] == r["col"] and r["dotw"] > 0, f"row {r['n']}: colour dot {r['dot']} differs from the flow colour {r['col']}")
+    check(rows[0]["pressed"] == "true" and all(r["pressed"] == "false" for r in rows[1:]), "pressed rows on load")
+    # a long list scrolls inside the capped box; keep the cap above the player after a page scroll
+    ev(pg, "window.scrollTo(0,300)")
+    pg.wait_for_timeout(150)
+    ls, bar = rect(pg, "#flowlist"), rect(pg, "#bar")
+    check(ls["b"] <= bar["t"] + 0.5, f"list covers the player after a page scroll: {ls} {bar}")
+    ev(pg, "window.scrollTo(0,0)")
+    no_hscroll(pg, "390x800 list open")
+    # a pick presses the flow like its chip, closes the list and returns focus
+    k = 1 if len(fids) > 1 else 0
+    f = fids[k]
+    pg.locator(f"#f-{f}").click()
+    check(not is_open() and attr(pg, "#flowbtn", "aria-expanded") == "false", "pick did not close the list")
+    check(active(pg) == "flowbtn", f"focus after a pick is {active(pg)!r}")
+    check(pressed(pg) == [f] and ev(pg, "document.body.dataset.flow") == f, f"pick did not press {f}: {pressed(pg)}")
+    n, t = names[k + 1]
+    check(fb() == f"{n} {t}", f"button text {fb()!r}, want {n + ' ' + t!r}")
+    col = ev(pg, "id=>getComputedStyle(document.querySelector('#f-'+id)).borderTopColor", f)
+    check(ev(pg, "getComputedStyle(document.querySelector('#flowbtn')).backgroundColor") == col, "button is not in the pressed flow colour")
+    check(ev(pg, "document.querySelector('#cap').textContent.trim().length") > 0, "caption empty after the pick")
+    # the pressed row opens marked
+    open_list()
+    check(pressed(pg) == [f], "pressed row changed on open")
+    # Escape closes
+    pg.keyboard.press("Escape")
+    check(not is_open() and active(pg) == "flowbtn", f"Escape: open={is_open()} focus={active(pg)!r}")
+    check(ev(pg, "document.body.dataset.flow") == f, "Escape on the list left the flow")
+    # outside tap closes
+    open_list()
+    pg.mouse.click(5, 5)
+    check(not is_open() and active(pg) == "flowbtn", f"outside tap: open={is_open()} focus={active(pg)!r}")
+    # a tap on the button toggles
+    open_list()
+    pg.locator("#flowbtn").click()
+    check(not is_open(), "second tap on the button did not close the list")
+    # keyboard: Enter opens, Tab reaches the first row, a row opens with Enter
+    pg.locator("#flowbtn").focus()
+    pg.keyboard.press("Enter")
+    check(is_open(), "Enter did not open the list")
+    pg.keyboard.press("Tab")
+    check(active(pg) == "f-all", f"Tab from the button reached {active(pg)!r}")
+    pg.keyboard.press("Enter")
+    check(not is_open(), "Enter on All did not close the list")
+    check(fb() == "All flows" and not ev(pg, "document.body.dataset.flow"), f"All pick: {fb()!r}")
+    check(active(pg) == "flowbtn", f"focus after the All pick is {active(pg)!r}")
+    # Tab out of the open list closes it
+    pg.keyboard.press("Enter")
+    pg.locator(f"#f-{fids[-1]}").focus()
+    pg.keyboard.press("Tab")
+    check(active(pg) == "motion" and not is_open(), f"Tab out of the list: focus={active(pg)!r} open={is_open()}")
+    # the list never shows on a wide screen
+    pg.set_viewport_size({"width": 1440, "height": 900})
+    pg.wait_for_timeout(200)
+    check(not is_open() and ev(pg, "getComputedStyle(document.querySelector('#flowbtn')).display") == "none", "flow button visible on a wide screen")
+    check(rect(pg, ".chip")["w"] > 0, "chips hidden on a wide screen")
 
 
 def interact(pg, w):
@@ -784,11 +886,13 @@ def sc_counter(e):
         pg.keyboard.press("Escape")
         check(ctr() == f"0 / {n}", f"Escape: counter {ctr()!r}")
     pg.context.close()
-    # on a phone the counter is hidden and the page does not scroll sideways
+    # on a phone the counter is shown in the player's second row and the page does not scroll sideways
     pg = e.open(390, 800)
-    check(ev(pg, "getComputedStyle(document.querySelector('#ctr')).display") == "none", "counter shown at 390px")
+    ctr = pg.locator("#ctr")
+    check(ev(pg, "getComputedStyle(document.querySelector('#ctr')).display") != "none", "counter hidden at 390px")
     press_chip(pg, flow_ids(pg)[0])
     pg.locator("#nx").click()
+    check(norm(txt(pg, "#ctr")) == f"1 / {attr(pg, '#scrub', 'max')}", "phone counter text")
     no_hscroll(pg, "390x800 counter and ticks")
     check(count(pg, "#ticks .tk") == int(attr(pg, "#scrub", "max")), "phone ticks missing")
 
@@ -873,7 +977,7 @@ def sc_keys(e):
 
 SCENARIOS = [
     ("chips", sc_chips), ("walk", sc_walk), ("hover", sc_hover), ("card", sc_card), ("pause", sc_pause),
-    ("night", sc_night), ("icons", sc_icons), ("rail", sc_rail), ("plain", sc_plain), ("phone", sc_phone),
+    ("night", sc_night), ("icons", sc_icons), ("rail", sc_rail), ("plain", sc_plain), ("phone", sc_phone), ("phonelist", sc_phonelist),
     ("width", sc_width), ("counter", sc_counter), ("ticks", sc_ticks), ("keys", sc_keys),
     ("errors", sc_errors),
 ]
