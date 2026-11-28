@@ -31,7 +31,7 @@ details{background:var(--card);border:1px solid var(--line);padding:0 16px}
 summary{cursor:pointer;font-weight:600;padding:14px 0;min-height:24px}
 details ol,details ul{margin:0 0 14px;padding-left:20px}
 details li{margin:4px 0}
-/* == Header == title and overview intro. The header is sticky and the script hides it while the page scrolls down (body.hh) and shows it again on scroll up. It has no fixed descendants, so its transform cannot become a containing block for anything; it must stay that way. --hh is its height as the script reports it (0 in Fit, where it is not displayed), and the chip bar sticks below it. */
+/* == Header == title and overview intro. The header is sticky and the script hides it while the page scrolls down (body.hh) and shows it again only when the page is back at its top. It has no fixed descendants, so its transform cannot become a containing block for anything; it must stay that way. --hh is its height as the script reports it (0 in Fit, where it is not displayed), and the chip bar sticks below it. */
 header{position:sticky;top:0;z-index:26;margin-inline:-16px;padding:10px 16px 8px;background:var(--bg);transition:transform .2s ease}
 header h1{font-size:24px;margin:0;font-weight:700;letter-spacing:-.01em;text-wrap:balance;text-align:center}
 .intro{max-width:min(100%,960px);margin:6px auto 0;font-size:14px;line-height:1.45;color:var(--muted);text-align:center;text-wrap:pretty}
@@ -255,8 +255,6 @@ body.fit .sheet>svg{min-width:0;max-width:none}
 @media (max-width:700px){
   .wrap{padding-inline:12px;gap:12px;padding-bottom:calc(var(--dh,200px) + 28px)}
   header{margin-inline:-12px;padding-inline:12px}
-  /* while the header is away from the top of the page, its intro is cut to 2 lines, so the header that returns on scroll up does not fill the screen; the script sets body.scrolled */
-  body.scrolled .intro{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
   /* the steps wrapper stays display:contents so the caption, Back and Next are cells of this grid */
   #bar{left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));width:auto;margin:0;z-index:30;grid-template-columns:36px minmax(0,1fr) 36px;align-items:center;gap:6px;padding:8px;
     background:color-mix(in srgb,var(--card) 94%,transparent)}
@@ -764,8 +762,8 @@ const D = {{detail_map}};
 
   // == Header ==
   // reads: window scroll, header height
-  // writes: --hh on the root element, body.hh (header hidden), body.scrolled (header away from the top of the page); calls refit
-  // the header hides while the page scrolls down and returns on scroll up; the chip bar sticks below it through --hh
+  // writes: --hh on the root element, body.hh (header hidden); calls refit
+  // the header hides while the page scrolls down and returns only at the top of the page, never on a scroll up; the chip bar sticks below it through --hh
   const head=$('header');
   let lastY=scrollY;
   new ResizeObserver(()=>document.documentElement.style.setProperty('--hh',head.offsetHeight+'px')).observe(head);
@@ -773,16 +771,16 @@ const D = {{detail_map}};
     const y=scrollY,d=y-lastY;
     // the top of the page always shows the header in full
     if(y<=0){
-      document.body.classList.remove('hh','scrolled');
+      document.body.classList.remove('hh');
       lastY=0;
       return
     }
     // a few pixels of travel are jitter (trackpad, rubber band) and change nothing
     if(Math.abs(d)<4)return;
     lastY=y;
-    if(d>0&&y>head.offsetHeight)document.body.classList.add('hh','scrolled');
-    else if(d<0)document.body.classList.remove('hh');
-    // a class change can move the page (scroll anchoring); read the position again so that move is not taken for the viewer scrolling up
+    // a scroll up leaves the header hidden; only the top of the page (above) shows it
+    if(d>0&&y>head.offsetHeight)document.body.classList.add('hh');
+    // a class change can move the page (scroll anchoring); read the position again so that move is not taken for the viewer scrolling
     lastY=scrollY;
     // the open phone flow list hangs from the chip bar, which moves with the header
     refit()
