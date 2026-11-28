@@ -4,7 +4,7 @@ pack: "awsketch"
 document: "roadmap"
 status: "active"
 updated: "2026-11-28"
-code_ref: "dcf2ae3"
+code_ref: "4ee5571"
 ---
 
 # awsketch - Roadmap
@@ -33,7 +33,7 @@ code_ref: "dcf2ae3"
 | AK-P18 | Shell regression suite and source layout | AK-P17 | complete |
 | AK-P19 | Notes removed, chip text, Lucide icons | AK-P18 | complete |
 | AK-P20 | Desktop player width and scrubber | AK-P19 | complete |
-| AK-P21 | Phone flow list and player | AK-P19 | planned |
+| AK-P21 | Phone flow list and player | AK-P19 | complete |
 | AK-P22 | Fit mode and zoom | AK-P20, AK-P21 | planned |
 | AK-P23 | Download and neutral arrows | AK-P22 | planned |
 | AK-P24 | Panels as tabs and accordion | AK-P23 | planned |
@@ -41,7 +41,7 @@ code_ref: "dcf2ae3"
 
 ## Next action
 
-AK-P21 is next (AK-P18 to AK-P20 are complete): the phone flow button with its list below it (AK-D45) and the phone player with the caption on its own row (AK-D54); the owner's on-screen review of the phone player and of a first-visit hint are asked at the AK-P24 design board gate. Unused Lucide symbols for later phases are in `.temp/lucide/sprite.svg`. The owner approved on 2026-11-28 running AK-P18 to AK-P25 through Orca workers (agent `kiro`, model from its own config) on branch `rework/shell`, one commit or more per task and an annotated `awsk/*` tag at each checkpoint, without asking between tasks; the run stops only at a gate that needs the owner. AK-P19 to AK-P25 follow in order; AK-P24 starts with a design board for the owner, no code. Still open from before: the `README.md` screenshots and their alt text still show the AK-P9 bar with Play and the phone drawer; the two sample specs carry layout warnings from AK-D28 (warnings for crowded or covered drawing) and could be re-laid; the AWS icon terms text is still unverified (AK-D7, public repo with redistributed icons).
+AK-P22 is next (AK-P18 to AK-P21 are complete): Fit, zoom and the zoom level (AK-D46), `#railbtn` and the separate rail view removed, and on a phone Fit to the screen width with pinch (AK-D55); the owner's on-screen review of the phone player and of a first-visit hint are asked at the AK-P24 design board gate. Unused Lucide symbols for later phases are in `.temp/lucide/sprite.svg`. The owner approved on 2026-11-28 running AK-P18 to AK-P25 through Orca workers (agent `kiro`, model from its own config) on branch `rework/shell`, one commit or more per task and an annotated `awsk/*` tag at each checkpoint, without asking between tasks; the run stops only at a gate that needs the owner. AK-P19 to AK-P25 follow in order; AK-P24 starts with a design board for the owner, no code. Still open from before: the `README.md` screenshots and their alt text still show the AK-P9 bar with Play and the phone drawer; the two sample specs carry layout warnings from AK-D28 (warnings for crowded or covered drawing) and could be re-laid; the AWS icon terms text is still unverified (AK-D7, public repo with redistributed icons).
 
 ## AK-P1: Phase 1 - Repo scaffold
 
@@ -208,13 +208,16 @@ AK-P21 is next (AK-P18 to AK-P20 are complete): the phone flow button with its l
 - Status: complete, except the owner's review of a first-visit hint, asked at the AK-P24 design board gate.
 - Evidence: on the Atlantic page the player measures 1408px at 1440x900 and 1068px at 1100x800 with the 7-line intro (counted at the 980px reference), flow 1's caption is 5 lines and keeps it wide, and the `width` scenario returns it to 980 for a short flow caption with no oscillation over 10 frames; the ecommerce page stays at 980 content (2 lines). A 2x shot shows `3 / 6` and six ticks under the thumb positions at step 3 of flow 1; the Atlantic page shows `0 / 47` at load. Suite 44 passed, 0 failed, 1 skipped with the new `width`, `counter`, `ticks` and `keys` scenarios. Commit `dcf2ae3`, tag `awsk/p20-done`.
 - Revisions: the scrubber thumb and track are drawn by CSS with a 16px thumb, because the browser's own thumb width is unknown and the ticks must sit under its centre; the lines are counted in a hidden clone at 980px, because counting at the current width would drop below 5 once the player widens and flip it back.
-- Risk: the CSS thumb was checked in Edge only; on a phone the counter is hidden until the phone player is rebuilt.
+- Risk: the CSS thumb was checked in Edge only.
 
 ## AK-P21: Phase 21 - Phone flow list and player
 
 - Deliver: the flow button and its list below it, the freed tool row (AK-D45); the caption on its own row above Back, the scrubber with its counter and Next (AK-D54).
 - Acceptance: at 390 the list shows All and 9 named flows of the Atlantic page, opens below the button, never covers the player, closes on a pick, outside tap and Escape; every tool fits the row.
-- Status: planned.
+- Status: complete, except the owner's on-screen review of the phone player, asked at the AK-P24 design board gate.
+- Evidence: at 390x800 on the Atlantic page the button measures 265x40, the open list 364x490 with 10 rows (All and 9 flows, each with number, name and a dot in the flow colour) and its bottom at 649, above the player top at 691.6; Pause and Night are 36x36 inside the tool row, Back and Next 36x36, and the counter shows beside the scrubber. The new `phonelist` scenario covers pick, Escape, outside tap, second tap, Enter and Tab, Tab out and the button hidden on a wide screen. Before the baseline rewrite every desktop shot compared the same and only the 390x800 shots differed. Suite 47 passed, 0 failed, 1 skipped. Commit `4ee5571`, tag `awsk/p21-done`.
+- Revisions: the chips themselves are the list rows, so a pick runs the one press handler used on wide screens; the All row uses the label font, because the monospace `All` in the 32px number column read as `All  flows`.
+- Risk: checked in Edge under Playwright only, not on a touch device; the open list is not in the screenshot baseline.
 
 ## AK-P22: Phase 22 - Fit mode and zoom
 
