@@ -4,7 +4,7 @@ pack: "awsketch"
 document: "roadmap"
 status: "active"
 updated: "2026-11-29"
-code_ref: "accf9ad"
+code_ref: "e455bb0"
 ---
 
 # awsketch - Roadmap
@@ -42,7 +42,7 @@ code_ref: "accf9ad"
 
 ## Next action
 
-The panels design board is built (5 variants, panel shape and the panel kinds flows, status, table and compare with links to nodes, AK-D60) and waits for the owner's pick; AK-P24 follows the pick, then AK-P25, and the first-visit hint is taken up after the remaining phases (AK-D62). AK-P26 is complete and replaced the Fit layout, counter, ticks and intro placement the owner reviewed (AK-D61). Unused Lucide symbols for later phases are in `.temp/lucide/sprite.svg`. Work runs through Orca workers on branch `rework/shell` with an annotated `awsk/*` tag at each checkpoint. Still open from before: the `README.md` screenshots and their alt text still show the AK-P9 bar with Play and the phone drawer; the two sample specs carry layout warnings from AK-D28 (warnings for crowded or covered drawing) and could be re-laid; the AWS icon terms text is still unverified (AK-D7, public repo with redistributed icons).
+The header fix is done (the header returns only at the top of the page, AK-D63, code `e455bb0`); next is the panels redesign, which waits for the owner's answers on what the panels contain and what the first five variants lacked (AK-D60 board built); AK-P24 follows, then AK-P25, and the first-visit hint is taken up after the remaining phases (AK-D62). AK-P26 is complete and replaced the Fit layout, counter, ticks and intro placement the owner reviewed (AK-D61). Unused Lucide symbols for later phases are in `.temp/lucide/sprite.svg`. Work runs through Orca workers on branch `rework/shell` with an annotated `awsk/*` tag at each checkpoint. Still open from before: the `README.md` screenshots and their alt text still show the AK-P9 bar with Play and the phone drawer; the two sample specs carry layout warnings from AK-D28 (warnings for crowded or covered drawing) and could be re-laid; the AWS icon terms text is still unverified (AK-D7, public repo with redistributed icons).
 
 ## AK-P1: Phase 1 - Repo scaffold
 
@@ -240,12 +240,12 @@ The panels design board is built (5 variants, panel shape and the panel kinds fl
 
 ## AK-P26: Phase 26 - Edge-free Fit layout, mouse-sized controls, step tip, dots, intro under the title
 
-- Deliver: the owner's feedback 1 to 6 of 2026-11-29 (AK-D61) in `assets/shell.html`: wide-screen controls of 32px with 16px icons; Fit with a sheet that spans the viewport and floating controls in its padding (chips left, tools and zoom group right, nothing on top, Download menu to the left); `#ctr` removed and the step shown in the tip `#stip` and `aria-valuetext`; 6px round dots instead of ticks; the intro under the title in a sticky header that hides on scroll down and returns on scroll up, with the player showing only step captions. The suite scenarios `fit`, `counter`, `ticks`, `width`, `phone`, `download` changed and `header` is new; the wording of `awsketch/SKILL.md` and `references/layout-rules.md` follows.
-- Acceptance: in Fit at 1440x900 and 1280x600 the sheet reaches the viewport edges within the gap; the left chips, the right column, the player and the diagram do not overlap; nothing sits along the top; every wide control is under 40px; no fixed counter; dots are round, 6px, one per arrow in its flow colour; the intro is under the title and not in the player; the header hides after a scroll down and shows after a scroll up; no page error and no sideways scroll at 1440x900, 1100x800 and 390x800.
+- Deliver: the owner's feedback 1 to 6 of 2026-11-29 (AK-D61) in `assets/shell.html`: wide-screen controls of 32px with 16px icons; Fit with a sheet that spans the viewport and floating controls in its padding (chips left, tools and zoom group right, nothing on top, Download menu to the left); `#ctr` removed and the step shown in the tip `#stip` and `aria-valuetext`; 6px round dots instead of ticks; the intro under the title in a sticky header that hides on scroll down and, after AK-D63, returns only at the top of the page, with the player showing only step captions. The suite scenarios `fit`, `counter`, `ticks`, `width`, `phone`, `download` changed and `header` is new; the wording of `awsketch/SKILL.md` and `references/layout-rules.md` follows.
+- Acceptance: in Fit at 1440x900 and 1280x600 the sheet reaches the viewport edges within the gap; the left chips, the right column, the player and the diagram do not overlap; nothing sits along the top; every wide control is under 40px; no fixed counter; dots are round, 6px, one per arrow in its flow colour; the intro is under the title and not in the player; the header hides after a scroll down and shows only when the page is back at its top (AK-D63); no page error and no sideways scroll at 1440x900, 1100x800 and 390x800.
 - Status: complete; the owner has not yet reviewed the result on screen.
 - Evidence: Atlantic page in Fit at 1440x900: sheet 4,4 1432x892, left chip column 12,12 32x374, right column 1380,12 36x306 (every control 32x32, the level button 36x32), player 219,826 1002x54, diagram 352.6,13.1 718.9x799.9 at 34 percent; at 1280x600 the same columns and the diagram at 21 percent (449.2x499.8). Suite 56 passed, 0 failed, 1 skipped (`plain` on ecommerce) on all three specs. Baseline compare before the rewrite: 24 of 24 shots differed (Fit shots by 525,006 pixels on ecommerce, 355,356 on plain-arrows and 586,628 on Atlantic, all within x 4-1439 y 4-899; every other shot changed height because the header grew and the player shrank); after `--baseline-write` the compare is all same. Shots in `.temp/shots-t10a/`.
 - Revisions: the phone flow list is `box-sizing:border-box` so its cap ends at the player (it ended 2px under it once the header became sticky); the `width` scenario reads the load player as the short one-line player.
-- Risk: checked in Edge under Playwright only; the sticky header on a phone moves the chip bar when it shows, and scroll anchoring after the 2-line cut of the intro was seen working only in the suite; the tip does not show on a touch tap alone.
+- Risk: checked in Edge under Playwright only; the sticky header on a phone moves the chip bar when it shows, and the 2-line intro cut was removed by AK-D63; the tip does not show on a touch tap alone.
 ## AK-P24: Phase 24 - Panels as tabs and accordion
 
 - Deliver: panel variants on the frontdoor design board for the owner, then the chosen panels as tabs on desktop and an accordion on a phone (AK-D49).

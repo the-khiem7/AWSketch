@@ -4,7 +4,7 @@ pack: "awsketch"
 document: "hallucination"
 status: "active"
 updated: "2026-11-29"
-code_ref: "accf9ad"
+code_ref: "e455bb0"
 ---
 
 # awsketch - Decisions and Open Questions
@@ -69,8 +69,9 @@ code_ref: "accf9ad"
 | AK-D58 | Neutral switch greys the drawing only, not remembered | decided | AK-Q13, AK-D47 |
 | AK-D59 | Shell script written one statement per line | decided | AK-Q14, AK-D51 |
 | AK-D60 | Panels board: 5 variants, panel shape and four panel kinds | decided; reverses the panel-kinds line of AK-D49 | AK-D49 |
-| AK-D61 | Edge-free Fit layout, mouse-sized controls, step tip, dot milestones, intro under the title | decided; amends AK-D38, AK-D43, AK-D44, AK-D46 and AK-D54 where it differs | AK-D38, AK-D39, AK-D43, AK-D44, AK-D46, AK-D54, AK-D55 |
+| AK-D61 | Edge-free Fit layout, mouse-sized controls, step tip, dot milestones, intro under the title | decided; amends AK-D38, AK-D43, AK-D44, AK-D46 and AK-D54 where it differs; header return on a scroll up and the phone 2-line intro cut reversed by AK-D63 | AK-D38, AK-D39, AK-D43, AK-D44, AK-D46, AK-D54, AK-D55, AK-D63 |
 | AK-D62 | First-visit hint deferred until the remaining phases are done | decided; amends the hint line of AK-D44 | AK-D44 |
+| AK-D63 | Sticky header returns only at the top of the page | decided; reverses the scroll-up return and the phone 2-line intro cut of AK-D61 | AK-D61, AK-D39 |
 
 ## Closed decisions
 
@@ -513,6 +514,14 @@ Closes AK-Q14.
 - Why: the owner wants to judge the step tip and the dots of AK-D61 in use before deciding whether the scrubber still needs a hint [user].
 - Breaks if ignored: a hint layer is added before the owner has seen whether the tip and dots make it unnecessary.
 - Rejected: deciding the hint at the panels board gate (the date AK-P20 named) [user].
+
+### AK-D63: The sticky header returns only when the page is back at its top
+
+- Decision: the sticky header (title and intro) hides on a scroll down and returns only when the page is back at its top (scrollY 0), never on a scroll up; `body.scrolled` and the phone 2-line intro cut are removed. Owner, 2026-11-29.
+- Why: the owner's design showed the header only on reaching the anchor at the top; returning on any scroll up was a misreading of the feedback and filled the screen mid-page [user]. The cut served only a header that returned mid-page [agent].
+- Breaks if ignored: the header covers the page on every small scroll up, and the phone intro is clamped for a case that no longer exists.
+- Rejected: returning on any scroll up (the first reading of the owner's feedback) [user].
+- Amends: AK-D61 point (6) and its agent placement choice on `body.scrolled`; the rest of AK-D61 stands.
 
 ## Open questions
 

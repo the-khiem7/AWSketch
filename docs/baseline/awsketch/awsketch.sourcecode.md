@@ -4,7 +4,7 @@ pack: "awsketch"
 document: "sourcecode"
 status: "active"
 updated: "2026-11-29"
-code_ref: "accf9ad"
+code_ref: "e455bb0"
 ---
 
 # awsketch - Source Code
@@ -109,7 +109,7 @@ One block in `assets/shell.html`, state in `flow`, `walking`, `hops`, `h`. The s
 |---|---|
 | Chips | Set `body[data-flow]`, spotlight (`.on` arrows, `.lit` icons), caption, then `overview()` |
 | Timeline | `overview()` is step 0; `paint()` draws step `h` of `hops` (pressed flow's arrows, or all); `#pv` / `#nx` / `#scrub` in the floating `#bar` drive `h`; no Play (AK-D38); Escape returns to step 0; `caption()` shows the pressed flow's section item, or `All flows` with no flow (the intro is `#intro` in the header, AK-D61); `showCount()` writes the step into the tip `#stip` (`k / N`, shown over the thumb on hover, focus-visible and drag, no fixed counter element) and `--q` on `.scrubw`; `drawDots()` adds one 6px round `.tk` dot per step in `#ticks`; the player width rule `fit()` counts lines of the caption at the 980px reference |
-| Header | `header` is sticky and holds the title and `#intro`; the scroll handler sets `body.hh` (hidden, translateY) on a scroll down past its height and clears it on a scroll up or at the top, `body.scrolled` once it has been away (a phone cuts the intro to 2 lines then), and `--hh` (its height, 0 when not displayed) places the sticky chip bar below it (AK-D61); it has no fixed descendants, so its transform is safe (AK-D39) |
+| Header | `header` is sticky and holds the title and `#intro`; the scroll handler sets `body.hh` (hidden, translateY) on a scroll down past its height and clears it only at the top of the page (scrollY 0), never on a scroll up (AK-D63), and `--hh` (its height, 0 when not displayed) places the sticky chip bar below it (AK-D61); it has no fixed descendants, so its transform is safe (AK-D39) |
 | Motion | `traffic()` adds `animateMotion` packets; `#motion` pauses them and the dash animation; always on, the OS reduced-motion setting is not read (AK-D23); `march` runs from offset 0 on `path.flow` only (AK-D26) |
 | Neighbourhood | `nbOn()` on hover or focus lights the node's arrows and ends and the labels and badges with the same `data-e`; no tip (AK-D27) |
 | Label boxes | `fitLabels()` sizes each `.flbox` from its text's `getBBox()` on load and after `document.fonts.ready`; the box shows for a linked, pressed or walked label |
