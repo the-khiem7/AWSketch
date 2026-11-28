@@ -693,9 +693,188 @@ def sc_errors(e):
     # the generic check of the runner covers pageerror and console errors
 
 
+BAR_JS = """()=>{const b=document.querySelector('#bar'),r=b.getBoundingClientRect();
+  return {w:r.width,l:r.left,r:r.right,cw:parseFloat(getComputedStyle(b).width),lines:+b.dataset.lines,wide:b.classList.contains('wide'),vw:document.documentElement.clientWidth}}"""
+
+# the same pass over the caption as the shell, but at the live width: only valid while the player is at its 980px width
+LIVE_LINES_JS = """()=>{const c=document.querySelector('#cap'),cs=getComputedStyle(c);
+  return Math.round((c.getBoundingClientRect().height-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom))/parseFloat(cs.lineHeight))}"""
+
+
+def bar_state(pg, label, rail=False):
+    s = ev(pg, BAR_JS)
+    check(s["wide"] == (s["lines"] >= 5), f"{label}: wide={s['wide']} with {s['lines']} lines at 980")
+    if s["wide"]:
+        gap = 104 if rail else 32
+        check(abs(s["w"] - (s["vw"] - gap)) < 1.5, f"{label}: wide player is {s['w']}px, want {s['vw'] - gap}")
+    else:
+        check(abs(s["cw"] - 980) < 1.5, f"{label}: normal player content width {s['cw']}")
+        check(ev(pg, LIVE_LINES_JS) == s["lines"], f"{label}: counted {s['lines']} lines at 980 but the caption shows {ev(pg, LIVE_LINES_JS)}")
+    return s
+
+
+def frames(pg, n=10):
+    return ev(pg, """n=>new Promise(ok=>{const b=document.querySelector('#bar'),o=[];let i=0;
+      const f=()=>{o.push([Math.round(b.getBoundingClientRect().width*10)/10,b.dataset.lines]);if(++i<n)requestAnimationFrame(f);else ok(o)};requestAnimationFrame(f)})""", n)
+
+
+def sc_width(e):
+    for w, h in ((1440, 900), (1100, 800)):
+        pg = e.open(w, h)
+        fids = flow_ids(pg)
+        seen = {}
+        s0 = bar_state(pg, f"{e.spec['name']} {w}x{h} load")
+        states = {"load": s0}
+        for f in fids:
+            press_chip(pg, f)
+            states[f] = bar_state(pg, f"{e.spec['name']} {w}x{h} flow {f}")
+            fr = frames(pg)
+            check(len(set(map(tuple, fr))) == 1, f"player width or line count changes over 10 frames: {fr}")
+        press_chip(pg, "")
+        states["all"] = bar_state(pg, f"{e.spec['name']} {w}x{h} All")
+        check(states["all"] == s0, f"All does not restore the load state: {states['all']} vs {s0}")
+        fr = frames(pg)
+        check(len(set(map(tuple, fr))) == 1, f"width oscillates after All: {fr}")
+        # a walk step must not re-measure or change the player
+        pg.locator("#nx").click()
+        check(ev(pg, BAR_JS) == states["all"], "a walk step changed the player")
+        if e.spec["name"] == "atlantic":
+            check(s0["wide"], f"atlantic intro is not wide at {w}x{h}: {s0}")
+            short = [f for f in fids if states[f]["lines"] <= 2]
+            check(short, f"no atlantic flow with a 1 or 2 line caption: {[states[f]['lines'] for f in fids]}")
+            for f in short:
+                check(not states[f]["wide"], f"short flow {f} is wide")
+            check(any(states[f]["wide"] for f in fids), "no atlantic flow is wide")
+        if e.spec["name"] == "ecommerce" and w == 1440:
+            # the intro of this page is 2 lines at 980, so it keeps the 980px player
+            check(not s0["wide"] and s0["lines"] == 2, f"ecommerce load: {s0}")
+            print(f"  ecommerce {w}x{h}: load {s0['w']:.0f}px / {s0['lines']} lines (content 980px)", flush=True)
+        # the rail view keeps its centring or widens to the space right of the rail
+        pg.locator("#railbtn").click()
+        bar_state(pg, f"{e.spec['name']} {w}x{h} rail", rail=True)
+        st = ev(pg, BAR_JS)
+        if st["wide"]:
+            check(abs(st["l"] - 88) < 1.5 and abs(st["vw"] - 16 - st["r"]) < 1.5, f"wide rail player not between 88px and the right gap: {st}")
+        pg.context.close()
+
+
+def steps_info(pg):
+    """for the current walk: the arrow colour of every step, in walk order."""
+    return ev(pg, """()=>{const f=document.body.dataset.flow,all=[...document.querySelectorAll('path.flow')].filter(p=>[...p.classList].some(c=>c.startsWith('f-')));
+      return (f?all.filter(p=>p.classList.contains('f-'+f)):all).map(p=>getComputedStyle(p).color)}""")
+
+
+def sc_counter(e):
+    pg = e.open(1440, 900)
+    ctr = lambda: norm(txt(pg, "#ctr"))
+    check(attr(pg, "#ctr", "aria-hidden") == "true", "counter is not aria-hidden (the #hop live region announces the step)")
+    check(ev(pg, "getComputedStyle(document.querySelector('#ctr')).fontVariantNumeric").find("tabular-nums") >= 0, "counter has no tabular figures")
+    fids = flow_ids(pg)
+    for f in [fids[0], ""]:
+        press_chip(pg, f)
+        n = int(attr(pg, "#scrub", "max"))
+        check(ctr() == f"0 / {n}", f"overview counter {ctr()!r}, want '0 / {n}'")
+        width = rect(pg, "#ctr")["w"]
+        for k in range(1, n + 1):
+            pg.locator("#nx").click()
+            check(ctr() == f"{k} / {n}", f"step {k}: counter {ctr()!r}")
+            check(abs(rect(pg, "#ctr")["w"] - width) < 0.5, f"counter width jumps at step {k}: {rect(pg, '#ctr')['w']} vs {width}")
+        pg.locator("#pv").click()
+        check(ctr() == f"{n - 1} / {n}", f"Back from the last step: {ctr()!r}")
+        pg.keyboard.press("Escape")
+        check(ctr() == f"0 / {n}", f"Escape: counter {ctr()!r}")
+    pg.context.close()
+    # on a phone the counter is hidden and the page does not scroll sideways
+    pg = e.open(390, 800)
+    check(ev(pg, "getComputedStyle(document.querySelector('#ctr')).display") == "none", "counter shown at 390px")
+    press_chip(pg, flow_ids(pg)[0])
+    pg.locator("#nx").click()
+    no_hscroll(pg, "390x800 counter and ticks")
+    check(count(pg, "#ticks .tk") == int(attr(pg, "#scrub", "max")), "phone ticks missing")
+
+
+def sc_ticks(e):
+    pg = e.open(1440, 900)
+    check(ev(pg, "getComputedStyle(document.querySelector('#ticks')).pointerEvents") == "none", "ticks layer takes pointer events")
+    fids = flow_ids(pg)
+    h0 = rect(pg, "#scrub")["h"]
+    for f in [fids[0], fids[-1], ""]:
+        press_chip(pg, f)
+        n = int(attr(pg, "#scrub", "max"))
+        cols = steps_info(pg)
+        ticks = ev(pg, "[...document.querySelectorAll('#ticks .tk')].map(t=>{const r=t.getBoundingClientRect();return {c:getComputedStyle(t).backgroundColor,x:r.left+r.width/2,pe:getComputedStyle(t).pointerEvents}})")
+        check(len(ticks) == n == len(cols), f"flow {f!r}: {len(ticks)} ticks, {n} steps, {len(cols)} arrows")
+        check(all(t["pe"] == "none" for t in ticks), "a tick takes pointer events")
+        check([t["c"] for t in ticks] == cols, f"flow {f!r}: tick colours differ from the arrow colours")
+        check(abs(rect(pg, "#scrub")["h"] - h0) < 0.01 and abs(rect(pg, ".scrubw")["h"] - h0) < 0.01, "ticks changed the scrubber height")
+        # an independent range input of the same box, with a continuous value: a click at a tick's x gives the value of that step
+        r = rect(pg, "#scrub")
+        ev(pg, """([l,w,n])=>{const i=document.createElement('input');i.type='range';i.id='probe';i.min=0;i.max=n;i.step='any';i.value=0;
+          i.style.cssText=`position:fixed;left:${l}px;top:20px;width:${w}px;height:14px;margin:0;z-index:99`;document.body.append(i);
+          const st=document.createElement('style');st.id='probe-css';
+          // the shell's own #scrub rules, applied to the probe so it has the same thumb
+          st.textContent=[...document.styleSheets].filter(s=>s.ownerNode.tagName==='STYLE').flatMap(s=>[...s.cssRules]).filter(r=>r.selectorText&&r.selectorText.startsWith('#scrub')).map(r=>r.cssText.replace(/#scrub/g,'#probe')).join(' ');
+          document.head.append(st);i.style.setProperty('--tw',getComputedStyle(document.querySelector('.scrubw')).getPropertyValue('--tw'))}""", [r["l"], r["w"], n])
+        tw = ev(pg, "parseFloat(getComputedStyle(document.querySelector('.scrubw')).getPropertyValue('--tw'))")
+        for k, t in enumerate(ticks, 1):
+            pg.mouse.click(t["x"], 27)
+            v = ev(pg, "+document.querySelector('#probe').value")
+            tol = 2 / (r["w"] - tw) * n + 1e-3
+            check(abs(v - k) <= tol, f"flow {f!r}: tick {k} at x={t['x']:.1f} is not under the thumb of step {k} (probe value {v:.3f}, tolerance {tol:.3f})")
+        ev(pg, "document.querySelector('#probe').remove();document.querySelector('#probe-css').remove()")
+        # first and last tick against the thumb ends: centre is half a thumb in from the edge
+        check(abs(ticks[0]["x"] - (r["l"] + tw / 2 + (r["w"] - tw) / n)) < 2, "first tick x")
+        check(abs(ticks[-1]["x"] - (r["l"] + r["w"] - tw / 2)) < 2, "last tick x")
+        pg.mouse.move(1439, 899)
+
+
+def sc_keys(e):
+    pg = e.open(1440, 900)
+    val = lambda: ev(pg, "+document.querySelector('#scrub').value")
+    for sel, key in (("#pv", "Left arrow"), ("#nx", "Right arrow")):
+        check(key in attr(pg, sel, "data-tip"), f"{sel} tip does not name the {key}")
+    press_chip(pg, flow_ids(pg)[0])
+    n = int(attr(pg, "#scrub", "max"))
+    ev(pg, "document.activeElement&&document.activeElement.blur()")
+    pg.keyboard.press("ArrowLeft")
+    check(val() == 0, "Left at the overview moved the scrubber")
+    pg.keyboard.press("ArrowRight")
+    check(val() == 1 and txt(pg, "#hop").startswith(f"Arrow 1 of {n}: "), "Right did not start the walk")
+    if n > 1:
+        pg.keyboard.press("ArrowRight")
+        check(val() == 2, "Right did not step forward")
+        pg.keyboard.press("ArrowLeft")
+        check(val() == 1, "Left did not step back")
+    pg.keyboard.press("ArrowLeft")
+    check(val() == 0 and not cls(pg, ".sheet", "walk"), "Left from step 1 is not the overview")
+    for _ in range(n + 2):
+        pg.keyboard.press("ArrowRight")
+    check(val() == n, f"Right past the end: {val()}")
+    # focus on the scrubber: the range input steps itself, so one key press is exactly one step
+    pg.locator("#scrub").fill(str(max(n - 1, 1)))
+    start = val()
+    pg.locator("#scrub").focus()
+    pg.keyboard.press("ArrowLeft")
+    check(val() == start - 1, f"one Left on #scrub moved {start} -> {val()}")
+    pg.keyboard.press("ArrowRight")
+    check(val() == start, f"one Right on #scrub moved to {val()}, want {start}")
+    # focus on a button: the keys still walk
+    pg.locator("#f-all").focus()
+    pg.keyboard.press("ArrowRight")
+    check(val() == min(start + 1, n), "Right with a chip focused did not walk")
+    # a text field keeps its own arrow keys
+    ev(pg, "(()=>{const i=document.createElement('input');i.type='text';i.id='tf';i.value='abc';document.body.append(i);i.focus()})()")
+    before = val()
+    pg.keyboard.press("ArrowLeft")
+    pg.keyboard.press("ArrowRight")
+    check(val() == before, "arrow keys walked while a text field had focus")
+    ev(pg, "document.querySelector('#tf').remove()")
+
+
 SCENARIOS = [
     ("chips", sc_chips), ("walk", sc_walk), ("hover", sc_hover), ("card", sc_card), ("pause", sc_pause),
     ("night", sc_night), ("icons", sc_icons), ("rail", sc_rail), ("plain", sc_plain), ("phone", sc_phone),
+    ("width", sc_width), ("counter", sc_counter), ("ticks", sc_ticks), ("keys", sc_keys),
     ("errors", sc_errors),
 ]
 

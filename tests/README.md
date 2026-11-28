@@ -12,7 +12,7 @@ uv run --with playwright python tests/shell_suite.py --baseline-write
 uv run --with playwright python tests/shell_suite.py --baseline-compare
 ```
 
-Playwright is the only extra package and it drives an installed browser channel; `playwright install` is not needed. Each run renders every spec with `awsketch/scripts/render.py` into `.temp/suite/<spec>/page.html` and opens the pages from `file://`. The suite prints one `PASS`, `FAIL` or `SKIP` line per scenario per spec and a `SUMMARY` line, and exits 1 when any scenario fails. A full run takes about 100 seconds on this machine with all three specs.
+Playwright is the only extra package and it drives an installed browser channel; `playwright install` is not needed. Each run renders every spec with `awsketch/scripts/render.py` into `.temp/suite/<spec>/page.html` and opens the pages from `file://`. The suite prints one `PASS`, `FAIL` or `SKIP` line per scenario per spec and a `SUMMARY` line, and exits 1 when any scenario fails. A full run takes about 160 seconds on this machine with all three specs.
 
 ## Specs
 
@@ -46,6 +46,10 @@ Every scenario runs on every spec. Every scenario also fails on any `pageerror` 
 | `rail` | At 1440x900, `#railbtn` turns on the rail: chips in one 44 by 44 column at the left edge, top to bottom, the switch at 16,16, Pause and Night stacked bottom-left, the player and sheet right of 88px, Tab order chips then tools, a focused chip opens to 240px, the choice survives a reload. Switching back puts every chip and the player back at its slim-bar position. |
 | `plain` | Plain arrows (`path.plain`) stay at opacity 1 on load, with each chip pressed, on walk steps, on an All-mode step and while hovering a node; they are not walked, not linked and not animated. Specs without plain arrows report `SKIP`. |
 | `phone` | At 390x800: no sideways page scroll, the chip bar inside the viewport, the rail switch hidden, the sheet scrolls sideways inside its own box, Back and Next at least 40px, Next, scrubber and Back work, the caption opens on tap, the card floats above the player and Escape closes it. |
+| `width` | At 1440x900 and 1100x800, in the slim bar and the rail view: the player is wide (viewport less 32px, or less 104px in the rail view) exactly when its caption has 5 lines or more at the 980px reference width (`#bar[data-lines]`), and 980px content width otherwise. Holds on load, with each flow pressed and on All; All restores the load state; 10 frames in a row show no change; a walk step changes nothing. Atlantic: the intro is wide at both sizes and a flow with a 1 or 2 line caption returns to 980px. Ecommerce at 1440x900: the intro is 2 lines at 980px, so the player keeps 980px (1002px with padding and border); the suite prints that width. |
+| `counter` | `#ctr` is `aria-hidden` with tabular figures. For the first flow and for All: `0 / N` at the overview, `k / N` at every step, a fixed counter width, Back and Escape update it. At 390x800 the counter is hidden, the ticks stay, and the page does not scroll sideways. |
+| `ticks` | One `#ticks .tk` per step in the walk, each coloured as its arrow, none taking pointer events, the scrubber height unchanged. A probe range input with a continuous value and the shell's own `#scrub` rules is clicked at the x of every tick and must return that step within 2px; the first and last tick sit half a thumb in from the ends. |
+| `keys` | Left and Right walk like Back and Next, stop at both ends, and walk with a chip focused; with `#scrub` focused one key press moves one step; a text field keeps the arrows. The Back and Next tips name the keys. |
 | `errors` | At 1440x900, 1100x800, 1280x600 and 390x800: no sideways scroll on load and after one pass over every control, with no page or console error. |
 
 ## Screenshot baseline
