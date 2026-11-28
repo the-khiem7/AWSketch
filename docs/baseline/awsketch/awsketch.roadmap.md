@@ -4,7 +4,7 @@ pack: "awsketch"
 document: "roadmap"
 status: "active"
 updated: "2026-11-28"
-code_ref: "1efceee"
+code_ref: "d06b20c"
 ---
 
 # awsketch - Roadmap
@@ -35,13 +35,13 @@ code_ref: "1efceee"
 | AK-P20 | Desktop player width and scrubber | AK-P19 | complete |
 | AK-P21 | Phone flow list and player | AK-P19 | complete |
 | AK-P22 | Fit mode and zoom | AK-P20, AK-P21 | complete |
-| AK-P23 | Download and neutral arrows | AK-P22 | planned |
+| AK-P23 | Download and neutral arrows | AK-P22 | complete |
 | AK-P24 | Panels as tabs and accordion | AK-P23 | planned |
 | AK-P25 | Light UI animations | AK-P24 | planned |
 
 ## Next action
 
-AK-P23 is next (AK-P18 to AK-P22 are complete): Download as SVG, PNG or WebP and the Neutral switch (AK-D47, AK-D53, AK-D58), with export fonts from Google Fonts kept in Cache Storage (AK-D48, AK-D57); the owner's on-screen review of the phone player, the Fit layout and a first-visit hint are asked at the AK-P24 design board gate. Unused Lucide symbols for later phases are in `.temp/lucide/sprite.svg`. The owner approved on 2026-11-28 running AK-P18 to AK-P25 through Orca workers (agent `kiro`, model from its own config) on branch `rework/shell`, one commit or more per task and an annotated `awsk/*` tag at each checkpoint, without asking between tasks; the run stops only at a gate that needs the owner. AK-P19 to AK-P25 follow in order; AK-P24 starts with a design board for the owner, no code. Still open from before: the `README.md` screenshots and their alt text still show the AK-P9 bar with Play and the phone drawer; the two sample specs carry layout warnings from AK-D28 (warnings for crowded or covered drawing) and could be re-laid; the AWS icon terms text is still unverified (AK-D7, public repo with redistributed icons).
+AK-P24 is next (AK-P18 to AK-P23 are complete) and starts at a gate for the owner: panel variants on the frontdoor design board, no code (AK-D49); at the same gate the owner reviews the phone player (AK-D54), the Fit layout and the zoom group placement, and whether a first-visit hint is still needed (AK-D44). Unused Lucide symbols for later phases are in `.temp/lucide/sprite.svg`. The owner approved on 2026-11-28 running AK-P18 to AK-P25 through Orca workers (agent `kiro`, model from its own config) on branch `rework/shell`, one commit or more per task and an annotated `awsk/*` tag at each checkpoint, without asking between tasks; the run stops only at a gate that needs the owner. AK-P19 to AK-P25 follow in order; AK-P24 starts with a design board for the owner, no code. Still open from before: the `README.md` screenshots and their alt text still show the AK-P9 bar with Play and the phone drawer; the two sample specs carry layout warnings from AK-D28 (warnings for crowded or covered drawing) and could be re-laid; the AWS icon terms text is still unverified (AK-D7, public repo with redistributed icons).
 
 ## AK-P1: Phase 1 - Repo scaffold
 
@@ -232,8 +232,10 @@ AK-P23 is next (AK-P18 to AK-P22 are complete): Download as SVG, PNG or WebP and
 
 - Deliver: Download as SVG, PNG and WebP of the picture as shown, and the Neutral switch (AK-D47); a pressed flow kept highlighted in the picture (AK-D53); Neutral greying the drawing only, off on every load (AK-D58); export fonts fetched at the first export (AK-D48) and kept in Cache Storage (AK-D57).
 - Acceptance: each format opens in a browser and an image viewer with Plex labels; a second export makes no font request; offline export completes with the system font; Neutral and Night are visible in the picture.
-- Status: planned.
-- Risk: Safari has no WebP encoder for a canvas, so the WebP choice is hidden where unsupported; on a `file://` page Chrome and Edge draw the exported SVG onto a canvas, encode PNG and WebP, fetch the fonts and keep them in Cache Storage (measured 2026-11-28, AK-D57), but Firefox and a published Artifact page were not tested, and an Artifact's content security policy may block the font fetch, which then falls back to the system font.
+- Status: complete; opening the files in an image viewer outside the browser was not done.
+- Evidence: on the Atlantic page the exports are 4260x4740 (2x the 2130x2370 viewBox): SVG 323,150 bytes with 81,072 bytes of embedded Plex (Sans 400 to 700 and Mono 500 as 2 rules, because Google serves one variable file per family), PNG 1,855,339, WebP 885,002, PNG with flow 2 pressed 1,712,506 with the other flows dimmed, Night PNG 10,113,145, Neutral PNG 1,852,384 with grey arrows. Font requests: 3 at the first export (stylesheet and 2 files), 0 at the second, 0 after a reload; an offline fresh context completes with the system font, and with Cache Storage removed the fonts stay in memory. New `download` and `neutral` scenarios; before the baseline rewrite the shots differed only inside the chip bar, or in Fit inside the tool row and zoom group. Suite 53 passed, 0 failed, 1 skipped; the baseline compare is all same. Commit `d06b20c`, tag `awsk/p23-done`.
+- Revisions: the picture is a clone of the drawing with the computed page styles written in as inline styles, so it carries no stylesheet; the file name is the title slug plus the pressed flow's id; Download and Neutral sit after Night in the tool row, which moves the Fit zoom group to 280px.
+- Risk: Safari has no WebP encoder for a canvas, so the WebP choice is hidden where unsupported; Firefox and a published Artifact page were not tested, and an Artifact's content security policy may block the font fetch, which then falls back to the system font; the Night PNG is about 5 times the light PNG because its gradient background compresses poorly.
 
 ## AK-P24: Phase 24 - Panels as tabs and accordion
 

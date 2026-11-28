@@ -4,7 +4,7 @@ pack: "awsketch"
 document: "introduction"
 status: "active"
 updated: "2026-11-28"
-code_ref: "1efceee"
+code_ref: "d06b20c"
 ---
 
 # awsketch - Introduction
@@ -39,7 +39,7 @@ Out of scope: auto-layout, non-AWS cloud icon sets, committing anything without 
 | Nodes | `g.node[data-id]` with `tabindex="0" role="button"`: transparent hit rect `rx=6`, `<use>` icon centred at `y+4`, `.nl` label at `icon_y+size+15`, `.ns` sublines every 13px |
 | Pools | Layer boxes: `.poolbox` rect, 5px coloured left bar, coloured `.nl` title at `y+22`, `.ns2` lines from `y+44` every 18px; a pool may contain nodes and may itself be a node |
 | Flows | Orthogonal paths written as `M x y H .. V ..`, ends placed on the icon as centred ports (AK-D24), classes `flow f-<id>`, optional dashes from a `7 5` pattern fitted to the line (AK-D25), `marker-start` for two-way flows; `.flabel` labels with a white `paint-order` halo, boxed when highlighted (AK-D27); numbered `.badge` circles; `.trunk` thick grey connector; dotted grey `<line>` connectors with ends snapped onto the icon edge (AK-D31); grey `.plain` arrows for an edge with no flow (AK-D30); any number of flows (AK-D29) |
-| Interaction | As decided in AK-D13 (approved shell layout) and AK-D38 (floating player, two chip views): chips select a flow; a timeline with step 0 as overview walks arrows with Back and Next; hover or focus lights an icon's own arrows; a click or Enter/Space on a node opens a card from a `D` map of `[title, AWS service, text]`; Fit, Pause and Night at the end of the slim chip bar; Fit (AK-D46) hides the title, hint and panels, puts the chips in a left rail and scales the whole diagram into view, with zoom out, a zoom level and zoom in; on width up to 700px the player floats at the bottom with the caption on its own row (AK-D54), the chips become a flow button with a list under it (AK-D45), and Fit scales the diagram to the screen width (AK-D55) |
+| Interaction | As decided in AK-D13 (approved shell layout) and AK-D38 (floating player, two chip views): chips select a flow; a timeline with step 0 as overview walks arrows with Back and Next; hover or focus lights an icon's own arrows; a click or Enter/Space on a node opens a card from a `D` map of `[title, AWS service, text]`; Fit, Pause, Night, Neutral and Download at the end of the slim chip bar; Neutral greys the drawing's flow arrows, badges and labels and is off on every load (AK-D58); Download saves the drawing as shown as SVG, PNG or WebP with Plex embedded (AK-D47, AK-D53, AK-D57); Fit (AK-D46) hides the title, hint and panels, puts the chips in a left rail and scales the whole diagram into view, with zoom out, a zoom level and zoom in; on width up to 700px the player floats at the bottom with the caption on its own row (AK-D54), the chips become a flow button with a list under it (AK-D45), and Fit scales the diagram to the screen width (AK-D55) |
 | Page sections | `header` (centred h1), `#chipbar` (chips shown as number and name, then `.tools`: view switch, Pause, Night, each a Lucide icon), `#bar` (Back / caption / Next, scrubber), sheet with the card popover, hint line, `<details>` sections |
 | Artifact contract | Met: colour tokens, dark mode, explicit body background, 16px phone gutter, no page-level horizontal scroll |
 
