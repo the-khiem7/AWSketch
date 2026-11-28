@@ -4,7 +4,7 @@ pack: "awsketch"
 document: "roadmap"
 status: "active"
 updated: "2026-11-28"
-code_ref: "4ee5571"
+code_ref: "1efceee"
 ---
 
 # awsketch - Roadmap
@@ -34,14 +34,14 @@ code_ref: "4ee5571"
 | AK-P19 | Notes removed, chip text, Lucide icons | AK-P18 | complete |
 | AK-P20 | Desktop player width and scrubber | AK-P19 | complete |
 | AK-P21 | Phone flow list and player | AK-P19 | complete |
-| AK-P22 | Fit mode and zoom | AK-P20, AK-P21 | planned |
+| AK-P22 | Fit mode and zoom | AK-P20, AK-P21 | complete |
 | AK-P23 | Download and neutral arrows | AK-P22 | planned |
 | AK-P24 | Panels as tabs and accordion | AK-P23 | planned |
 | AK-P25 | Light UI animations | AK-P24 | planned |
 
 ## Next action
 
-AK-P22 is next (AK-P18 to AK-P21 are complete): Fit, zoom and the zoom level (AK-D46), `#railbtn` and the separate rail view removed, and on a phone Fit to the screen width with pinch (AK-D55); the owner's on-screen review of the phone player and of a first-visit hint are asked at the AK-P24 design board gate. Unused Lucide symbols for later phases are in `.temp/lucide/sprite.svg`. The owner approved on 2026-11-28 running AK-P18 to AK-P25 through Orca workers (agent `kiro`, model from its own config) on branch `rework/shell`, one commit or more per task and an annotated `awsk/*` tag at each checkpoint, without asking between tasks; the run stops only at a gate that needs the owner. AK-P19 to AK-P25 follow in order; AK-P24 starts with a design board for the owner, no code. Still open from before: the `README.md` screenshots and their alt text still show the AK-P9 bar with Play and the phone drawer; the two sample specs carry layout warnings from AK-D28 (warnings for crowded or covered drawing) and could be re-laid; the AWS icon terms text is still unverified (AK-D7, public repo with redistributed icons).
+AK-P23 is next (AK-P18 to AK-P22 are complete): Download as SVG, PNG or WebP and the Neutral switch (AK-D47, AK-D53, AK-D58), with export fonts from Google Fonts kept in Cache Storage (AK-D48, AK-D57); the owner's on-screen review of the phone player, the Fit layout and a first-visit hint are asked at the AK-P24 design board gate. Unused Lucide symbols for later phases are in `.temp/lucide/sprite.svg`. The owner approved on 2026-11-28 running AK-P18 to AK-P25 through Orca workers (agent `kiro`, model from its own config) on branch `rework/shell`, one commit or more per task and an annotated `awsk/*` tag at each checkpoint, without asking between tasks; the run stops only at a gate that needs the owner. AK-P19 to AK-P25 follow in order; AK-P24 starts with a design board for the owner, no code. Still open from before: the `README.md` screenshots and their alt text still show the AK-P9 bar with Play and the phone drawer; the two sample specs carry layout warnings from AK-D28 (warnings for crowded or covered drawing) and could be re-laid; the AWS icon terms text is still unverified (AK-D7, public repo with redistributed icons).
 
 ## AK-P1: Phase 1 - Repo scaffold
 
@@ -223,7 +223,10 @@ AK-P22 is next (AK-P18 to AK-P21 are complete): Fit, zoom and the zoom level (AK
 
 - Deliver: Fit, zoom in, zoom out and a zoom level (AK-D46); `#railbtn` and the separate rail view removed; on a phone Fit to the screen width with pinch and the zoom buttons (AK-D55).
 - Acceptance: at 1440x900 and 1280x600 Fit shows the whole Atlantic diagram with no scroll and the rail at the left edge; the card opens next to its node at any zoom; the walk runs in Fit; leaving Fit restores the page.
-- Status: planned.
+- Status: complete, except the owner's on-screen review of the Fit layout, asked at the AK-P24 design board gate.
+- Evidence: on the Atlantic page Fit shows the whole diagram at 29 percent at 1440x900 (svg 616x686, tools row y 12-56, rail chips 64-576, player 764-884) and at 16 percent at 1280x600, with no scroll; zoom steps by 1.25 around the view centre and the level button returns to the whole diagram; at 49 percent a walk of flow 2 keeps the current arrow on screen and a card opens next to its node inside the view; at 390x800 the svg is 363.8 wide in a 364 sheet and the zoom group ends at 680 above the player top at 692. The new `fit` scenario replaces `rail`. Before the baseline rewrite the shots differed only inside the chip bar, where the Fit button replaced the rail switch. Suite 47 passed, 0 failed, 1 skipped; the baseline compare is all same. Commit `1efceee`, tag `awsk/p22-done`.
+- Revisions: Fit is not stored across reloads, the zoom group shows only in Fit, the wide tools sit in a row at the top-left above the rail chips (which shrink down to 28px high when 10 do not fit), on a phone the zoom group floats above the player, and Escape leaves Fit after the list, card and walk; these placements are the agent's and the owner reviews them at the design board gate.
+- Risk: at 1280x600 the Atlantic diagram fits at 16 percent and its labels need zoom to read; pinch and touch were not tried on a device; the worker saw one `counter` timeout on the Atlantic page that did not recur in four runs.
 
 ## AK-P23: Phase 23 - Download and neutral arrows
 

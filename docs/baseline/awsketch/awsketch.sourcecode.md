@@ -4,7 +4,7 @@ pack: "awsketch"
 document: "sourcecode"
 status: "active"
 updated: "2026-11-28"
-code_ref: "4ee5571"
+code_ref: "1efceee"
 ---
 
 # awsketch - Source Code
@@ -113,7 +113,8 @@ One block in `assets/shell.html`, state in `flow`, `walking`, `hops`, `h`. The s
 | Neighbourhood | `nbOn()` on hover or focus lights the node's arrows and ends and the labels and badges with the same `data-e`; no tip (AK-D27) |
 | Label boxes | `fitLabels()` sizes each `.flbox` from its text's `getBBox()` on load and after `document.fonts.ready`; the box shows for a linked, pressed or walked label |
 | Card | `openPop()` positions `#pop` next to the icon (CSS pins it above the floating player on a phone); Tab stays inside; Escape closes |
-| Night / rail | `localStorage` `awsk-night`, `awsk-rail`; Night adds `.tile` rects once; `#railbtn` (`list`), `#motion` (`pause` / `play`), `#neon` (`moon-star`) sit in `.tools` inside `#chipbar`, and `body.rail` CSS alone moves chips and tools to the left edge (AK-D38, AK-D39) |
+| Night / tools | `localStorage` `awsk-night`; Night adds `.tile` rects once; `#fitbtn` (`scan`), `#motion` (`pause` / `play`), `#neon` (`moon-star`) sit in `.tools` inside `#chipbar` |
+| Fit and zoom | `#fitbtn` toggles `body.fit`, not stored (AK-D46); `body.fit` CSS hides the header, hint and panels, makes `.sheet` a fixed scroll area right of the rail and above the player, and moves the chips to a left rail and the tools to a top-left row, with `.chiprow{display:contents}` as the containing-block guard (AK-D39); `wholeScale()` fits the viewBox (width only on a phone, AK-D55); `setZoom()` sets the svg size and `#zlevel`, steps 1.25 between 0.1 and 4 around the view centre; `#zoom` sits outside `#chipbar`; `follow()` and `openPop()` work inside the scrolled sheet; Escape leaves Fit last |
 | Phone | `layout()` on the `(max-width:700px)` change makes the caption a tap-to-open button; `follow()` scrolls the current arrow into view between `#chipbar` and `#bar`; `--dh` holds the floating player's height; `#bar` is a grid with `#cap` on its own row above Back, `#scrub`, `#ctr` and Next (AK-D54) |
 | Flow list | On a phone `#flowbtn` replaces the chip strip and `.chips` (`#flowlist`) is the list under it, the same chip buttons and press handler (AK-D45); `syncFlowBtn()` copies the pressed chip's number, name and `--c` into the button; `fitList()` ends the list above `#bar`; `setList()` opens and closes it on a pick, Escape, an outside tap or Tab out |
 
