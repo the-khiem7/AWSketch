@@ -6,7 +6,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
 <style>
-/* Sections, in order: tokens and theme, page and sheet, player, chip bar, tooltips, card, diagram, flow highlight and motion, neighbourhood hover, steps walk, pause, Night, wide screens, rail, phone. */
+/* Sections, in order: tokens and theme, page and sheet, player, chip bar, tooltips, card, diagram, flow highlight and motion, neighbourhood hover, steps walk, pause, Night, wide screens, Fit, phone. */
 /* Layout: one column; diagram on a fixed white "drawing sheet" (AWS icon colours need it), page chrome follows the theme. */
 /* == Tokens and theme == :root defaults first; the dark OS rule and the data-theme rule (set by Night) set the same values and tie at (0,2,0), so they must stay after :root. */
 :root{
@@ -34,7 +34,7 @@ details ol,details ul{margin:0 0 14px;padding-left:20px}
 details li{margin:4px 0}
 
 /* == Player == the #bar rules and the chip bar rules are interleaved below. Order is load-bearing: the phone block at the end overrides #bar, #cap, .media, .chiprow, .chip, .steps and .tools .tool at equal specificity and must stay last. */
-/* control bar: a floating media-style player at the bottom - Back / caption / Next, the scrubber on its lower edge; the flow chips sit in the rail on the left */
+/* control bar: a floating media-style player at the bottom - Back / caption / Next, the scrubber on its lower edge; in Fit the flow chips sit in a rail on the left */
 #bar{position:fixed;left:16px;right:16px;bottom:16px;z-index:20;width:min(980px,calc(100% - 32px));margin:0 auto;display:grid;grid-template-columns:auto minmax(0,1fr) auto;
   align-items:center;gap:0 10px;padding:6px 10px 0;border:1px solid var(--line);border-radius:var(--r-l);
   background:color-mix(in srgb,var(--card) 88%,transparent);backdrop-filter:blur(6px);box-shadow:0 8px 24px rgba(15,21,28,.16)}
@@ -180,29 +180,41 @@ body.night .poolbox{fill:transparent}
   #bar.wide{width:auto;margin:0}
 }
 
-/* == Rail == every selector starts with body.rail and so out-ranks the base chip bar rules by specificity; the block stays after the wide screens block. */
-/* vertical rail (opt-in, wide screens): the committed rail - numbered squares on the left that open to the flow name,
-   the switch top-left, and Pause and Night bottom-left */
+/* == Fit == Fit is body.fit: the header, hint and panels are hidden and the diagram is scaled by the script (inline width and height on the svg). */
+body.fit header,body.fit .hint,body.fit details{display:none}
+body.fit .sheet>svg{min-width:0;max-width:none}
+/* the zoom group is a sibling of the chip bar and fixed on its own; it is hidden outside Fit */
+#zoom{position:fixed;z-index:24;display:flex;gap:8px}
+#zoom .tool{box-shadow:0 4px 14px rgba(15,21,28,.12)}
+#zlevel{min-width:64px;font-variant-numeric:tabular-nums}
+/* == Fit, wide screens == every selector starts with body.fit and so out-ranks the base chip bar rules by specificity; the block stays after the wide screens block. */
+/* Fit: tools in a row top-left (Fit, Pause, Night, then the zoom group), the flow chips as a rail of numbered squares below them that open to the flow name,
+   the diagram in the area right of the rail and above the player */
 @media (min-width:701px){
-  /* display:contents drops the slim bar's own box, so its backdrop-filter cannot become the containing block of the fixed rail */
-  body.rail .chiprow{display:contents}
-  body.rail .wrap{max-width:none;padding-left:88px}
-  body.rail #bar{left:88px;width:min(980px,calc(100% - 104px))}
-  body.rail #bar.wide{width:auto;margin:0}
-  body.rail .chips{position:fixed;left:14px;top:calc(50% + 10px);transform:translateY(-50%);flex:none;flex-direction:column;overflow:visible;gap:10px;z-index:21}
-  body.rail .chip{width:44px;height:44px;min-height:44px;padding:0;overflow:hidden;white-space:nowrap;background:var(--card);border:2.5px solid var(--c,var(--muted));transition:width .22s ease}
-  body.rail #f-all{--c:var(--muted)}
-  body.rail .chip i{display:none}
-  body.rail .chip .n{flex:0 0 39px;text-align:center;font:700 14px var(--mono)}
-  body.rail .chip .t{opacity:0;transition:opacity .15s;padding-right:16px}
-  body.rail .chip:hover,body.rail .chip:focus-visible{width:240px}
-  body.rail .chip:hover .t,body.rail .chip:focus-visible .t{opacity:1}
-  body.rail .chip[aria-pressed="true"]{background:var(--c,var(--muted));color:#fff;box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--c,var(--muted))}
-  body.rail #f-all[aria-pressed="true"]{color:#fff}
-  body.rail .tools{position:fixed;left:16px;bottom:16px;z-index:22;flex-direction:column;gap:8px;padding:0;border:0}
-  body.rail #railbtn{position:fixed;left:16px;top:16px}
-  body.rail .tools .tool{width:44px;height:44px;min-height:44px;box-shadow:0 4px 14px rgba(15,21,28,.12)}
-  body.rail .tools .tip::after{right:auto;left:calc(100% + 10px);top:50%;transform:translateY(-50%)}
+  /* display:contents drops the slim bar's own box, so its backdrop-filter cannot become the containing block of the fixed rail chips and tools */
+  body.fit .chiprow{display:contents}
+  body.fit .wrap{padding:0}
+  body.fit .sheet{position:fixed;left:88px;right:16px;top:64px;bottom:calc(var(--dh,60px) + 28px);display:flex;overflow:auto}
+  /* auto margins centre a diagram smaller than the area and become 0 when it is larger, so a zoomed diagram scrolls from its top-left corner */
+  body.fit .sheet>svg{flex:none;margin:auto}
+  body.fit #bar{left:88px;width:min(980px,calc(100% - 104px))}
+  body.fit #bar.wide{width:auto;margin:0}
+  /* the column shrinks its squares (not below 28px) when the page has more chips than the height holds */
+  body.fit .chips{position:fixed;left:14px;top:64px;max-height:calc(100vh - 76px);flex:none;flex-direction:column;overflow:visible;gap:8px;z-index:21}
+  body.fit .chip{flex:0 1 auto;width:44px;height:44px;min-height:28px;padding:0;overflow:hidden;white-space:nowrap;background:var(--card);border:2.5px solid var(--c,var(--muted));transition:width .22s ease}
+  body.fit #f-all{--c:var(--muted)}
+  body.fit .chip i{display:none}
+  body.fit .chip .n{flex:0 0 39px;text-align:center;font:700 14px var(--mono)}
+  body.fit .chip .t{opacity:0;transition:opacity .15s;padding-right:16px}
+  body.fit .chip:hover,body.fit .chip:focus-visible{width:240px}
+  body.fit .chip:hover .t,body.fit .chip:focus-visible .t{opacity:1}
+  body.fit .chip[aria-pressed="true"]{background:var(--c,var(--muted));color:#fff;box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--c,var(--muted))}
+  body.fit #f-all[aria-pressed="true"]{color:#fff}
+  body.fit .tools{position:fixed;left:16px;top:12px;z-index:22;gap:8px;padding:0;border:0}
+  body.fit .tools .tool,#zoom .tool{width:44px;height:44px;min-height:44px;box-shadow:0 4px 14px rgba(15,21,28,.12)}
+  body.fit #zlevel{width:auto;min-width:64px;padding:0 8px}
+  #zoom{left:176px;top:12px}
+  body.fit .tools .tip::after,#zoom .tip::after{right:auto;left:0}
 }
 
 /* == Phone == overrides base rules of equal specificity (#bar, #cap, .media, .chiprow, .chip, .steps, .tools .tool), so it must stay the last block. */
@@ -240,7 +252,10 @@ body.night .poolbox{fill:transparent}
   .chip .t{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis}
   body.night .chips{background:#05070D;border-color:#22304A}
   .tools .tool{width:36px;min-width:36px;min-height:36px;height:36px}
-  #railbtn{display:none!important}
+  /* the zoom group floats at the right just above the player; --dh is the player height */
+  #zoom{right:8px;bottom:calc(var(--dh,200px) + 20px);gap:4px}
+  #zoom .tool{min-height:40px}
+  #zoom .tip::after{top:auto;bottom:calc(100% + 8px);right:0;left:auto}
   #pop{position:fixed!important;left:12px!important;right:12px;top:auto!important;bottom:calc(var(--dh,200px) + 24px);width:auto;max-height:45vh;overflow:auto;z-index:31}
 }
 </style>
@@ -300,7 +315,9 @@ SOFTWARE.
 <symbol id="i-pause" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="14" y="3" width="5" height="18" rx="1"/><rect x="5" y="3" width="5" height="18" rx="1"/></symbol>
 <symbol id="i-play" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/></symbol>
 <symbol id="i-chevron-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></symbol>
-<symbol id="i-list" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h.01"/><path d="M3 12h.01"/><path d="M3 19h.01"/><path d="M8 5h13"/><path d="M8 12h13"/><path d="M8 19h13"/></symbol>
+<symbol id="i-scan" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/></symbol>
+<symbol id="i-zoom-in" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/><line x1="11" x2="11" y1="8" y2="14"/><line x1="8" x2="14" y1="11" y2="11"/></symbol>
+<symbol id="i-zoom-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/><line x1="8" x2="14" y1="11" y2="11"/></symbol>
 </svg>
 <main class="wrap">
   <header>
@@ -315,10 +332,17 @@ SOFTWARE.
       {{chips}}
     </div>
     <div class="tools" role="toolbar" aria-label="Motion and theme">
-  <button type="button" class="tool tip" id="railbtn" aria-label="Vertical rail" aria-pressed="false" data-tip="Switch the flows between the bar and a vertical rail on the left"><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg></button>
+  <button type="button" class="tool tip" id="fitbtn" aria-label="Fit to screen" aria-pressed="false" data-tip="Fit: hide the title and panels and show the whole diagram, flows on the left"><svg class="ic" aria-hidden="true"><use href="#i-scan"/></svg></button>
   <button type="button" class="tool tip" id="motion" aria-label="Pause motion" aria-pressed="false" data-tip="Pause or resume moving dashes and packets"><svg class="ic" aria-hidden="true"><use href="#i-pause"/></svg></button>
   <button type="button" class="tool tip" id="neon" aria-label="Night mode" aria-pressed="false" data-tip="Night mode: dark sheet, glowing arrows"><svg class="ic" aria-hidden="true"><use href="#i-moon-star"/></svg></button>
     </div>
+  </div>
+
+  <!-- zoom group: shown in Fit only; a sibling of the chip bar, not inside it, so the chip bar's backdrop-filter never becomes its containing block -->
+  <div id="zoom" role="group" aria-label="Zoom" hidden>
+    <button type="button" class="tool tip" id="zout" aria-label="Zoom out" data-tip="Zoom out"><svg class="ic" aria-hidden="true"><use href="#i-zoom-out"/></svg></button>
+    <button type="button" class="tool tip" id="zlevel" aria-label="Whole diagram" data-tip="Zoom level: press for the whole diagram">100%</button>
+    <button type="button" class="tool tip" id="zin" aria-label="Zoom in" data-tip="Zoom in"><svg class="ic" aria-hidden="true"><use href="#i-zoom-in"/></svg></button>
   </div>
 
   <!-- player: back, caption, next, scrubber -->
@@ -348,16 +372,17 @@ SOFTWARE.
 </main>
 
 <script>
-// Sections, in order: setup, packets, flow selection, flow list, label boxes, neighbourhood hover, timeline, step counter and ticks, player width, arrow keys, pause, card, phone caption, Night, rail, Escape and start-up.
+// Sections, in order: setup, packets, flow selection, flow list, label boxes, neighbourhood hover, timeline, step counter and ticks, player width, arrow keys, pause, card, phone caption, Night, Fit and zoom, Escape and start-up.
 const D = {{detail_map}};
 {
   // == Setup ==
-  // reads: D, #bar, .sheet, #cap, #pv, #nx, #motion, #scrub, #hop, #neon, #railbtn, #chipbar, details ol li, .chip (data-f, i, .t), path.flow (f-* class, data-from/to/from-group/to-group), matchMedia max-width 700px, localStorage via store
+  // reads: D, #bar, .sheet, #cap, #pv, #nx, #motion, #scrub, #hop, #neon, #chipbar, body.fit, details ol li, .chip (data-f, i, .t), path.flow (f-* class, data-from/to/from-group/to-group), matchMedia max-width 700px, localStorage via store
   // writes: .flow color, .chip --c, FNAME, FLOWS, FIDS, EDGES, --dh on the root element
   const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
   const phone=matchMedia('(max-width:700px)');
   const NS='http://www.w3.org/2000/svg',bar=$('#bar'),sheet=$('.sheet'),svg=sheet.querySelector('svg'),cap=$('#cap'),intro=cap.textContent;
-  const pv=$('#pv'),nx=$('#nx'),mo=$('#motion'),rg=$('#scrub'),hopEl=$('#hop'),nn=$('#neon'),rl=$('#railbtn'),cb=$('#chipbar');
+  const pv=$('#pv'),nx=$('#nx'),mo=$('#motion'),rg=$('#scrub'),hopEl=$('#hop'),nn=$('#neon'),cb=$('#chipbar');
+  const fitOn=()=>document.body.classList.contains('fit');
   const store={get(k){
     // storage can throw (blocked, private mode, file origin); fall back to null
     try{return localStorage.getItem(k)}catch(e){return null}
@@ -542,8 +567,8 @@ const D = {{detail_map}};
   }
 
   // == Timeline ==
-  // reads: flow, EDGES, hops, h, phone, #bar and #chipbar geometry
-  // writes: walking, hops, h, .sheet.walk, .past/.now/.seen/.off, #scrub max/value/--c/aria-valuetext, #pv and #nx disabled, #hop text, packets, page scroll; calls drawTicks, showCount and fit
+  // reads: flow, EDGES, hops, h, phone, body.fit, #bar, #chipbar and .sheet geometry
+  // writes: walking, hops, h, .sheet.walk, .past/.now/.seen/.off, #scrub max/value/--c/aria-valuetext, #pv and #nx disabled, #hop text, packets, page and sheet scroll; calls drawTicks, showCount and fit
   // timeline: step 0 is the overview, steps 1..N walk the arrows of the pressed flow (or all of them)
   function overview(){
     walking=false;
@@ -591,9 +616,18 @@ const D = {{detail_map}};
     setTimeout(follow,30)
   }
   function follow(){
-    // auto-scroll is for the phone layout during a walk; hops[h] may be gone when the 30 ms timer fires after overview
-    if(!phone.matches||!walking||!hops[h])return;
-    const r=hops[h].p.getBoundingClientRect(),s=sheet.getBoundingClientRect(),b=bar.getBoundingClientRect();
+    // auto-scroll is for the phone layout and Fit during a walk; hops[h] may be gone when the 30 ms timer fires after overview
+    if(!(phone.matches||fitOn())||!walking||!hops[h])return;
+    const r=hops[h].p.getBoundingClientRect(),s=sheet.getBoundingClientRect();
+    if(!phone.matches){
+      // wide Fit: the sheet is the scroll area; move it only when the arrow is not wholly inside it (8px inset), and then centre the arrow on the sides that failed
+      const m=8+sheet.clientLeft,vl=s.left+m,vr=s.right-m,vt=s.top+m,vb=s.bottom-m,
+        dx=r.left<vl||r.right>vr?(r.left+r.width/2)-(s.left+s.width/2):0,
+        dy=r.top<vt||r.bottom>vb?(r.top+r.height/2)-(s.top+s.height/2):0;
+      if(dx||dy)sheet.scrollBy({left:dx,top:dy,behavior:'smooth'});
+      return
+    }
+    const b=bar.getBoundingClientRect();
     sheet.scrollBy({left:(r.left+r.width/2)-(s.left+s.width/2),behavior:'smooth'});
     const top=cb.getBoundingClientRect().bottom+8,bot=b.top-12;
     // scroll only when the arrow lies outside the band between chip bar and player
@@ -712,7 +746,7 @@ const D = {{detail_map}};
   };
 
   // == Card ==
-  // reads: D, node data-id, sheet scroll and size, pop.hidden, last
+  // reads: D, node data-id, sheet scroll and size, body.fit, phone, pop.hidden, last
   // writes: #pop (created and appended to .sheet), .node.sel, focus; also wires the node click, key and hover listeners
   // service card
   const pop=document.createElement('div');
@@ -741,12 +775,15 @@ const D = {{detail_map}};
     pop.querySelector('p').textContent=d[2];
     pop.hidden=false;
     const r=n.getBoundingClientRect(),s=sheet.getBoundingClientRect();
+    // in wide Fit the sheet scrolls in both directions and is clipped to the viewport, so the card is kept inside the part of it that is on screen
+    const view=fitOn()&&!phone.matches,x0=view?sheet.scrollLeft:0,y0=view?sheet.scrollTop:0,
+      x1=view?x0+sheet.clientWidth:sheet.scrollWidth,y1=view?y0+sheet.clientHeight:sheet.scrollHeight;
     let x=r.right-s.left+sheet.scrollLeft+8,y=r.top-s.top;
     // flip the card to the left of the icon when it would overflow the sheet (300 = card width)
-    if(x+300>sheet.scrollWidth)x=r.left-s.left+sheet.scrollLeft-308;
-    y=Math.min(y,sheet.scrollHeight-pop.offsetHeight-8);
-    pop.style.left=Math.max(8,x)+'px';
-    pop.style.top=Math.max(8,y)+'px';
+    if(x+300>x1)x=r.left-s.left+sheet.scrollLeft-308;
+    y=Math.min(y,y1-pop.offsetHeight-8);
+    pop.style.left=Math.max(x0+8,x)+'px';
+    pop.style.top=Math.max(y0+8,y)+'px';
     pop.querySelector('.x').focus({preventScroll:true})
   }
   pop.querySelector('.x').onclick=closePop;
@@ -840,21 +877,92 @@ const D = {{detail_map}};
   nn.onclick=()=>setNight(!document.body.classList.contains('night'));
   setNight(store.get('awsk-night')==='1');
 
-  // == Rail ==
-  // reads: storage awsk-rail, body.rail
-  // writes: body.rail, #railbtn aria-pressed, storage
-  // vertical rail switch
-  function setRail(on){
-    document.body.classList.toggle('rail',on);
-    rl.setAttribute('aria-pressed',on);
-    store.set('awsk-rail',on?'1':'')
+  // == Fit and zoom ==
+  // reads: svg viewBox, .sheet size and border, phone, pop.hidden, walking, window and sheet scroll
+  // writes: body.fit, #fitbtn aria-pressed, #zoom hidden, svg inline width and height, #zlevel text, #zin and #zout disabled, sheet and window scroll, pop.hidden and .node.sel; calls follow
+  // Fit hides the header, hint and panels, puts the flow chips in a left rail and scales the whole diagram into the free area (on a phone: to the sheet width); the zoom buttons scale from there. Not stored: every load starts outside Fit
+  const ft=$('#fitbtn'),zm=$('#zoom'),zi=$('#zin'),zo=$('#zout'),zl=$('#zlevel');
+  const VB=svg.viewBox.baseVal,STEP=1.25,ZMIN=.1,ZMAX=4;
+  let zoom=1,manual=false;
+  function wholeScale(){
+    // border-box minus borders: scrollbars of a zoomed diagram must not change the measure
+    const b=sheet.clientLeft,cw=sheet.offsetWidth-2*b,ch=sheet.offsetHeight-2*b;
+    // a phone fits the width only; fitting the height as well would make the labels unreadable
+    const s=phone.matches?cw/VB.width:Math.min(cw/VB.width,ch/VB.height);
+    // rounded down, so a rounding error never makes the whole diagram overflow its area
+    return Math.floor(s*1e4)/1e4
   }
-  rl.onclick=()=>setRail(!document.body.classList.contains('rail'));
-  setRail(store.get('awsk-rail')==='1');
+  function showZoom(){
+    svg.style.width=VB.width*zoom+'px';
+    svg.style.height=VB.height*zoom+'px';
+    zl.textContent=Math.round(zoom*100)+'%';
+    zi.disabled=zoom>=ZMAX;
+    zo.disabled=zoom<=ZMIN
+  }
+  function setZoom(z,keep){
+    // the point at the centre of the view stays there: its place in the diagram is a fraction of the svg box before and after; on a phone the page scrolls vertically, so the window is the vertical view
+    const a=svg.getBoundingClientRect(),s=sheet.getBoundingClientRect(),
+      cx=s.left+sheet.clientLeft+sheet.clientWidth/2,cy=phone.matches?innerHeight/2:s.top+sheet.clientTop+sheet.clientHeight/2,
+      fx=Math.min(1,Math.max(0,(cx-a.left)/a.width)),fy=Math.min(1,Math.max(0,(cy-a.top)/a.height));
+    zoom=z;
+    showZoom();
+    // the whole-diagram scale needs no scroll: the diagram fits its area
+    if(!keep)return;
+    const n=svg.getBoundingClientRect();
+    sheet.scrollLeft+=n.left+fx*n.width-cx;
+    if(phone.matches)scrollBy(0,n.top+fy*n.height-cy);
+    else sheet.scrollTop+=n.top+fy*n.height-cy
+  }
+  function setFit(on){
+    // a card open at the old scale would point at the wrong place
+    if(!pop.hidden){
+      pop.hidden=true;
+      $$('.node.sel').forEach(n=>n.classList.remove('sel'))
+    }
+    document.body.classList.toggle('fit',on);
+    ft.setAttribute('aria-pressed',on);
+    zm.hidden=!on;
+    manual=false;
+    if(on){
+      setZoom(wholeScale(),false);
+      // a walk in progress keeps its arrow in view at the new scale
+      if(walking)setTimeout(follow,30)
+    }
+    else{
+      svg.style.removeProperty('width');
+      svg.style.removeProperty('height');
+      sheet.scrollLeft=0;
+      sheet.scrollTop=0
+    }
+  }
+  ft.onclick=()=>setFit(!fitOn());
+  zi.onclick=()=>{
+    manual=true;
+    setZoom(Math.min(ZMAX,zoom*STEP),true)
+  };
+  zo.onclick=()=>{
+    manual=true;
+    setZoom(Math.max(ZMIN,zoom/STEP),true)
+  };
+  zl.onclick=()=>{
+    manual=false;
+    setZoom(wholeScale(),false)
+  };
+  // a resize, a phone rotation or a change of the player height (the area ends above it) moves the area; at the whole-diagram scale the diagram follows it, after a manual zoom the level stays
+  new ResizeObserver(()=>{
+    // outside Fit the diagram has its own width rules; after a manual zoom the level is kept
+    if(!fitOn()||manual)return;
+    setZoom(wholeScale(),false)
+  }).observe(sheet);
+  // crossing the phone breakpoint changes the rule (width only or both sides), so the level starts again from the whole diagram
+  phone.addEventListener('change',()=>{
+    manual=false;
+    if(fitOn())setZoom(wholeScale(),false)
+  });
 
   // == Escape and start-up ==
-  // reads: pop.hidden, walking, #flowlist .open
-  // writes: body.notip, popWasOpen; calls closePop, setList, overview, caption
+  // reads: pop.hidden, walking, #flowlist .open, body.fit
+  // writes: body.notip, popWasOpen; calls closePop, setList, overview, setFit, caption
   // Escape closes the innermost layer only, and hides tooltips (WCAG 1.4.13)
   let popWasOpen=false;
   // capture phase: record the card state before any other keydown handler can change it
@@ -866,7 +974,9 @@ const D = {{detail_map}};
     // the phone flow list is the innermost layer when it is open
     if(fl.classList.contains('open'))setList(false,true);
     else if(popWasOpen)closePop();
-    else if(walking)overview() // last layer: leave a step walk
+    else if(walking)overview();
+    // last layer: leave Fit
+    else if(fitOn())setFit(false)
   });
   document.addEventListener('pointermove',()=>document.body.classList.remove('notip'));
   document.addEventListener('focusin',()=>document.body.classList.remove('notip'));

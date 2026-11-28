@@ -471,10 +471,10 @@ def sc_icons(e):
     ev(pg, "id=>document.querySelector('.node[data-id=\"'+CSS.escape(id)+'\"]').dispatchEvent(new MouseEvent('click',{bubbles:true}))", ids[0])
     check(not ev(pg, "document.querySelector('#pop').hidden"), "card did not open")
     # every control button of the chip bar tools, the player and the card holds a Lucide symbol that exists in the page
-    rows = ev(pg, """()=>[...document.querySelectorAll('.tools button, #bar button, #pop button')].map(b=>{
+    rows = ev(pg, """()=>[...document.querySelectorAll('.tools button, #zoom #zin, #zoom #zout, #bar button, #pop button')].map(b=>{
       const u=b.querySelector('svg use'),h=u&&u.getAttribute('href');
       return {id:b.id||b.className,href:h,found:!!(h&&h.startsWith('#i-')&&document.querySelector('svg symbol'+h)),text:b.textContent.trim()}})""")
-    check(len(rows) == 6, f"expected 6 control buttons, found {len(rows)}: {rows}")
+    check(len(rows) == 8, f"expected 8 control buttons, found {len(rows)}: {rows}")
     for r in rows:
         check(r["found"], f"{r['id']}: no svg use resolving to a symbol ({r['href']})")
         check(r["text"] == "", f"{r['id']}: control still holds text {r['text']!r}")
@@ -496,61 +496,322 @@ def sc_icons(e):
     check(src.count("Copyright (c) 2026 Lucide Icons and Contributors") == 1, "Lucide licence text missing or repeated")
 
 
-def sc_rail(e):
-    pg = e.open(1440, 900)
+def apart(a, b, tol=0.5):
+    return a["r"] <= b["l"] + tol or b["r"] <= a["l"] + tol or a["b"] <= b["t"] + tol or b["b"] <= a["t"] + tol
+
+
+def inside(a, w, h, tol=0.5):
+    return a["l"] >= -tol and a["t"] >= -tol and a["r"] <= w + tol and a["b"] <= h + tol
+
+
+def within(a, o, tol=1.5):
+    return a["l"] >= o["l"] - tol and a["t"] >= o["t"] - tol and a["r"] <= o["r"] + tol and a["b"] <= o["b"] + tol
+
+
+def view_rect(pg):
+    """the part of the sheet that shows the diagram: the padding box, without the borders."""
+    return ev(pg, """()=>{const s=document.querySelector('.sheet'),r=s.getBoundingClientRect();
+      return {l:r.left+s.clientLeft,t:r.top+s.clientTop,r:r.left+s.clientLeft+s.clientWidth,b:r.top+s.clientTop+s.clientHeight}}""")
+
+
+def fit_state(pg):
+    return ev(pg, """()=>{const s=document.querySelector('.sheet'),v=document.querySelector('.sheet>svg'),vb=v.viewBox.baseVal,r=v.getBoundingClientRect(),d=document.documentElement;
+      return {w:r.width,h:r.height,vbw:vb.width,pct:document.querySelector('#zlevel').textContent,sx:s.scrollWidth-s.clientWidth,sy:s.scrollHeight-s.clientHeight,
+        px:d.scrollWidth-d.clientWidth,py:d.scrollHeight-d.clientHeight,fit:document.body.classList.contains('fit'),
+        pressed:document.querySelector('#fitbtn').getAttribute('aria-pressed'),zoomHidden:document.querySelector('#zoom').hidden}}""")
+
+
+def centre_frac(pg):
+    return ev(pg, """()=>{const s=document.querySelector('.sheet'),r=s.getBoundingClientRect(),v=document.querySelector('.sheet>svg').getBoundingClientRect(),
+      cx=r.left+s.clientLeft+s.clientWidth/2,cy=r.top+s.clientTop+s.clientHeight/2;
+      return {fx:(cx-v.left)/v.width,fy:(cy-v.top)/v.height,bigx:v.width>s.clientWidth+2,bigy:v.height>s.clientHeight+2}}""")
+
+
+def visible_node(pg, ids, skip=()):
+    """(id, x, y) of a node whose centre is on screen inside the sheet view and not covered."""
+    for nid in ids:
+        if nid in skip:
+            continue
+        x, y, ok = ev(pg, """id=>{const n=document.querySelector('.node[data-id="'+CSS.escape(id)+'"]'),s=document.querySelector('.sheet'),v=s.getBoundingClientRect(),
+          r=n.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2,t=document.elementFromPoint(x,y);
+          const inView=x>v.left+s.clientLeft+20&&x<v.left+s.clientLeft+s.clientWidth-20&&y>v.top+s.clientTop+20&&y<v.top+s.clientTop+s.clientHeight-20;
+          return [x,y,inView&&!!(t&&t.closest('.node')===n)]}""", nid)
+        if ok:
+            return nid, x, y
+    raise AssertionError("no node on screen to point at")
+
+
+def arrow_on_screen(pg):
+    return ev(pg, """()=>{const p=document.querySelector('path.flow.now');if(!p)return false;const r=p.getBoundingClientRect(),s=document.querySelector('.sheet').getBoundingClientRect();
+      const cx=r.left+r.width/2,cy=r.top+r.height/2;return cx>s.left&&cx<s.right&&cy>s.top&&cy<s.bottom&&r.right>s.left&&r.left<s.right&&r.bottom>s.top&&r.top<s.bottom}""")
+
+
+def fit_wide(e, w, h):
+    tag = f"{e.spec['name']} {w}x{h}"
+    pg = e.open(w, h)
     chips = ev(pg, "[...document.querySelectorAll('.chip')].map(c=>c.id)")
+    fids = flow_ids(pg)
     slim = {i: rect(pg, "#" + i) for i in chips}
-    slim_bar = rect(pg, "#bar")
-    tops = {round(r["t"]) for r in slim.values()}
-    check(len(tops) == 1, f"slim bar chips not on one row: {tops}")
-    lefts = [slim[i]["l"] for i in chips]
-    check(lefts == sorted(lefts), "slim chips not left to right")
-    check(not cls(pg, "body", "rail") and attr(pg, "#railbtn", "aria-pressed") == "false", "rail on at load")
-    pg.locator("#railbtn").click()
-    check(cls(pg, "body", "rail") and attr(pg, "#railbtn", "aria-pressed") == "true", "rail did not turn on")
-    check(ev(pg, "localStorage.getItem('awsk-rail')") == "1", "rail choice not stored")
+    slim_bar, slim_sheet, slim_cb = rect(pg, "#bar"), rect(pg, ".sheet"), rect(pg, "#chipbar")
+    check(len({round(r["t"]) for r in slim.values()}) == 1, f"{tag}: slim bar chips not on one row")
+    st = fit_state(pg)
+    check(not st["fit"] and st["pressed"] == "false" and st["zoomHidden"], f"{tag}: Fit on at load: {st}")
+    check(attr(pg, "#fitbtn", "aria-label") and ev(pg, "document.querySelector('#fitbtn').dataset.tip"), f"{tag}: Fit button has no label or tip")
+    check(ev(pg, "getComputedStyle(document.querySelector('#zoom')).display") == "none", f"{tag}: zoom group visible outside Fit")
+    check(count(pg, "#railbtn") == 0, f"{tag}: #railbtn still in the page")
+    pg.locator("#fitbtn").click()
+    pg.mouse.move(w - 1, h - 1)
+    pg.wait_for_timeout(300)
+    st = fit_state(pg)
+    check(st["fit"] and st["pressed"] == "true" and not st["zoomHidden"], f"{tag}: Fit did not turn on: {st}")
+    vis = ev(pg, "['header','.hint','details'].map(s=>[...document.querySelectorAll(s)].filter(e=>getComputedStyle(e).display!=='none').length)")
+    check(vis == [0, 0, 0], f"{tag}: title, hint or panels still shown in Fit: {vis}")
+    check(max(st["sx"], st["sy"], st["px"], st["py"]) <= 1, f"{tag}: scroll in Fit at the whole-diagram scale: {st}")
+    v, svg_r = view_rect(pg), rect(pg, ".sheet>svg")
+    check(within(svg_r, v), f"{tag}: the whole diagram is not inside the diagram area: {svg_r} in {v}")
+    z0 = st["w"] / st["vbw"]
+    check(st["pct"] == f"{round(z0 * 100)}%", f"{tag}: level {st['pct']!r} for scale {z0:.4f}")
+    check(abs(svg_r["w"] - (v["r"] - v["l"])) < 1.5 or abs(svg_r["h"] - (v["b"] - v["t"])) < 1.5, f"{tag}: the diagram touches neither side of its area: {svg_r} in {v}")
+    # rail chips: one column at the left edge, top to bottom, squares that may shrink in height only
     r = {i: rect(pg, "#" + i) for i in chips}
-    xs = {round(v["l"]) for v in r.values()}
-    check(len(xs) == 1 and max(xs) < 40, f"rail chips not one column at the left edge: {xs}")
+    xs = {round(q["l"]) for q in r.values()}
+    check(len(xs) == 1 and max(xs) < 40, f"{tag}: rail chips not one column at the left edge: {xs}")
     ys = [r[i]["t"] for i in chips]
-    check(ys == sorted(ys) and len(set(ys)) == len(ys), "rail chips not top to bottom")
-    check(all(abs(v["w"] - 44) < 1.5 and abs(v["h"] - 44) < 1.5 for v in r.values()), "rail chips not 44 square")
-    rb, mo, nn = (rect(pg, "#" + i) for i in ("railbtn", "motion", "neon"))
-    check(abs(rb["l"] - 16) < 1.5 and abs(rb["t"] - 16) < 1.5, f"rail switch not top-left: {rb}")
-    check(all(abs(v["l"] - 16) < 1.5 for v in (mo, nn)), "tools not at the left edge")
-    check(mo["t"] < nn["t"] and abs(nn["b"] - (900 - 16)) < 1.5, f"tools not stacked at the bottom-left: {mo} {nn}")
-    check(r[chips[-1]]["b"] < mo["t"] and r[chips[0]]["t"] > rb["b"], "rail chips overlap the switch or the tools")
-    bar = rect(pg, "#bar")
+    check(ys == sorted(ys) and len(set(ys)) == len(ys), f"{tag}: rail chips not top to bottom")
+    check(all(abs(q["w"] - 44) < 1.5 and 28 - 0.5 <= q["h"] <= 44.5 for q in r.values()), f"{tag}: rail chips not 44 wide or not 28..44 high: {[(q['w'], q['h']) for q in r.values()]}")
+    if len(chips) <= 10:
+        check(all(abs(q["h"] - 44) < 1.5 for q in r.values()), f"{tag}: rail chips shrank although they fit")
+    tools = {i: rect(pg, "#" + i) for i in ("fitbtn", "motion", "neon")}
+    zoomb = {i: rect(pg, "#" + i) for i in ("zout", "zlevel", "zin")}
+    check(len({round(q["t"]) for q in list(tools.values()) + list(zoomb.values())}) == 1, f"{tag}: tools and zoom group not on one row")
+    row = [tools["fitbtn"], tools["motion"], tools["neon"], zoomb["zout"], zoomb["zlevel"], zoomb["zin"]]
+    check([q["l"] for q in row] == sorted(q["l"] for q in row), f"{tag}: tool row not Fit, Pause, Night, zoom out, level, zoom in")
+    check(r[chips[0]]["t"] >= max(q["b"] for q in row) - 0.5, f"{tag}: rail chips overlap the tool row")
+    bar, sheet_r = rect(pg, "#bar"), rect(pg, ".sheet")
+    items = {**{i: r[i] for i in chips}, **tools, **zoomb, "bar": bar, "sheet": sheet_r}
+    names = list(items)
+    for i, a in enumerate(names):
+        check(inside(items[a], w, h), f"{tag}: {a} outside the viewport: {items[a]}")
+        for b in names[i + 1:]:
+            check(apart(items[a], items[b]), f"{tag}: {a} overlaps {b}: {items[a]} {items[b]}")
     cw = ev(pg, "document.documentElement.clientWidth")
-    check(bar["l"] >= 88 and abs((bar["l"] - 88) - (cw - 16 - bar["r"])) < 2 and bar["l"] > slim_bar["l"], f"player not centred right of the rail: {bar} (slim {slim_bar})")
-    check(rect(pg, ".sheet")["l"] >= 88 - 1, "sheet starts left of 88 in rail view")
-    # tab order: chips, then the tools
+    check(bar["l"] >= 88 - 0.5 and abs((bar["l"] - 88) - (cw - 16 - bar["r"])) < 2, f"{tag}: player not centred right of the rail: {bar}")
+    check(sheet_r["l"] >= 88 - 1 and sheet_r["b"] <= bar["t"] + 0.5, f"{tag}: diagram area not right of the rail and above the player")
+    # a chip opens on hover and on keyboard focus
+    pg.locator("#" + chips[1]).hover()
+    until(lambda: rect(pg, "#" + chips[1])["w"], lambda x: abs(x - 240) < 2, "hovered chip opens to 240")
+    pg.mouse.move(w - 1, h - 1)
+    until(lambda: rect(pg, "#" + chips[1])["w"], lambda x: abs(x - 44) < 2, "hovered chip closes again")
     pg.locator("#" + chips[0]).focus()
     seq = [active(pg)]
-    for _ in range(len(chips) - 1 + 3):
+    for _ in range(len(chips) - 1 + 6):
         pg.keyboard.press("Tab")
         seq.append(active(pg))
-    want = chips + ["railbtn", "motion", "neon"]
-    check(seq == want, f"tab order in rail: {seq} != {want}")
-    # a keyboard-focused chip opens to the flow name
+    want = chips + ["fitbtn", "motion", "neon", "zout", "zlevel", "zin"]
+    check(seq == want, f"{tag}: tab order in Fit: {seq} != {want}")
     pg.locator("#" + chips[-1]).focus()
-    pg.keyboard.press("Shift+Tab")
-    pg.keyboard.press("Tab")
-    until(lambda: rect(pg, "#" + chips[-1])["w"], lambda w: abs(w - 240) < 2, "focused chip opens to 240")
-    pg.mouse.move(1439, 899)
-    pg.locator("#nx").focus()
-    pg.reload()
-    pg.wait_for_load_state("load")
-    check(cls(pg, "body", "rail"), "rail lost after reload")
-    pg.locator("#railbtn").click()
-    check(not cls(pg, "body", "rail") and attr(pg, "#railbtn", "aria-pressed") == "false", "rail did not turn off")
-    check(ev(pg, "localStorage.getItem('awsk-rail')") == "", "rail choice not cleared")
-    pg.mouse.move(1439, 899)
+    until(lambda: rect(pg, "#" + chips[-1])["w"], lambda x: abs(x - 240) < 2, "focused chip opens to 240")
+    ev(pg, "document.activeElement.blur()")
+    pg.mouse.move(w - 1, h - 1)
+    # zoom: fixed step, level, centre kept, level button back to the whole diagram
+    lvl = lambda: txt(pg, "#zlevel")
+    pg.locator("#zin").click()
+    st1 = fit_state(pg)
+    check(abs(st1["w"] / st["w"] - 1.25) < 0.01, f"{tag}: zoom in grew by {st1['w'] / st['w']:.4f}, not 1.25")
+    check(lvl() == f"{round(st1['w'] / st1['vbw'] * 100)}%", f"{tag}: level {lvl()!r} after zoom in")
+    cf = centre_frac(pg)
+    check(abs(cf["fx"] - 0.5) < 0.02 and abs(cf["fy"] - 0.5) < 0.02, f"{tag}: zoom in moved the centre of the view: {cf}")
+    pg.locator("#zin").click()
+    st2 = fit_state(pg)
+    check(abs(st2["w"] / st1["w"] - 1.25) < 0.01, f"{tag}: second zoom in did not grow by 1.25")
+    check(st2["sx"] > 2 or st2["sy"] > 2, f"{tag}: the zoomed diagram does not scroll inside its area: {st2}")
+    # scroll off centre, zoom in once more: the point at the middle of the view stays there on every axis where the diagram is larger than the view
+    ev(pg, "(()=>{const s=document.querySelector('.sheet');s.scrollLeft=s.scrollWidth*0.3;s.scrollTop=s.scrollHeight*0.2})()")
+    before = centre_frac(pg)
+    pg.locator("#zin").click()
+    after = centre_frac(pg)
+    if before["bigx"] and after["bigx"]:
+        check(abs(before["fx"] - after["fx"]) < 0.02, f"{tag}: zoom in did not keep the horizontal centre: {before} {after}")
+    if before["bigy"] and after["bigy"]:
+        check(abs(before["fy"] - after["fy"]) < 0.02, f"{tag}: zoom in did not keep the vertical centre: {before} {after}")
+    pg.locator("#zout").click()
+    st3 = fit_state(pg)
+    check(abs(st3["w"] / st2["w"] - 1) < 0.01, f"{tag}: zoom in then out did not return: {st3['w']} vs {st2['w']}")
+    pg.locator("#zout").click()
+    pg.locator("#zout").click()
+    st4 = fit_state(pg)
+    check(abs(st4["w"] / st2["w"] - 0.64) < 0.01, f"{tag}: zoom out shrank by {st4['w'] / st2['w']:.4f}, not 1/1.25")
+    check(lvl() == f"{round(st4['w'] / st4['vbw'] * 100)}%", f"{tag}: level {lvl()!r} after zoom out")
+    pg.locator("#zlevel").click()
+    st5 = fit_state(pg)
+    check(abs(st5["w"] - st["w"]) < 1 and st5["pct"] == st["pct"], f"{tag}: level button did not restore the whole diagram: {st5} vs {st}")
+    check(max(st5["sx"], st5["sy"]) <= 1, f"{tag}: scroll after returning to the whole diagram: {st5}")
+    # a resize refits at the whole-diagram scale and keeps a manual level
+    pg.set_viewport_size({"width": w - 160, "height": h - 60})
+    pg.wait_for_timeout(300)
+    stz = fit_state(pg)
+    check(within(rect(pg, ".sheet>svg"), view_rect(pg)) and max(stz["sx"], stz["sy"]) <= 1, f"{tag}: no refit after a resize: {stz}")
+    check(stz["w"] < st["w"] - 20, f"{tag}: the diagram did not shrink with the window: {stz['w']} vs {st['w']}")
+    pg.locator("#zin").click()
+    zl_text = lvl()
+    pg.set_viewport_size({"width": w, "height": h})
+    pg.wait_for_timeout(300)
+    check(lvl() == zl_text, f"{tag}: the zoom level changed on a resize after a manual zoom: {zl_text} -> {lvl()}")
+    pg.locator("#zlevel").click()
+    check(abs(fit_state(pg)["w"] - st["w"]) < 1, f"{tag}: whole diagram not back after resize round trip")
+    pg.mouse.move(w - 1, h - 1)
+    # hover neighbourhood, Night
+    ids = edge_nodes(pg)
+    nid, x, y = visible_node(pg, ids)
+    pg.mouse.move(x, y)
+    until(lambda: cls(pg, ".sheet", "nb"), bool, f"{tag}: neighbourhood on hover in Fit")
+    pg.mouse.move(w - 1, h - 1)
+    until(lambda: cls(pg, ".sheet", "nb"), lambda v_: not v_, "neighbourhood off in Fit")
+    pg.locator("#neon").click()
+    check(cls(pg, "body", "night") and cls(pg, "body", "fit"), f"{tag}: Night broke Fit")
+    check(inside(rect(pg, ".sheet"), w, h) and within(rect(pg, ".sheet>svg"), view_rect(pg)), f"{tag}: layout moved in Night")
+    pg.locator("#neon").click()
+    # a flow chip works from the rail and a walk runs at a zoomed level
+    flow2 = fids[1]
+    pg.locator("#f-" + flow2).click()
+    check(pressed(pg) == [flow2], f"{tag}: rail chip did not press: {pressed(pg)}")
+    pg.mouse.move(w - 1, h - 1)
+    pg.locator("#zin").click()
+    pg.locator("#zin").click()
+    n = count(pg, f"path.flow.f-{flow2}")
+    for k in range(min(n, 6)):
+        pg.locator("#nx").click()
+        pg.mouse.move(w - 1, h - 1)
+        until(lambda: arrow_on_screen(pg), bool, f"{tag}: arrow {k + 1} on screen in Fit")
+    # Left from arrow 1 returns to the overview, so it is a step only with two arrows or more
+    if n >= 2:
+        pg.keyboard.press("ArrowLeft")
+        until(lambda: arrow_on_screen(pg), bool, f"{tag}: arrow on screen after Left")
+    pg.locator("#scrub").fill(str(n))
+    until(lambda: arrow_on_screen(pg), bool, f"{tag}: last arrow on screen after the scrubber")
+    pg.keyboard.press("Escape")
+    check(not cls(pg, ".sheet", "walk") and cls(pg, "body", "fit"), f"{tag}: Escape on a walk did not end the walk only")
+    # card at a zoomed level, next to its node, inside the viewport
+    ids = clickable_nodes(pg)
+    for tries in range(2):
+        nid, x, y = visible_node(pg, ids, skip=("",))
+        pg.mouse.click(x, y)
+        check(not ev(pg, "document.querySelector('#pop').hidden"), f"{tag}: card did not open in Fit")
+        c, nr, v = rect(pg, "#pop"), ev(pg, "id=>{const r=document.querySelector('.node[data-id=\"'+CSS.escape(id)+'\"]').getBoundingClientRect();return {l:r.left,t:r.top,r:r.right,b:r.bottom}}", nid), view_rect(pg)
+        check(inside(c, w, h) and within(c, v, 3), f"{tag}: card outside the viewport or the diagram area: {c} in {v}")
+        side = (0 <= c["l"] - nr["r"] <= 24) or (0 <= nr["l"] - c["r"] <= 24)
+        check(side, f"{tag}: card not next to its node: card {c} node {nr}")
+        if tries == 0:
+            pg.keyboard.press("Escape")
+            pg.locator("#zlevel").click()
+    # Escape order: card, then walk, then Fit
+    pg.keyboard.press("Escape")
+    pg.locator("#nx").click()
+    nid2, x2, y2 = visible_node(pg, ids)
+    pg.mouse.click(x2, y2)
+    check(not ev(pg, "document.querySelector('#pop').hidden") and cls(pg, ".sheet", "walk") and cls(pg, "body", "fit"), f"{tag}: card, walk and Fit not all on before Escape")
+    pg.keyboard.press("Escape")
+    check(ev(pg, "document.querySelector('#pop').hidden") and cls(pg, ".sheet", "walk") and cls(pg, "body", "fit"), f"{tag}: first Escape did not close the card only")
+    pg.keyboard.press("Escape")
+    check(not cls(pg, ".sheet", "walk") and cls(pg, "body", "fit"), f"{tag}: second Escape did not end the walk only")
+    pg.keyboard.press("Escape")
+    check(not cls(pg, "body", "fit") and attr(pg, "#fitbtn", "aria-pressed") == "false", f"{tag}: third Escape did not leave Fit")
+    # back to the normal view: the same layout as before
+    pg.locator("#f-all").click()
+    pg.mouse.move(w - 1, h - 1)
+    pg.wait_for_timeout(300)
+    st = fit_state(pg)
+    check(st["zoomHidden"] and ev(pg, "document.querySelector('.sheet>svg').style.width") == "", f"{tag}: zoom group or svg size left behind after Fit: {st}")
+    vis = ev(pg, "['header','.hint','details'].map(s=>[...document.querySelectorAll(s)].filter(e=>getComputedStyle(e).display==='none').length)")
+    check(vis == [0, 0, 0], f"{tag}: title, hint or panels still hidden after Fit: {vis}")
     for i in chips:
         a, b = rect(pg, "#" + i), slim[i]
-        check(abs(a["l"] - b["l"]) < 1.5 and abs(a["t"] - b["t"]) < 1.5 and abs(a["w"] - b["w"]) < 1.5, f"{i} not back at its slim position: {a} vs {b}")
-    bar = rect(pg, "#bar")
-    check(abs(bar["l"] - slim_bar["l"]) < 1.5 and abs(bar["r"] - slim_bar["r"]) < 1.5, "player not back in place")
+        check(abs(a["l"] - b["l"]) < 1.5 and abs(a["t"] - b["t"]) < 1.5 and abs(a["w"] - b["w"]) < 1.5, f"{tag}: {i} not back at its slim position: {a} vs {b}")
+    for name, now, was in (("player", rect(pg, "#bar"), slim_bar), ("sheet", rect(pg, ".sheet"), slim_sheet), ("chip bar", rect(pg, "#chipbar"), slim_cb)):
+        check(all(abs(now[k] - was[k]) < 1.5 for k in ("l", "t", "r", "b")), f"{tag}: {name} not back in place: {now} vs {was}")
+    # Fit is not stored
+    pg.locator("#fitbtn").click()
+    pg.reload()
+    pg.wait_for_load_state("load")
+    check(not fit_state(pg)["fit"], f"{tag}: Fit came back after a reload")
+    check(ev(pg, "Object.keys(localStorage).filter(k=>/fit|rail/.test(k)).length") == 0, f"{tag}: a Fit or rail key in localStorage")
+
+
+def fit_phone(e):
+    tag = f"{e.spec['name']} 390x800"
+    pg = e.open(390, 800)
+    no_hscroll(pg, f"{tag} load")
+    cb0 = rect(pg, "#flowbtn")
+    pg.locator("#fitbtn").click()
+    pg.wait_for_timeout(300)
+    st = fit_state(pg)
+    check(st["fit"] and st["pressed"] == "true" and not st["zoomHidden"], f"{tag}: Fit did not turn on: {st}")
+    no_hscroll(pg, f"{tag} Fit")
+    vis = ev(pg, "['header','.hint','details'].map(s=>[...document.querySelectorAll(s)].filter(e=>getComputedStyle(e).display!=='none').length)")
+    check(vis == [0, 0, 0], f"{tag}: title, hint or panels still shown in Fit: {vis}")
+    cw = ev(pg, "(()=>{const s=document.querySelector('.sheet');return s.clientWidth})()")
+    check(abs(st["w"] - cw) < 1.5, f"{tag}: diagram {st['w']} not as wide as the sheet area {cw}")
+    check(st["sx"] <= 1, f"{tag}: sheet scrolls sideways at the whole-diagram scale: {st}")
+    check(st["pct"] == f"{round(st['w'] / st['vbw'] * 100)}%", f"{tag}: level {st['pct']!r}")
+    # the flow button stays at the top, no rail
+    fb, cbar = rect(pg, "#flowbtn"), rect(pg, "#chipbar")
+    check(fb["w"] > 0 and fb["t"] < 60 and cbar["t"] < 60, f"{tag}: flow button not at the top: {fb}")
+    check(ev(pg, "getComputedStyle(document.querySelector('.chips')).position") != "fixed", f"{tag}: rail chips on a phone")
+    check(ev(pg, "getComputedStyle(document.querySelector('#flowlist')).display") == "none", f"{tag}: flow list open without a tap")
+    tools = {i: rect(pg, "#" + i) for i in ("fitbtn", "motion", "neon")}
+    for i, q in tools.items():
+        check(inside(q, 390, 800) and q["w"] > 0, f"{tag}: #{i} outside the viewport: {q}")
+        check(q["l"] >= fb["r"] - 0.5 and abs(q["t"] - tools["fitbtn"]["t"]) < 1, f"{tag}: #{i} not on the flow button row: {q}")
+    check(ev(pg, "document.querySelector('#chipbar').scrollWidth<=document.querySelector('#chipbar').clientWidth"), f"{tag}: tool row scrolls sideways")
+    check(fb["w"] > 60, f"{tag}: flow button squeezed to {fb['w']}px")
+    # the zoom group floats above the player and covers neither it nor the tool row
+    bar, zr = rect(pg, "#bar"), rect(pg, "#zoom")
+    check(inside(zr, 390, 800) and zr["w"] > 0 and apart(zr, bar) and apart(zr, cbar), f"{tag}: zoom group covers the player or the tool row: {zr} {bar} {cbar}")
+    check(zr["b"] <= bar["t"] + 0.5 and zr["b"] > bar["t"] - 40, f"{tag}: zoom group not just above the player: {zr} {bar}")
+    check(zr["r"] > 390 - 20, f"{tag}: zoom group not at the right: {zr}")
+    # zoom: the sheet scrolls sideways inside its box, never the page
+    pg.locator("#zin").click()
+    s1 = fit_state(pg)
+    check(abs(s1["w"] / st["w"] - 1.25) < 0.01 and s1["sx"] > 10, f"{tag}: zoom in on a phone: {s1}")
+    no_hscroll(pg, f"{tag} zoomed")
+    pg.locator("#zin").click()
+    # a walk step keeps the arrow in view
+    fids = flow_ids(pg)
+    press_chip(pg, fids[1])
+    pg.locator("#nx").click()
+    # a flow with a single arrow has no second step
+    if not ev(pg, "document.querySelector('#nx').disabled"):
+        pg.locator("#nx").click()
+    until(lambda: ev(pg, """()=>{const p=document.querySelector('path.flow.now').getBoundingClientRect(),s=document.querySelector('.sheet').getBoundingClientRect(),b=document.querySelector('#bar').getBoundingClientRect();
+      const cx=p.left+p.width/2,cy=p.top+p.height/2;return cx>s.left&&cx<s.right&&cx>0&&cx<innerWidth&&cy>0&&cy<b.top}"""), bool, f"{tag}: current arrow in view")
+    pg.keyboard.press("Escape")
+    pg.locator("#zlevel").click()
+    s2 = fit_state(pg)
+    check(abs(s2["w"] - cw) < 1.5 and s2["sx"] <= 1, f"{tag}: level button did not restore the sheet width: {s2}")
+    # Escape: the flow list first and Fit stays (a tap outside the list closes it, so the list and the card are never open together)
+    pg.locator("#flowbtn").click()
+    check(ev(pg, "document.querySelector('#flowlist').classList.contains('open')"), f"{tag}: flow list did not open")
+    pg.keyboard.press("Escape")
+    check(not ev(pg, "document.querySelector('#flowlist').classList.contains('open')") and cls(pg, "body", "fit"), f"{tag}: Escape did not close the list only")
+    # a card at the phone layout stays inside the viewport; Escape closes it, the next Escape leaves Fit
+    ids = clickable_nodes(pg)
+    ev(pg, "id=>document.querySelector('.node[data-id=\"'+CSS.escape(id)+'\"]').dispatchEvent(new MouseEvent('click',{bubbles:true}))", ids[0])
+    check(not ev(pg, "document.querySelector('#pop').hidden") and inside(rect(pg, "#pop"), 390, 800), f"{tag}: card outside the viewport")
+    pg.keyboard.press("Escape")
+    check(ev(pg, "document.querySelector('#pop').hidden") and cls(pg, "body", "fit"), f"{tag}: Escape did not close the card only")
+    pg.keyboard.press("Escape")
+    check(not cls(pg, "body", "fit"), f"{tag}: Escape did not leave Fit")
+    no_hscroll(pg, f"{tag} after Fit")
+    sh = ev(pg, "(()=>{const s=document.querySelector('.sheet');return {sw:s.scrollWidth,cw:s.clientWidth}})()")
+    check(sh["sw"] > sh["cw"] + 100, f"{tag}: sheet no longer scrolls sideways after Fit: {sh}")
+    fb1 = rect(pg, "#flowbtn")
+    check(abs(fb1["w"] - cb0["w"]) < 1.5, f"{tag}: flow button width changed after Fit: {fb1} vs {cb0}")
+
+
+def sc_fit(e):
+    fit_wide(e, 1440, 900)
+    fit_wide(e, 1280, 600)
+    fit_phone(e)
 
 
 def plain_ops(pg):
@@ -610,9 +871,10 @@ def sc_phone(e):
     no_hscroll(pg, "390x800 load")
     cb = rect(pg, "#chipbar")
     check(cb["l"] >= 0 and cb["r"] <= 390.5, f"chip bar outside the viewport: {cb}")
-    check(ev(pg, "getComputedStyle(document.querySelector('#railbtn')).display") == "none", "rail switch visible on phone")
+    check(count(pg, "#railbtn") == 0, "rail switch still in the page")
+    check(ev(pg, "getComputedStyle(document.querySelector('#fitbtn')).display") != "none" and rect(pg, "#fitbtn")["r"] <= 390.5, "Fit button hidden or outside the viewport on phone")
     check(ev(pg, "getComputedStyle(document.querySelector('#motion')).display") != "none" and ev(pg, "getComputedStyle(document.querySelector('#neon')).display") != "none", "Pause or Night hidden on phone")
-    for i in ("motion", "neon"):
+    for i in ("fitbtn", "motion", "neon"):
         r = rect(pg, "#" + i)
         check(r["l"] >= 0 and r["r"] <= 390.5 and r["w"] > 0, f"#{i} outside the viewport: {r}")
     check(ev(pg, "document.querySelector('#chipbar').scrollWidth<=document.querySelector('#chipbar').clientWidth"), "tool row scrolls sideways")
@@ -751,7 +1013,7 @@ def sc_phonelist(e):
     pg.keyboard.press("Enter")
     pg.locator(f"#f-{fids[-1]}").focus()
     pg.keyboard.press("Tab")
-    check(active(pg) == "motion" and not is_open(), f"Tab out of the list: focus={active(pg)!r} open={is_open()}")
+    check(active(pg) == "fitbtn" and not is_open(), f"Tab out of the list: focus={active(pg)!r} open={is_open()}")
     # the list never shows on a wide screen
     pg.set_viewport_size({"width": 1440, "height": 900})
     pg.wait_for_timeout(200)
@@ -779,9 +1041,12 @@ def interact(pg, w):
     pg.locator("#motion").click()
     pg.locator("#neon").click()
     pg.locator("#neon").click()
-    if w > 700:
-        pg.locator("#railbtn").click()
-        pg.locator("#railbtn").click()
+    # Fit on, one pass over the zoom group, Fit off
+    pg.locator("#fitbtn").click()
+    pg.locator("#zin").click()
+    pg.locator("#zout").click()
+    pg.locator("#zlevel").click()
+    pg.locator("#fitbtn").click()
     pg.wait_for_timeout(300)
 
 
@@ -803,11 +1068,11 @@ LIVE_LINES_JS = """()=>{const c=document.querySelector('#cap'),cs=getComputedSty
   return Math.round((c.getBoundingClientRect().height-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom))/parseFloat(cs.lineHeight))}"""
 
 
-def bar_state(pg, label, rail=False):
+def bar_state(pg, label, fit=False):
     s = ev(pg, BAR_JS)
     check(s["wide"] == (s["lines"] >= 5), f"{label}: wide={s['wide']} with {s['lines']} lines at 980")
     if s["wide"]:
-        gap = 104 if rail else 32
+        gap = 104 if fit else 32
         check(abs(s["w"] - (s["vw"] - gap)) < 1.5, f"{label}: wide player is {s['w']}px, want {s['vw'] - gap}")
     else:
         check(abs(s["cw"] - 980) < 1.5, f"{label}: normal player content width {s['cw']}")
@@ -851,12 +1116,12 @@ def sc_width(e):
             # the intro of this page is 2 lines at 980, so it keeps the 980px player
             check(not s0["wide"] and s0["lines"] == 2, f"ecommerce load: {s0}")
             print(f"  ecommerce {w}x{h}: load {s0['w']:.0f}px / {s0['lines']} lines (content 980px)", flush=True)
-        # the rail view keeps its centring or widens to the space right of the rail
-        pg.locator("#railbtn").click()
-        bar_state(pg, f"{e.spec['name']} {w}x{h} rail", rail=True)
+        # in Fit the player keeps its centring or widens to the space right of the rail
+        pg.locator("#fitbtn").click()
+        bar_state(pg, f"{e.spec['name']} {w}x{h} Fit", fit=True)
         st = ev(pg, BAR_JS)
         if st["wide"]:
-            check(abs(st["l"] - 88) < 1.5 and abs(st["vw"] - 16 - st["r"]) < 1.5, f"wide rail player not between 88px and the right gap: {st}")
+            check(abs(st["l"] - 88) < 1.5 and abs(st["vw"] - 16 - st["r"]) < 1.5, f"wide player in Fit not between 88px and the right gap: {st}")
         pg.context.close()
 
 
@@ -977,7 +1242,7 @@ def sc_keys(e):
 
 SCENARIOS = [
     ("chips", sc_chips), ("walk", sc_walk), ("hover", sc_hover), ("card", sc_card), ("pause", sc_pause),
-    ("night", sc_night), ("icons", sc_icons), ("rail", sc_rail), ("plain", sc_plain), ("phone", sc_phone), ("phonelist", sc_phonelist),
+    ("night", sc_night), ("icons", sc_icons), ("fit", sc_fit), ("plain", sc_plain), ("phone", sc_phone), ("phonelist", sc_phonelist),
     ("width", sc_width), ("counter", sc_counter), ("ticks", sc_ticks), ("keys", sc_keys),
     ("errors", sc_errors),
 ]
@@ -1082,12 +1347,12 @@ def state_setup(pg, state):
         ev(pg, "id=>document.querySelector('.node[data-id=\"'+CSS.escape(id)+'\"]').dispatchEvent(new MouseEvent('click',{bubbles:true}))", nid)
     elif state == "night":
         pg.locator("#neon").click()
-    elif state == "rail":
-        pg.locator("#railbtn").click()
+    elif state == "fit":
+        pg.locator("#fitbtn").click()
 
 
 SHOTS = [("load", 1440, 900), ("flow-step1", 1440, 900), ("flow-last", 1440, 900), ("card", 1440, 900),
-         ("night", 1440, 900), ("rail", 1440, 900), ("load", 390, 800), ("flow-step1", 390, 800)]
+         ("night", 1440, 900), ("fit", 1440, 900), ("load", 390, 800), ("flow-step1", 390, 800)]
 
 
 def take_shots(browser, spec, outdir):
