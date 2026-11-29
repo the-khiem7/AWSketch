@@ -635,9 +635,10 @@ def flow_css(spec):
 
 
 # Presentations a panel can name. Each maps to the function that builds the group of panels sharing it; a new presentation is one entry here and one matching section in the shell.
-PRESENTATIONS = ("tabs", "story")
-# A panel list beside the diagram is planned but not built; naming it is an error with its own message.
-UNBUILT_PRESENTATIONS = ("beside",)
+PRESENTATIONS = ("tabs", "story", "beside")
+# The only presentation placed next to the drawing instead of under it, and the only one whose items may name a diagram step.
+BESIDE = "beside"
+STEP_NAME = re.compile(r"^[A-Z]+[1-9][0-9]*$")
 ELEMENT_TYPES = ("paragraph", "list", "steps", "callout", "facts", "compare", "quote")
 PANEL_ID = re.compile(r"^[a-z][a-z0-9-]*$")
 ARCH_TITLE = "architecture explained"
@@ -691,6 +692,7 @@ def validate_panels(spec, index):
     if not isinstance(panels, list):
         return errors + ["'panels' must be a list"], warns
     ids = panel_ids([p for p in panels if isinstance(p, dict)])
+    steps = set(step_labels(spec).values())
     for i, p in enumerate(panels):
         if not isinstance(p, dict):
             errors.append(f"panel {i}: must be an object")
@@ -703,9 +705,7 @@ def validate_panels(spec, index):
         if p.get("id") and ids[i] != p["id"]:
             errors.append(f"panel {name!r}: duplicate id {p['id']!r}")
         pres = p.get("presentation", "tabs")
-        if pres in UNBUILT_PRESENTATIONS:
-            errors.append(f"panel {name!r}: presentation {pres!r} is not available yet; use one of {', '.join(PRESENTATIONS)}")
-        elif pres not in PRESENTATIONS:
+        if pres not in PRESENTATIONS:
             errors.append(f"panel {name!r}: unknown presentation {pres!r}; use one of {', '.join(PRESENTATIONS)}")
         els = p.get("elements")
         if not isinstance(els, list) or not els:
@@ -716,7 +716,7 @@ def validate_panels(spec, index):
             if not isinstance(e, dict) or e.get("type") not in ELEMENT_TYPES:
                 errors.append(f"{where}: type must be one of {', '.join(ELEMENT_TYPES)}")
                 continue
-            errors += validate_element(e, where, index)
+            errors += validate_element(e, where, index, steps, pres == BESIDE)
     if panels and not any(str(p.get("title", "")).strip().lower() == ARCH_TITLE for p in panels if isinstance(p, dict)):
         warns.append("no panel titled 'Architecture explained'; write it from the documents the diagram was drawn from")
     if not panels:
@@ -724,7 +724,7 @@ def validate_panels(spec, index):
     return errors, warns
 
 
-def validate_element(e, where, index):
+def validate_element(e, where, index, steps=frozenset(), beside=False):
     t, errs = e["type"], []
 
     def need_text(obj, ctx, keys=("text",)):
@@ -750,6 +750,13 @@ def validate_element(e, where, index):
                 need_text(it, ctx, ("label", "value") if t == "facts" else ("text",))
                 if t != "steps":
                     icon_ok(it, ctx)
+                if "step" in it:
+                    if not beside:
+                        errs.append(f"{ctx}: 'step' only works in a panel with presentation 'beside', the one shown next to the diagram")
+                    elif not isinstance(it["step"], str) or not STEP_NAME.match(it["step"]):
+                        errs.append(f"{ctx}: step {it['step']!r} must be an arrow label such as 'A2'")
+                    elif it["step"] not in steps:
+                        errs.append(f"{ctx}: step {it['step']!r} names no flow arrow; the spec's arrows are {', '.join(sorted(steps)) or 'none (it has no flow edges)'}")
     elif t == "compare":
         for side in ("chosen", "rejected"):
             if not isinstance(e.get(side), dict):
@@ -769,11 +776,22 @@ def lead_text(it):
 
 
 def build_panels(spec, index):
-    """HTML of the panels region: one hidden sprite of the icons the elements use, then one group per presentation, in the order the presentations first appear."""
+    """Return (panels region, beside region) as HTML.
+
+    The panels region holds one hidden sprite of the icons every element uses, then one group per tabs or story presentation, in the order the presentations first appear; a spec with only beside panels gets the sprite alone there. The beside region is the panel list that sits next to the drawing, its divider and the phone launcher, empty when no panel is beside."""
     panels = spec.get("panels", [])
     if not panels:
-        return ""
+        return "", ""
     used = []
+    # the flow of each arrow label, so a stepped item takes its flow's colour
+    flow_by_step = {lb: spec["edges"][i]["flow"] for i, lb in step_labels(spec).items()}
+
+    def stepped(it):
+        """Attributes and pill of an item that names a diagram step; both empty for an item that does not."""
+        s = it.get("step")
+        if not s:
+            return "", ""
+        return f' class="has-step" data-step="{s}" tabindex="0" role="button" aria-pressed="false" style="--c:var(--{flow_by_step[s]})"', f'<span class="bs-st">{s}</span>'
 
     def icon(it):
         if not it.get("icon"):
@@ -789,11 +807,12 @@ def build_panels(spec, index):
         elif t == "callout":
             body = f'<p class="pn-el pn-callout">{escape(e["text"])}</p>'
         elif t == "list":
-            body = '<ul class="pn-el pn-list">' + "".join(f"<li>{icon(it)}<div>{lead_text(it)}</div></li>" for it in items_of(e)) + "</ul>"
+            body = '<ul class="pn-el pn-list">' + "".join(f"<li{stepped(it)[0]}>{stepped(it)[1]}{icon(it)}<div>{lead_text(it)}</div></li>" for it in items_of(e)) + "</ul>"
         elif t == "steps":
-            body = '<ol class="pn-el pn-steps">' + "".join(f'<li><span class="pn-n">{k}</span><div>{lead_text(it)}</div></li>' for k, it in enumerate(items_of(e), 1)) + "</ol>"
+            # a step that names an arrow shows its arrow label in place of the running number
+            body = '<ol class="pn-el pn-steps">' + "".join(f'<li{stepped(it)[0]}>{stepped(it)[1] or f"""<span class="pn-n">{k}</span>"""}<div>{lead_text(it)}</div></li>' for k, it in enumerate(items_of(e), 1)) + "</ol>"
         elif t == "facts":
-            body = '<ul class="pn-el pn-facts">' + "".join(f'<li>{icon(it)}<div><span class="pn-k">{escape(it["label"])}</span><span class="pn-v">{escape(it["value"])}</span></div></li>' for it in items_of(e)) + "</ul>"
+            body = '<ul class="pn-el pn-facts">' + "".join(f'<li{stepped(it)[0]}>{stepped(it)[1]}{icon(it)}<div><span class="pn-k">{escape(it["label"])}</span><span class="pn-v">{escape(it["value"])}</span></div></li>' for it in items_of(e)) + "</ul>"
         elif t == "compare":
             ch, rj = e["chosen"], e["rejected"]
             body = (f'<div class="pn-cmp"><div class="pn-ch"><span class="pn-tg">Chosen</span><b>{escape(ch["title"])}</b><p>{escape(ch["text"])}</p></div>'
@@ -822,13 +841,29 @@ def build_panels(spec, index):
         secs = "".join(f'<section class="pn-sec" id="p-{pid}" aria-labelledby="h-{pid}"><h2 id="h-{pid}" tabindex="-1">{escape(p["title"])}</h2>{body(p)}</section>' for pid, p in group)
         return f'<section class="pn-group" data-pres="story" aria-label="Story"><nav aria-label="Contents"><ol class="pn-toc">{toc}</ol></nav>{secs}</section>'
 
+    def side(group):
+        """The list beside the drawing. One chip per stepped item (the phone sheet moves between items with them), then every panel as a card; the header row, the chips and the launcher show on a phone only."""
+        marks = [it["step"] for _, p in group for e in p["elements"] for it in items_of(e) if e["type"] in ("list", "steps", "facts") and it.get("step")]
+        chips = "".join(f'<button type="button" class="bs-chip" data-step="{s}" aria-pressed="false" style="--c:var(--{flow_by_step[s]})">{s}</button>' for s in marks)
+        chips = f'<div class="bs-chips" id="bs-chips" role="group" aria-label="Steps">{chips}</div>' if chips else ""
+        secs = "".join(f'<section class="bs-pn" aria-labelledby="bh-{pid}"><h2 class="bs-pt" id="bh-{pid}">{escape(p["title"])}</h2>{body(p)}</section>' for pid, p in group)
+        top = (f'<div class="bs-top"><div class="bs-hd"><span class="bs-ttl" id="bs-ttl">{escape(group[0][1]["title"])}</span><span class="bs-cnt" id="bs-cnt"></span></div>'
+               '<button type="button" class="tool media" id="bs-x" aria-label="Close the panels"><svg class="ic" aria-hidden="true"><use href="#i-chevron-down"/></svg></button></div>')
+        return (f'<aside class="bs" id="bs" aria-label="Panels beside the diagram">{top}{chips}<div class="bs-in" id="bs-in" role="region" aria-label="Panels" tabindex="0">{secs}</div></aside>'
+                '<div class="bs-div" id="bs-div" role="separator" aria-orientation="vertical" aria-label="Resize the panel list" tabindex="0"></div>'
+                '<button type="button" class="tool" id="bs-open" aria-expanded="false" aria-controls="bs"><svg class="ic" aria-hidden="true"><use href="#i-chevron-down"/></svg><span>Panels</span></button>')
+
     builders = {"tabs": tabs, "story": story}
     groups = {}
     for pid, p in zip(panel_ids(panels), panels):
         groups.setdefault(p.get("presentation", "tabs"), []).append((pid, p))
+    beside = groups.pop(BESIDE, [])
     html = "".join(builders[pres](group) for pres, group in groups.items())
+    beside_html = side(beside) if beside else ""
     sprite = '<svg aria-hidden="true" style="display:none"><defs>' + "".join(symbol_for(i, index, "p") for i in used) + "</defs></svg>"
-    return f'<div class="panels">{sprite}{html}</div>'
+    if not html:
+        return sprite, beside_html
+    return f'<div class="panels">{sprite}{html}</div>', beside_html
 
 
 def flow_caption(f):
@@ -843,6 +878,7 @@ def render(spec, index):
         f'<button class="chip" id="f-{f["id"]}" data-f="{f["id"]}" data-caption="{flow_caption(f)}" aria-pressed="false" aria-label="Flow {flow_letter(i)}: {escape(f["label"], quote=True)}"><i style="background:var(--{f["id"]})"></i><span class="n">{flow_letter(i)}</span><span class="t">{escape(f["label"])}</span></button>'
         for i, f in enumerate(spec.get("flows", []))
     )
+    panels_html, beside_html = build_panels(spec, index)
     slots = {
         "title": escape(spec.get("title", "AWS diagram")),
         "intro": escape(spec.get("intro", "")),
@@ -851,7 +887,9 @@ def render(spec, index):
         "chips": chips,
         "svg": build_svg(spec, index),
         "hint": escape(spec["hint"]),
-        "panels": build_panels(spec, index),
+        "panels": panels_html,
+        "beside": beside_html,
+        "stage": " has-bs" if beside_html else "",
         "detail_map": json.dumps(detail, ensure_ascii=False, indent=2).replace("</", "<\\/"),
     }
     page = SHELL.read_text(encoding="utf-8")

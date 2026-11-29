@@ -20,7 +20,7 @@ A spec is one JSON object. Coordinates are SVG user units on the canvas; `x`, `y
 | `trunks` | list | empty | Thick grey link, for a physical connection |
 | `connectors` | list | empty | Thin dotted grey line between two boxes, no flow; an end that touches a node moves onto the node's icon edge |
 | `texts` | list | empty | Free grey text |
-| `panels` | list | empty | Panels of explanation under the drawing, each composed from elements; see Panels |
+| `panels` | list | empty | Panels of explanation under or beside the drawing, each composed from elements; see Panels |
 
 `sections` is gone: a spec that still carries it fails validation with an error that asks for it to be re-crafted into panels.
 
@@ -115,13 +115,13 @@ The page walks arrows in the order they appear in `edges`, flow by flow, so list
 
 ## panels
 
-A panel is a titled stack of elements the author composes freely; there is no fixed list of panel kinds and no hide flag. Panels sit under the drawing, and panels with the same `presentation` group together on the page.
+A panel is a titled stack of elements the author composes freely; there is no fixed list of panel kinds and no hide flag. Panels sit under the drawing (`tabs`, `story`) or beside it (`beside`), and panels with the same `presentation` group together on the page.
 
 | Field | Required | Default | Meaning |
 |---|---|---|---|
 | `title` | yes | - | Tab label or story heading, in sentence case |
 | `id` | no | slug of the title | Lowercase identifier, `[a-z][a-z0-9-]*`, unique |
-| `presentation` | no | `tabs` | `tabs`: one tab bar below the diagram, for independent content. `story`: a continuous list of sections with a contents row on top, for storytelling or grouped content. A third presentation, a panel list beside the diagram, is not built yet; naming `beside` is an error |
+| `presentation` | no | `tabs` | `tabs`: one tab bar below the diagram, for independent content. `story`: a continuous list of sections with a contents row on top, for storytelling or grouped content. `beside`: a vertical list of panels next to the diagram, for content read together with it (see Beside panels) |
 | `elements` | yes | - | Non-empty list of elements, shown in order |
 
 Tabs appear in the order the panels are listed, so the first tabs panel opens on load. Write the default first panel as the title `Architecture explained`: an architect's explanation of the architecture, written from the source documents the diagram was drawn from. The validator warns when no panel has that title.
@@ -140,9 +140,35 @@ Every element takes an optional `title`, a short sentence-case sub-title shown a
 
 `icon` is an id from `--list-icons`, embedded the way the drawing embeds icons (only the icons used are inlined). Text is plain and HTML-escaped. Use icons where they prevent a wall of text, not as decoration.
 
+### Beside panels
+
+A panel with `"presentation": "beside"` goes into a list next to the drawing instead of under it; all beside panels share that one list, in spec order. Use it for content a reader follows while looking at the diagram, such as a flow told arrow by arrow.
+
+An item of a `list`, `steps` or `facts` element in a beside panel may carry `step`, an arrow label as the drawing shows it (`A2`: the second arrow of the first flow):
+
+```json
+{"title": "Follow the customer web flow", "presentation": "beside", "elements": [
+  {"type": "list", "items": [
+    {"step": "A1", "icon": "res-user", "lead": "Customer to Route 53.", "text": "The shopper's request resolves the domain."},
+    {"step": "A2", "icon": "res-users", "lead": "Customer care to Route 53.", "text": "Support staff use the same path."}
+  ]}
+]}
+```
+
+| Behaviour | Detail |
+|---|---|
+| Item with a `step` | Shown as a pressable row with its step label in the flow colour. Click, Enter or Space shows that arrow exactly as the player's walk does (the walk state, `paint`); when the arrow belongs to another flow than the pressed one, that flow is pressed first. Scrolling the list marks the item that passes a line near its top and shows its arrow |
+| Walk to the arrow | Walking the player (Back, Next, the scrubber, the arrow keys) marks the item that names the current arrow and brings it into view in the list; the overview clears the mark |
+| Item without a `step`, and prose, headings, callouts | Do nothing to the diagram |
+| `step` outside a beside panel | Error: it would do nothing |
+| `step` that no flow arrow carries | Error that lists the spec's arrow labels |
+| Wide screen | List, a draggable divider, then the drawing, 1:3 at load. The divider is a keyboard-operable separator (Left and Right move it 24px, Home and End jump to the limits), 220px to half the width, remembered per page in the browser; a double click restores 1:3. The list scrolls on its own and sticks under the chip bar |
+| Phone | The drawing stays; a `Panels` button above the player opens the list as a bottom sheet above the player (it never covers the player), with one chip per stepped item (A1 ... A6) to move between items. Fit closes and hides it |
+| No beside panel | The page is laid out exactly as before |
+
 ## Validation
 
-Errors stop the render and exit 1: unreadable or malformed JSON, unknown icon or group type, duplicate id, unknown flow id, a flow id that is not a CSS identifier, a segment that is not horizontal or vertical, a connector without exactly two points, two node hit boxes that overlap, a node past the canvas, an edge `from` or `to` that is not a node or pool id, a spec that still carries `sections`, a panel without a title or elements, a duplicate panel id, an unknown or unbuilt presentation, an unknown element type, an element missing a required text, an unknown element icon.
+Errors stop the render and exit 1: unreadable or malformed JSON, unknown icon or group type, duplicate id, unknown flow id, a flow id that is not a CSS identifier, a segment that is not horizontal or vertical, a connector without exactly two points, two node hit boxes that overlap, a node past the canvas, an edge `from` or `to` that is not a node or pool id, a spec that still carries `sections`, a panel without a title or elements, a duplicate panel id, an unknown presentation, an unknown element type, an element missing a required text, an unknown element icon, an item `step` that is not an arrow label of the spec or that sits outside a beside panel.
 
 Warnings print and the page is still written: a flow without a caption, no panels, no panel titled `Architecture explained`, a group title and subtitle wider than the group (7 units per title character, 6.5 per subtitle character, plus the icon offset; the layout checks use the measured 6.4 and 5.6), a label wider than 7 units per character at the node width, a subline wider than 6.2 units per character, an icon wider than its node, a pool line wider than the pool, an edge end more than 8 units from every node, pool and group edge, a clickable box without a three-part `detail`, an en or em dash in any text; and layout warnings: a straight arrow that cannot sit centred at both ends, an end that misses the icon, two arrows side by side less than 8 apart, an arrow through a group title, a label over a node's icon or text, a label on a group border or over a group title, a label on the line of any arrow, a badge more than 2 units off its own arrow, a hub that joins three or more nodes but sits more than 80 units off their middle.
 

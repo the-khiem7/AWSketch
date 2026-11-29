@@ -1607,6 +1607,59 @@
      ]
     }
    ]
+  },
+  {
+   "id": "follow-flow-a",
+   "title": "Follow the customer web flow",
+   "presentation": "beside",
+   "elements": [
+    {
+     "type": "paragraph",
+     "text": "Customers and support staff resolve the domain in Route 53, pass CloudFront and WAF, and the load balancer sends requests to the ECS tasks. Pick a step to see its arrow on the diagram."
+    },
+    {
+     "type": "list",
+     "title": "Flow A, arrow by arrow",
+     "items": [
+      {
+       "step": "A1",
+       "icon": "res-user",
+       "lead": "Customer to Route 53.",
+       "text": "The shopper's request resolves the storefront domain in Route 53."
+      },
+      {
+       "step": "A2",
+       "icon": "res-users",
+       "lead": "Customer care to Route 53.",
+       "text": "Support staff use the same storefront path to look up and change orders."
+      },
+      {
+       "step": "A3",
+       "icon": "amazon-route-53",
+       "lead": "Route 53 to CloudFront.",
+       "text": "Route 53 points the storefront domain at the CloudFront distribution."
+      },
+      {
+       "step": "A4",
+       "icon": "amazon-cloudfront",
+       "lead": "CloudFront to S3.",
+       "text": "CloudFront serves the static files from the S3 bucket."
+      },
+      {
+       "step": "A5",
+       "icon": "aws-waf",
+       "lead": "WAF to the load balancer.",
+       "text": "Requests that WAF lets through go on to the Application Load Balancer, which listens on HTTPS 443."
+      },
+      {
+       "step": "A6",
+       "icon": "res-elastic-load-balancing-application-load-balancer",
+       "lead": "Load balancer to ECS.",
+       "text": "The load balancer spreads requests across the ECS tasks in both Availability Zones."
+      }
+     ]
+    }
+   ]
   }
  ]
 }

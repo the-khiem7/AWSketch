@@ -1914,7 +1914,7 @@ def sc_panels(e):
             until(lambda: ev(pg, "[...document.querySelectorAll('.pn-toc a')].map(a=>a.getAttribute('aria-current'))"), lambda v: v.count("true") == 1 and v.index("true") == k, f"the contents mark on link {k}")
     # icons: every use points at a symbol that exists once and has drawing content, and the svg has size
     ev(pg, "document.querySelectorAll('.pn-pane').forEach(p=>p.hidden=false)")
-    icons = ev(pg, """[...document.querySelectorAll('.panels use')].map(u=>{const id=u.getAttribute('href').slice(1),s=document.getElementById(id),r=u.ownerSVGElement.getBoundingClientRect();
+    icons = ev(pg, """[...document.querySelectorAll('.panels use,.bs-in use')].map(u=>{const id=u.getAttribute('href').slice(1),s=document.getElementById(id),r=u.ownerSVGElement.getBoundingClientRect();
       return [id,!!s&&s.children.length>0,document.querySelectorAll('[id="'+id+'"]').length,r.width]})""")
     n_icons = sum(1 for p in panels for el in p["elements"] for it in (el.get("items") or [el]) if isinstance(it, dict) and it.get("icon"))
     check(len(icons) == n_icons, f"icons rendered: {len(icons)}, in the spec: {n_icons}")
@@ -1963,8 +1963,22 @@ def run_check(e, mutate):
 def sc_check(e):
     rc, err = run_check(e, lambda s: s.setdefault("sections", [{"title": "Old", "items": [{"text": "x"}]}]))
     check(rc == 1 and "sections" in err and "panel" in err, f"--check did not reject sections: {rc} {err[:200]!r}")
-    rc, err = run_check(e, lambda s: s.__setitem__("panels", [{"title": "A", "presentation": "beside", "elements": [{"type": "paragraph", "text": "x"}]}]))
-    check(rc == 1 and "not available yet" in err, f"presentation beside not refused: {rc} {err[:200]!r}")
+    # the first arrow of the spec has the label of its flow's letter and 1 (A1 when the first flow has arrows)
+    flows = [f["id"] for f in spec_json(e).get("flows", [])]
+    first = next((ed["flow"] for ed in spec_json(e).get("edges", []) if ed.get("flow")), None)
+    if first:
+        step = chr(65 + flows.index(first)) + "1"
+        item = lambda **kw: {"type": "list", "items": [dict({"text": "x"}, **kw)]}
+        rc, err = run_check(e, lambda s: s.__setitem__("panels", [{"title": "A", "presentation": "beside", "elements": [item(step=step)]}]))
+        check(rc == 0, f"a beside item with a real step is refused: {rc} {err[:200]!r}")
+        rc, err = run_check(e, lambda s: s.__setitem__("panels", [{"title": "A", "presentation": "beside", "elements": [item(step="Z99")]}]))
+        check(rc == 1 and "names no flow arrow" in err, f"an unknown step is not refused: {rc} {err[:200]!r}")
+        rc, err = run_check(e, lambda s: s.__setitem__("panels", [{"title": "A", "presentation": "beside", "elements": [item(step="a2")]}]))
+        check(rc == 1 and "arrow label" in err, f"a malformed step is not refused: {rc} {err[:200]!r}")
+        rc, err = run_check(e, lambda s: s.__setitem__("panels", [{"title": "A", "presentation": "tabs", "elements": [item(step=step)]}]))
+        check(rc == 1 and "'beside'" in err, f"a step in a tabs panel is not refused: {rc} {err[:200]!r}")
+    rc, err = run_check(e, lambda s: s.__setitem__("panels", [{"title": "A", "presentation": "sidebar", "elements": [{"type": "paragraph", "text": "x"}]}]))
+    check(rc == 1 and "unknown presentation" in err, f"an unknown presentation is not refused: {rc} {err[:200]!r}")
     rc, err = run_check(e, lambda s: s.__setitem__("panels", [{"title": "A", "elements": [{"type": "table", "text": "x"}]}]))
     check(rc == 1 and "type must be one of" in err, f"unknown element type not refused: {rc} {err[:200]!r}")
     rc, err = run_check(e, lambda s: s.__setitem__("panels", [{"title": "A", "elements": [{"type": "list", "items": [{"text": "x", "icon": "no-such-icon"}]}]}]))
@@ -2008,12 +2022,288 @@ def sc_phonepanels(e):
         no_hscroll(pg, "390x800 after story")
 
 
+def beside_steps(e):
+    """Steps named by the items of the spec's beside panels, in document order; (panels, steps)."""
+    panels = [p for p in spec_json(e).get("panels", []) if p.get("presentation") == "beside"]
+    return panels, [it["step"] for p in panels for el in p["elements"] for it in el.get("items", []) if isinstance(it, dict) and it.get("step")]
+
+
+def bs_state(pg):
+    """Which items and chips are marked, whether the walk is on, which arrow is current and which flow is pressed."""
+    return ev(pg, """(()=>{const n=document.querySelector('path.flow.now');return {act:[...document.querySelectorAll('.has-step.act')].map(x=>x.dataset.step),
+      chips:[...document.querySelectorAll('.bs-chip.act')].map(x=>x.dataset.step),pressed:[...document.querySelectorAll('.has-step.act,.bs-chip.act')].every(x=>x.getAttribute('aria-pressed')==='true'),
+      walk:document.querySelector('.sheet').classList.contains('walk'),now:n?n.dataset.step:null,flow:document.body.dataset.flow||'',scrub:+document.querySelector('#scrub').value}})()""")
+
+
+def arrow_order(pg):
+    """Arrow labels in the order the walk takes them with All pressed."""
+    return ev(pg, "[...document.querySelectorAll('path.flow')].filter(p=>p.dataset.step).map(p=>p.dataset.step)")
+
+
+def drag_divider(pg, x_to):
+    d = rect(pg, ".bs-div")
+    x, y = d["l"] + d["w"] / 2, d["t"] + d["h"] / 2
+    pg.mouse.move(x, y)
+    pg.mouse.down()
+    pg.mouse.move(x_to, y, steps=8)
+    pg.mouse.up()
+    return rect(pg, ".bs")["w"]
+
+
+def sc_beside(e):
+    panels, steps = beside_steps(e)
+    pg = e.open()
+    if not panels:
+        # a page without a beside panel keeps its layout: no list, no divider, no launcher, and the stage adds no box
+        check(count(pg, ".bs") == 0 and count(pg, ".bs-div") == 0 and count(pg, "#bs-open") == 0 and count(pg, ".has-bs") == 0, "a page without a beside panel has beside markup")
+        check(ev(pg, "getComputedStyle(document.querySelector('.stage')).display") == "contents", "the stage adds a box on a page without a beside panel")
+        return
+    check(count(pg, ".stage.has-bs") == 1 and count(pg, ".bs") == 1 and count(pg, ".bs-div") == 1, "the stage, list or divider is missing")
+    check([t for t in ev(pg, "[...document.querySelectorAll('.bs-pt')].map(x=>x.textContent)")] == [p["title"] for p in panels], "the panel titles of the list differ from the spec")
+    check(ev(pg, "[...document.querySelectorAll('.bs .has-step')].map(x=>x.dataset.step)") == steps, "the stepped items differ from the spec")
+    check(ev(pg, "[...document.querySelectorAll('.bs .has-step .bs-st')].map(x=>x.textContent)") == steps, "an item does not show its step label")
+    # sub-titles and pills are never upper-cased by a style, and no box or button has a coloured edge on one side only
+    for sel in (".bs-pt", ".bs-st", ".bs .pn-bt", ".bs-chip"):
+        if count(pg, sel):
+            check(ev(pg, "s=>getComputedStyle(document.querySelector(s)).textTransform", sel) == "none", f"{sel} is transformed to another case")
+    for sel in (".bs-pn", ".bs .has-step", ".bs-div"):
+        w = ev(pg, "s=>{const c=getComputedStyle(document.querySelector(s));return [c.borderLeftWidth,c.borderTopWidth,c.borderLeftColor,c.borderTopColor]}", sel)
+        check(w[0] == w[1] and (w[0] == "0px" or w[2] == w[3]), f"{sel} has a one-sided edge: {w}")
+    # the split is 1:3 at 1440, the list sits clear of the divider, the chip bar and the player
+    bs, dv, sh = rect(pg, ".bs"), rect(pg, ".bs-div"), rect(pg, ".sheet")
+    check(abs(sh["w"] / bs["w"] - 3) < 0.05, f"list to sheet is not 1:3: {bs['w']:.1f} : {sh['w']:.1f}")
+    check(bs["r"] <= dv["l"] + 0.5 and dv["r"] <= sh["l"] + 0.5, f"list, divider and sheet overlap: {bs} {dv} {sh}")
+    cb, bar = rect(pg, "#chipbar"), rect(pg, "#bar")
+    check(bs["t"] >= cb["b"] - 0.5 and bs["b"] <= bar["t"] + 0.5, f"the list runs under the chip bar or the player: {bs} {cb} {bar}")
+    # scrolled down a tall drawing, the list sticks under the chip bar and above the player
+    ev(pg, "window.scrollTo(0,150)")
+    pg.wait_for_timeout(300)
+    bs, cb, bar = rect(pg, ".bs"), rect(pg, "#chipbar"), rect(pg, "#bar")
+    check(bs["t"] >= cb["b"] - 0.5 and bs["b"] <= bar["t"] + 0.5 and bs["h"] >= 320 - 0.5, f"scrolled, the list runs under the chip bar or the player: {bs} {cb} {bar}")
+    ev(pg, "window.scrollTo(0,0)")
+    pg.wait_for_timeout(300)
+    check(not ev(pg, "getComputedStyle(document.querySelector('#bs-open')).display!=='none'||getComputedStyle(document.querySelector('.bs-top')).display!=='none'"), "the phone launcher or sheet header shows on a wide screen")
+    check(ev(pg, "s=>getComputedStyle(document.querySelector(s)).display", ".bs-chips") == "none" if count(pg, ".bs-chips") else True, "the chip row shows on a wide screen")
+    no_hscroll(pg, "1440x900 beside")
+    # an item that names a step shows that arrow the way the player's walk does
+    order = arrow_order(pg)
+    s2 = steps[1] if len(steps) > 1 else steps[0]
+    pg.locator(f'.bs .has-step[data-step="{s2}"]').click()
+    st = bs_state(pg)
+    check(st["walk"] and st["now"] == s2 and st["act"] == [s2] and st["chips"] == [s2] and st["pressed"], f"item {s2} did not show its arrow: {st}")
+    check(st["scrub"] == order.index(s2) + 1, f"the scrubber is not on {s2}: {st['scrub']}")
+    check(txt(pg, "#hop").startswith(f"Arrow {s2} of"), f"the player did not announce {s2}: {txt(pg, '#hop')!r}")
+    check(ev(pg, "!document.querySelector('#pv').disabled"), "Back is disabled in a walk the list started")
+    # the player moves on from there, and the mark follows
+    pg.keyboard.press("ArrowRight")
+    nxt = order[order.index(s2) + 1]
+    st = bs_state(pg)
+    check(st["now"] == nxt and st["act"] == ([nxt] if nxt in steps else []), f"ArrowRight from the item did not move the walk and the mark: {st}")
+    pg.locator("#pv").click()
+    check(bs_state(pg)["act"] == [s2], "Back did not return the mark to the item")
+    # prose and headings do nothing to the diagram
+    before = bs_state(pg)
+    for sel in (".bs .pn-para", ".bs-pt"):
+        if count(pg, sel):
+            pg.locator(sel).first.click()
+    check(bs_state(pg) == before, f"a click on text moved the diagram: {before} -> {bs_state(pg)}")
+    # the keyboard presses an item (Enter and Space)
+    s3 = steps[2] if len(steps) > 2 else steps[0]
+    pg.locator(f'.bs .has-step[data-step="{s3}"]').focus()
+    pg.keyboard.press("Enter")
+    check(bs_state(pg)["now"] == s3, "Enter on an item did not show its arrow")
+    pg.locator(f'.bs .has-step[data-step="{s2}"]').focus()
+    pg.keyboard.press("Space")
+    check(bs_state(pg)["now"] == s2, "Space on an item did not show its arrow")
+    # Escape ends the walk and clears the mark
+    pg.keyboard.press("Escape")
+    check(bs_state(pg)["act"] == [] and not bs_state(pg)["walk"], f"Escape left a mark or the walk: {bs_state(pg)}")
+    # walking the player marks the item of each arrow that has one
+    for s in steps:
+        ev(pg, "v=>{const r=document.querySelector('#scrub');r.value=v;r.oninput()}", order.index(s) + 1)
+        st = bs_state(pg)
+        check(st["now"] == s and st["act"] == [s] and st["chips"] == [s], f"the player at {s} did not mark its item: {st}")
+    other = next((a for a in order if a not in steps), None)
+    if other:
+        ev(pg, "v=>{const r=document.querySelector('#scrub');r.value=v;r.oninput()}", order.index(other) + 1)
+        check(bs_state(pg)["act"] == [] and bs_state(pg)["walk"], f"an arrow with no item left a mark: {bs_state(pg)}")
+    # an arrow of another flow than the pressed one: its flow is pressed first
+    flow_of = ev(pg, "s=>[...document.querySelector('path.flow[data-step=\"'+s+'\"]').classList].find(c=>c.startsWith('f-')).slice(2)", s2)
+    others = [f for f in flow_ids(pg) if f != flow_of]
+    if others:
+        press_chip(pg, others[-1])
+        pg.locator(f'.bs .has-step[data-step="{s2}"]').click()
+        st = bs_state(pg)
+        check(pressed(pg) == [flow_of] and st["now"] == s2 and st["act"] == [s2], f"an item of another flow did not press its flow: {pressed(pg)} {st}")
+    pg.keyboard.press("Escape")
+    press_chip(pg, "")
+    # the divider: drag, keyboard, limits, memory
+    stage = rect(pg, ".stage")["w"]
+    w0 = rect(pg, ".bs")["w"]
+    w1 = drag_divider(pg, rect(pg, ".bs-div")["l"] + 6 + 120)
+    check(abs(w1 - (w0 + 120)) < 10, f"a drag of 120 moved the list from {w0:.0f} to {w1:.0f}")
+    check(rect(pg, ".bs-div")["l"] >= w1 - 1 and abs(rect(pg, ".sheet")["l"] - rect(pg, ".bs-div")["r"]) < 1, "the sheet did not follow the divider")
+    check(abs(int(attr(pg, "#bs-div", "aria-valuenow")) - w1) <= 1, "aria-valuenow does not follow the drag")
+    check(drag_divider(pg, 1430) <= stage / 2 + 1.5, "the list grew past half of the stage")
+    check(drag_divider(pg, 0) >= 219, "the list shrank under 220px")
+    pg.reload()
+    pg.wait_for_load_state("load")
+    wmin = rect(pg, ".bs")["w"]
+    check(abs(wmin - 220) <= 1.5, f"the width was not remembered across a reload: {wmin}")
+    drag_divider(pg, 600)
+    pg.locator("#bs-div").focus()
+    w = rect(pg, ".bs")["w"]
+    pg.keyboard.press("ArrowRight")
+    check(abs(rect(pg, ".bs")["w"] - (w + 24)) <= 1.5, "ArrowRight did not widen the list by 24")
+    pg.keyboard.press("ArrowLeft")
+    check(abs(rect(pg, ".bs")["w"] - w) <= 1.5, "ArrowLeft did not narrow it again")
+    check(not bs_state(pg)["walk"] and bs_state(pg)["scrub"] == 0, "an arrow key on the divider also walked the diagram")
+    pg.keyboard.press("Home")
+    check(abs(rect(pg, ".bs")["w"] - 220) <= 1.5, "Home did not give the minimum")
+    pg.keyboard.press("End")
+    check(abs(rect(pg, ".bs")["w"] - stage / 2) <= 2, "End did not give the maximum")
+    check(attr(pg, "#bs-div", "role") == "separator" and attr(pg, "#bs-div", "aria-orientation") == "vertical", "the divider is not a vertical separator")
+    pg.locator("#bs-div").dblclick()
+    bs, sh = rect(pg, ".bs"), rect(pg, ".sheet")
+    check(abs(sh["w"] / bs["w"] - 3) < 0.05, "a double click did not restore 1:3")
+    # scrolling the list moves the diagram: the item that passes the line near the top of the list is shown
+    pg.add_style_tag(content=".bs .has-step{padding-top:60px!important;padding-bottom:60px!important}")
+    check(ev(pg, "(()=>{const i=document.querySelector('#bs-in');return i.scrollHeight>i.clientHeight+50})()"), "the list does not scroll")
+    pg.wait_for_timeout(600)
+    ev(pg, "(()=>{const i=document.querySelector('#bs-in');i.scrollTop=i.scrollHeight})()")
+    last = steps[-1]
+    until(lambda: bs_state(pg), lambda s: s["now"] == last and s["act"] == [last], f"the end of the list to show {last}")
+    pg.wait_for_timeout(600)
+    mid = steps[len(steps) // 2 - 1] if len(steps) > 3 else steps[0]
+    ev(pg, "s=>{const i=document.querySelector('#bs-in'),it=document.querySelector('.has-step[data-step=\"'+s+'\"]');i.scrollTop+=it.getBoundingClientRect().top-i.getBoundingClientRect().top-10}", mid)
+    until(lambda: bs_state(pg), lambda s: s["now"] == mid and s["act"] == [mid], f"a scroll to {mid} to show it")
+    # walking the player brings the marked item into view in the list
+    pg.wait_for_timeout(600)
+    ev(pg, "document.querySelector('#bs-in').scrollTop=0")
+    pg.wait_for_timeout(600)
+    ev(pg, "v=>{const r=document.querySelector('#scrub');r.value=v;r.oninput()}", order.index(last) + 1)
+    until(lambda: ev(pg, "(()=>{const r=document.querySelector('.has-step.act').getBoundingClientRect(),c=document.querySelector('#bs-in').getBoundingClientRect();return r.top>=c.top-1&&r.bottom<=c.bottom+1})()"), lambda v: v, "the marked item to scroll into view")
+    # Night keeps the cards dark
+    pg.keyboard.press("Escape")
+    pg.locator("#neon").click()
+    nums = [int(x) for x in re.findall(r"\d+", ev(pg, "getComputedStyle(document.querySelector('.bs-pn')).backgroundColor"))[:3]]
+    check(sum(nums) < 300, f"the list card stays light in Night: {nums}")
+    pg.locator("#neon").click()
+    # Fit hides the list and the divider; leaving Fit brings them back
+    pg.locator("#fitbtn").click()
+    check(ev(pg, "getComputedStyle(document.querySelector('.bs')).display") == "none" and ev(pg, "getComputedStyle(document.querySelector('.bs-div')).display") == "none", "the list shows in Fit")
+    sh = rect(pg, ".sheet")
+    check(sh["l"] <= 6 and sh["r"] >= 1434, f"the sheet in Fit does not span the window: {sh}")
+    chips = ev(pg, "[...document.querySelectorAll('.chips .chip')].every(c=>{const r=c.getBoundingClientRect(),t=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return t&&c.contains(t)})")
+    check(chips, "a Fit chip is covered")
+    pg.locator("#fitbtn").click()
+    check(ev(pg, "getComputedStyle(document.querySelector('.bs')).display") == "block", "the list did not come back after Fit")
+    no_hscroll(pg, "1440x900 beside end")
+
+
+def sc_phonebeside(e):
+    panels, steps = beside_steps(e)
+    if not panels:
+        return "SKIP"
+    pg = e.open(390, 800)
+    no_hscroll(pg, "390x800 beside load")
+    check(ev(pg, "getComputedStyle(document.querySelector('.bs')).display") == "none", "the sheet is open on load")
+    check(ev(pg, "getComputedStyle(document.querySelector('.bs-div')).display") == "none", "the divider shows on a phone")
+    bar = rect(pg, "#bar")
+    ob = rect(pg, "#bs-open")
+    check(ob["b"] <= bar["t"] and ob["l"] >= 0 and ob["h"] >= 40 - 0.5, f"the launcher is not above the player or too small: {ob} {bar}")
+    pg.locator("#bs-open").click()
+    check(ev(pg, "document.body.classList.contains('bs-open')") and attr(pg, "#bs-open", "aria-expanded") == "true", "the launcher did not open the sheet")
+    bs = rect(pg, ".bs")
+    check(bs["l"] >= 0 and bs["r"] <= 390.5 and bs["b"] <= bar["t"] + 0.5 and bs["t"] >= rect(pg, "#chipbar")["b"], f"the sheet leaves the viewport or covers the player or chip bar: {bs} {bar}")
+    check(bs["h"] <= 0.5 * 800, f"the sheet takes more than half of the screen: {bs['h']}")
+    check(active(pg) == "bs-x", f"focus did not move into the sheet: {active(pg)}")
+    # the chips: one per stepped item, touch sized, in the order of the items
+    check(ev(pg, "[...document.querySelectorAll('.bs-chip')].map(x=>x.dataset.step)") == steps, "the chips differ from the items")
+    check(all(h >= 39.5 for h in ev(pg, "[...document.querySelectorAll('.bs-chip')].map(x=>x.getBoundingClientRect().height)")), "a chip is under 40 high")
+    s2 = steps[1] if len(steps) > 1 else steps[0]
+    pg.locator(f'.bs-chip[data-step="{s2}"]').click()
+    st = bs_state(pg)
+    check(st["now"] == s2 and st["act"] == [s2] and st["chips"] == [s2], f"chip {s2} did not move the walk: {st}")
+    mine = [p for p in panels if any(it.get("step") == s2 for el in p["elements"] for it in el.get("items", []) if isinstance(it, dict))][0]
+    check(txt(pg, "#bs-ttl") == mine["title"], f"the sheet header names {txt(pg, '#bs-ttl')!r}")
+    pos = steps.index(s2) + 1
+    check(txt(pg, "#bs-cnt") == f"{pos} of {len(steps)}", f"the sheet count reads {txt(pg, '#bs-cnt')!r}")
+    # the item of the chip is in view in the list
+    ok = until(lambda: ev(pg, "(()=>{const r=document.querySelector('.has-step.act').getBoundingClientRect(),c=document.querySelector('#bs-in').getBoundingClientRect();return r.top>=c.top-1&&r.bottom<=c.bottom+1})()"), lambda v: v, "the item of the chip to be in view")
+    # the arrow stays visible between the chip bar and the sheet
+    until(lambda: ev(pg, "(()=>{const r=document.querySelector('path.flow.now').getBoundingClientRect(),t=document.querySelector('#chipbar').getBoundingClientRect().bottom,b=document.querySelector('.bs').getBoundingClientRect().top;return r.bottom>t&&r.top<b})()"), lambda v: v, "the arrow to stay above the sheet")
+    # the player stays usable: its controls are the topmost element at their centres, and Next moves the walk and the chip
+    for sel in ("#pv", "#nx", "#scrub"):
+        r = rect(pg, sel)
+        check(ev(pg, "([s,x,y])=>{const t=document.elementFromPoint(x,y);return !!t&&!!t.closest('#bar')&&(t===document.querySelector(s)||document.querySelector(s).contains(t))}", [sel, r["l"] + r["w"] / 2, r["t"] + r["h"] / 2]), f"{sel} is covered by the sheet")
+    order = arrow_order(pg)
+    pg.locator("#nx").click()
+    nxt = order[order.index(s2) + 1]
+    st = bs_state(pg)
+    check(st["now"] == nxt and st["chips"] == ([nxt] if nxt in steps else []), f"Next did not move the mark: {st}")
+    # an item of the list works as well as a chip
+    s1 = steps[0]
+    pg.locator(f'.bs .has-step[data-step="{s1}"]').click()
+    check(bs_state(pg)["now"] == s1, "an item tap did not show its arrow")
+    no_hscroll(pg, "390x800 sheet open")
+    # close by button (focus goes back to the launcher) and by Escape; Escape leaves the walk for its own press
+    pg.locator("#bs-x").click()
+    check(ev(pg, "getComputedStyle(document.querySelector('.bs')).display") == "none" and active(pg) == "bs-open", f"the close button did not close the sheet: {active(pg)}")
+    check(bs_state(pg)["walk"], "closing the sheet ended the walk")
+    pg.locator("#bs-open").click()
+    pg.keyboard.press("Escape")
+    check(ev(pg, "getComputedStyle(document.querySelector('.bs')).display") == "none" and bs_state(pg)["walk"], "Escape did not close the sheet and keep the walk")
+    pg.keyboard.press("Escape")
+    check(not bs_state(pg)["walk"], "a second Escape did not end the walk")
+    # Fit and the sheet do not meet: Fit closes it and hides the launcher
+    pg.locator("#bs-open").click()
+    pg.locator("#fitbtn").click()
+    check(ev(pg, "getComputedStyle(document.querySelector('.bs')).display") == "none" and ev(pg, "getComputedStyle(document.querySelector('#bs-open')).display") == "none", "the sheet or launcher shows in Fit")
+    pg.locator("#fitbtn").click()
+    check(not ev(pg, "document.body.classList.contains('bs-open')"), "the sheet came back open after Fit")
+    no_hscroll(pg, "390x800 beside end")
+
+
+def sc_records(e):
+    # one record set per run is enough: it follows the first spec only
+    if e.spec["name"] != "ecommerce":
+        return "SKIP"
+    d = SUITE / "records"
+    shutil.rmtree(d, ignore_errors=True)
+    d.mkdir(parents=True)
+    spec = spec_json(e)
+    (d / "rec.json").write_text(json.dumps(spec), encoding="utf-8")
+    run = lambda *a: subprocess.run(["uv", "run", str(ROOT / "awsketch" / "scripts" / "records.py"), *a], capture_output=True, text=True, encoding="utf-8", errors="replace")
+    r = run("init", str(d / "rec.json"), "--prefix", "TST")
+    check(r.returncode == 0, f"records init failed: {r.stderr[:200]}")
+    src = d / "rec.sources.md"
+    lines = src.read_text(encoding="utf-8").splitlines()
+    i = next(k for k, ln in enumerate(lines) if ln.startswith("| R1 |"))
+    panels = spec["panels"]
+    by_id = next(p for p in panels if p.get("id"))
+    by_title = [p for p in panels if p["title"] != by_id["title"]][0]
+    extra = [f"| R98 | panel:{by_id['id']} | - | - | - |", f"| R97 | panel:{by_title['title']} | - | - | - |", "| R96 | section:Architecture explained | - | - | - |", "| R95 | panel:no-such-panel | - | - | - |"]
+    src.write_text("\n".join(lines[:i + 1] + extra + lines[i + 1:]) + "\n", encoding="utf-8")
+    out = run("lint", str(d)).stdout
+    # a panel routes by its id and by its title
+    check("route R98: node" not in out, f"panel:<id> did not resolve:\n{out[:600]}")
+    check("route R97: node" not in out, f"panel:<title> did not resolve:\n{out[:600]}")
+    # an old section route is a finding that names the fix; an unknown panel is a plain finding
+    old = [ln for ln in out.splitlines() if "route R96" in ln and "removed sections list" in ln]
+    check(old and "panel:" in old[0], f"the section: route is not reported with its fix:\n{out[:800]}")
+    check(any("route R95" in ln and "not a node, clickable pool or panel" in ln for ln in out.splitlines()), f"an unknown panel route is not reported:\n{out[:800]}")
+    rd = (ROOT / "awsketch" / "references" / "records.md").read_text(encoding="utf-8")
+    check("reads sections" not in rd and "still reads a `section:" not in rd and "panel:" in rd, "records.md still says records.py reads sections, or does not document panel: routes")
+
+
 SCENARIOS = [
     ("chips", sc_chips), ("labels", sc_labels), ("walk", sc_walk), ("hover", sc_hover), ("card", sc_card), ("pause", sc_pause),
     ("night", sc_night), ("neutral", sc_neutral), ("download", sc_download), ("icons", sc_icons), ("fit", sc_fit), ("plain", sc_plain), ("phone", sc_phone), ("phonelist", sc_phonelist),
     ("width", sc_width), ("counter", sc_counter), ("ticks", sc_ticks), ("header", sc_header), ("keys", sc_keys),
     ("errors", sc_errors),
     ("panels", sc_panels), ("captions", sc_captions), ("check", sc_check), ("phonepanels", sc_phonepanels),
+    ("beside", sc_beside), ("phonebeside", sc_phonebeside), ("records", sc_records),
 ]
 
 

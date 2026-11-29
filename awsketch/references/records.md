@@ -30,7 +30,7 @@ Frontmatter: `diagram`, `document: "sources"`, `updated`, `stamped`. Sections, e
 | `## Verified` | Check, Result, Date | `render --check` row by `stamp`, the screenshot and walk rows by hand after step 6 |
 
 - Source: `<alias>:<path relative to the repository>`.
-- Nodes: comma-separated spec node ids or clickable pool ids. `records.py` still reads a `section:<title>` route from a `sections` list that the renderer no longer accepts; route the nodes a panel explains instead.
+- Nodes: comma-separated spec node ids or clickable pool ids, and `panel:<panel id or title>` for a panel of the spec's `panels` list (the id as the spec gives it or as the renderer derives it from the title, or the exact title). `records.py` reads `panels`, not the removed `sections` list: an old `section:<title>` route is reported by `lint` as a finding that names the fix (`panel:<id or title>`), and the panel route counts as covered the same way a node route does.
 - The `Architecture explained` panel is written from this file and `decisions.md`: its statements come from the routed sources and the recorded decisions, and a node's drift means re-reading the panel as well as the node's `detail`.
 - Anchor: `id:<ID>` (the heading whose first token is that identifier, such as `id:TB-D8`), `heading:<prefix>` (the first heading starting with that text), or `code:<regex>` (every matching line; write a literal pipe as `\|`). Prefer `id:` over `heading:` and never use a line number.
 - Source files: list every baseline file of every watched folder, routed or not, plus each code file a route reads, so a new entry anywhere is reported.
@@ -53,7 +53,7 @@ Get a new identifier from `records.py next-id <dir> D` or `Q`; never reuse one. 
 | Command | Does |
 |---|---|
 | `records.py init <spec.json> --prefix <ABC>` | Writes both files beside the spec, with one empty route per node; never overwrites |
-| `records.py lint <dir>` | Every node has a route; every route names a real node, pool or section; every source and anchor resolves; every routed source is listed; identifiers unique and filed under the right section; `## Next` one line; no en or em dash |
+| `records.py lint <dir>` | Every node has a route; every route names a real node, clickable pool or panel (`panel:<id or title>`); every source and anchor resolves; every routed source is listed; identifiers unique and filed under the right section; `## Next` one line; no en or em dash |
 | `records.py check <dir>` | Lint, then DRIFT and MISSING routes, UPDATED source files, NEW entries past the watermark (routed or unrouted), CHANGED and UNROUTED watched files, and the diagram elements to re-check; exit 1 on any finding |
 | `records.py routes <dir> <node>` | Where a node's facts live, with current line numbers |
 | `records.py show <dir> <node>` | The current text of those sections |

@@ -6,7 +6,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
 <style>
-/* Sections, in order: tokens and theme, page and sheet, panels, header, player, chip bar, download menu, tooltips, card, diagram, flow highlight and motion, neighbourhood hover, steps walk, pause, Night, Neutral, wide screens, Fit, phone. */
+/* Sections, in order: tokens and theme, page and sheet, panels, beside panels, header, player, chip bar, download menu, tooltips, card, diagram, flow highlight and motion, neighbourhood hover, steps walk, pause, Night, Neutral, wide screens, Fit, phone. */
 /* Layout: one column; diagram on a fixed white "drawing sheet" (AWS icon colours need it), page chrome follows the theme. */
 /* == Tokens and theme == :root defaults first; the dark OS rule and the data-theme rule (set by Night) set the same values and tie at (0,2,0), so they must stay after :root. */
 :root{
@@ -89,6 +89,68 @@ body{background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:15px
 .pn-sec{margin-bottom:34px;scroll-margin-top:calc(var(--hh,0px) + 64px)}
 .pn-sec:last-child{margin-bottom:0}
 .pn-sec h2{margin:0 0 14px;font-size:21px;font-weight:700;letter-spacing:-.01em}
+/* == Beside panels == the panel list next to the drawing. .stage wraps the sheet and costs nothing without a beside panel (display:contents, so the sheet stays the grid item of .wrap); with one, a wide screen splits it into list, divider and sheet (1:3 until the viewer drags the divider), a phone keeps the sheet alone and opens the list as a bottom sheet above the player. Fit hides the list: its floating controls need the whole window, so the rules for it use body.fit and the important flag to win over the phone-open rule that ties with them. */
+.stage{display:contents}
+.bs,.bs-div,.bs-top,.bs-chips,#bs-open{display:none}
+.bs-pn{background:var(--card);border:1px solid var(--line);border-radius:var(--r-l);padding:16px 14px 6px}
+.bs-pt{margin:0 0 12px 4px;font:700 17px var(--sans);letter-spacing:-.01em}
+.bs .pn-body{columns:1}
+.bs .pn-el{background:none;border:0;border-radius:0}
+.bs .pn-para,.bs .pn-quote{padding:2px 4px 6px}
+.bs .pn-callout{padding:12px 14px 12px 48px;border:1px solid color-mix(in srgb,var(--accent) 45%,var(--line));border-radius:12px;background:color-mix(in srgb,var(--accent) 11%,var(--card))}
+.bs .pn-callout::before{left:14px}
+.bs .pn-list,.bs .pn-steps{padding:0}
+.bs .pn-list li+li{border-top:0}
+.bs .pn-steps li::before{display:none}
+.bs .pn-facts{background:none;gap:6px}
+.bs .pn-facts li{border:1px solid var(--line);border-radius:12px}
+.bs .pn-list li,.bs .pn-steps li{padding:10px;border-radius:12px;gap:12px}
+.bs .pn-cmp{grid-template-columns:1fr}
+.bs .pn-bt{margin-left:4px}
+/* an item that names a step: a rounded row, the step pill in its flow colour, the row tinted and outlined when its arrow is the one shown */
+.bs .has-step{cursor:pointer;margin:2px 0;border:1.5px solid transparent;border-radius:12px;transition:background .15s,border-color .15s}
+.bs .has-step:hover{background:var(--soft)}
+.bs .has-step.act{background:color-mix(in srgb,var(--c) 11%,var(--card));border-color:var(--c)}
+.bs .has-step:focus-visible,.bs-chip:focus-visible,.bs-div:focus-visible,.bs-in:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.bs-st{flex:0 0 auto;min-width:34px;height:24px;padding:0 6px;box-sizing:border-box;border-radius:8px;border:1.5px solid var(--c);background:var(--card);color:var(--fg);display:inline-grid;place-items:center;font:700 12px var(--mono)}
+.bs .has-step.act .bs-st,.bs-chip.act{background:var(--c);color:#fff}
+.bs .pn-list .pn-ic,.bs .pn-facts .pn-ic{width:28px;height:28px}
+/* AWS resource icons are dark line art; in Night they sit on a white tile like the icons of the drawing */
+body.night .bs .pn-ic{background:#fff;padding:2px;box-sizing:border-box}
+.bs-chip{flex:0 0 auto;min-width:44px;height:40px;padding:0 10px;border:2px solid var(--c);border-radius:var(--r-s);background:var(--card);color:var(--fg);font:700 13px var(--mono);cursor:pointer}
+@media (min-width:701px){
+  /* the list is a quarter of the width left of the divider until --bsw (set by a drag or the keyboard) takes over; it never goes under 220px or over half the stage */
+  .stage.has-bs{display:grid;grid-template-columns:clamp(220px,var(--bsw,calc((100% - 12px) / 4)),50%) 12px minmax(0,1fr);min-width:0}
+  /* the list is as tall as the room between the chip bar and the player (84px is the chip bar and its gaps under the header, 36px the player offset and a gap) and sticks under the chip bar while the page scrolls past a tall drawing, so it never runs under the player and the drawing is not pushed out of view by it */
+  .bs{display:block;position:sticky;align-self:start;top:calc(var(--hh,0px) + 64px);height:calc(100vh - var(--hh,0px) - 84px - var(--dh,60px) - 36px);min-width:0;min-height:320px}
+  /* the list scrolls inside its own box and adds no height to the row */
+  .bs-in{position:absolute;inset:0;overflow-y:auto;overscroll-behavior:contain;display:grid;gap:14px;align-content:start;padding:1px}
+  /* the drawing may shrink to 760px inside the narrower sheet before the sheet scrolls sideways; Fit sets its own width and keeps min-width 0 */
+  body:not(.fit) .stage.has-bs .sheet>svg{min-width:760px}
+  .bs-div{display:block;position:relative;cursor:col-resize;touch-action:none}
+  .bs-div::before{content:"";position:absolute;left:4px;top:50%;margin-top:-24px;width:4px;height:48px;border-radius:2px;background:var(--cardline);transition:background .15s}
+  .bs-div:hover::before,.bs-div:focus-visible::before,.bs-div.drag::before{background:var(--accent)}
+  body.bs-drag{user-select:none;cursor:col-resize}
+}
+@media (max-width:700px){
+  /* the launcher sits above the player at the left, clear of the zoom group at the right; the opened sheet sits above the player too, so Back, the scrubber and Next stay reachable */
+  #bs-open{display:inline-flex;position:fixed;left:12px;bottom:calc(var(--dh,200px) + 20px);z-index:29;height:40px;padding:0 14px;box-shadow:0 4px 14px rgba(15,21,28,.16)}
+  body.bs-open #bs-open{display:none}
+  /* the launcher opens upward: the sprite's chevron-down, turned over */
+  #bs-open .ic{transform:rotate(180deg)}
+  body.bs-open .bs{display:flex;flex-direction:column;position:fixed;left:8px;right:8px;bottom:calc(var(--dh,200px) + 16px);z-index:28;max-height:min(46vh,420px);overflow:hidden;background:var(--card);border:1px solid var(--line);border-radius:var(--r-l);box-shadow:0 -6px 24px rgba(15,21,28,.18)}
+  .bs-top{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 8px 2px 16px;flex:0 0 auto}
+  .bs-hd{display:flex;align-items:baseline;gap:10px;min-width:0}
+  .bs-ttl{font:700 17px var(--sans);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .bs-cnt{font:500 12px var(--mono);color:var(--muted);background:var(--soft);padding:2px 9px;border-radius:999px;white-space:nowrap}
+  .bs-cnt:empty{display:none}
+  .bs-chips{display:flex;gap:8px;padding:6px 12px 8px;overflow-x:auto;scrollbar-width:none;flex:0 0 auto}
+  .bs-in{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:grid;gap:12px;align-content:start;padding:2px 12px 12px}
+  .bs-pn{border:0;padding:0}
+  .bs-pt{font-size:15px}
+}
+body.fit .bs,body.fit .bs-div,body.fit #bs-open{display:none!important}
+body.fit .stage.has-bs{display:contents}
 /* == Header == title and overview intro. The header is sticky and the script hides it while the page scrolls down (body.hh) and shows it again only when the page is back at its top. It has no fixed descendants, so its transform cannot become a containing block for anything; it must stay that way. --hh is its height as the script reports it (0 in Fit, where it is not displayed), and the chip bar sticks below it. */
 header{position:sticky;top:0;z-index:26;margin-inline:-16px;padding:10px 16px 8px;background:var(--bg);transition:transform .2s ease}
 header h1{font-size:24px;margin:0;font-weight:700;letter-spacing:-.01em;text-wrap:balance;text-align:center}
@@ -268,7 +330,7 @@ body.neutral .sheet svg text.flabel{fill:var(--plain)!important}
   #bar.wide{width:auto;margin:0}
 }
 
-/* == Fit == Fit is body.fit: the header, hint and panels are hidden and the diagram is scaled by the script (inline width and height on the svg). */
+/* == Fit == Fit is body.fit: the header, hint and panels are hidden (the beside list and its divider and launcher too, see Beside panels) and the diagram is scaled by the script (inline width and height on the svg). */
 body.fit header,body.fit .hint,body.fit .panels{display:none}
 body.fit .sheet>svg{min-width:0;max-width:none}
 /* the zoom group is a sibling of the chip bar and fixed on its own; it is hidden outside Fit */
@@ -417,8 +479,7 @@ SOFTWARE.
 <symbol id="i-zoom-in" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/><line x1="11" x2="11" y1="8" y2="14"/><line x1="8" x2="14" y1="11" y2="11"/></symbol>
 <symbol id="i-zoom-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/><line x1="8" x2="14" y1="11" y2="11"/></symbol>
 <symbol id="i-download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></symbol>
-<symbol id="i-droplet-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18.715 13.186C18.29 11.858 17.384 10.607 16 9.5c-2-1.6-3.5-4-4-6.5a10.7 10.7 0 0 1-.884 2.586"/><path d="m2 2 20 20"/><path d="M8.795 8.797A11 11 0 0 1 8 9.5C6 11.1 5 13 5 15a7 7 0 0 0 13.222 3.208"/></symbol>
-</svg>
+<symbol id="i-droplet-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18.715 13.186C18.29 11.858 17.384 10.607 16 9.5c-2-1.6-3.5-4-4-6.5a10.7 10.7 0 0 1-.884 2.586"/><path d="m2 2 20 20"/><path d="M8.795 8.797A11 11 0 0 1 8 9.5C6 11.1 5 13 5 15a7 7 0 0 0 13.222 3.208"/></symbol></svg>
 <main class="wrap">
   <header>
     <h1>{{title}}</h1>
@@ -470,8 +531,8 @@ SOFTWARE.
     <span id="hop" class="sr" aria-live="polite"></span>
   </div>
 
-  <!-- drawing sheet; the service card is added here by the script -->
-  <div class="sheet">{{svg}}</div>
+  <!-- stage: the panel list and its divider (only with a beside panel), then the drawing sheet; the service card is added to the sheet by the script -->
+  <div class="stage{{stage}}">{{beside}}<div class="sheet">{{svg}}</div></div>
   <p class="hint">{{hint}}</p>
 
   <!-- panels: tabs and stories built from the spec's elements -->
@@ -480,7 +541,7 @@ SOFTWARE.
 </main>
 
 <script>
-// Sections, in order: setup, packets, flow selection, flow list, label boxes, neighbourhood hover, timeline, step tip and dots, player width, header, arrow keys, pause, card, phone caption, Night, Neutral, download menu, export picture, export fonts, Fit and zoom, panels, Escape and start-up.
+// Sections, in order: setup, packets, flow selection, flow list, label boxes, neighbourhood hover, timeline, step tip and dots, player width, header, arrow keys, pause, card, phone caption, Night, Neutral, download menu, export picture, export fonts, Fit and zoom, panels, beside panels, Escape and start-up.
 const D = {{detail_map}};
 {
   // == Setup ==
@@ -521,6 +582,11 @@ const D = {{detail_map}};
     if(c.dataset.f)FNAME[c.dataset.f]=c.querySelector('.t').textContent
   });
   new ResizeObserver(()=>document.documentElement.style.setProperty('--dh',bar.offsetHeight+'px')).observe(bar);
+  // top edge of the lowest floating layer: the player, or the beside sheet while that is open (phone)
+  const floorY=()=>{
+    const b=bar.getBoundingClientRect().top,s=$('#bs');
+    return s&&document.body.classList.contains('bs-open')?Math.min(b,s.getBoundingClientRect().top):b
+  };
 
   // == Packets ==
   // reads: svg .pkt, the edge list passed in (path d, length, flow id), svg current time
@@ -585,7 +651,7 @@ const D = {{detail_map}};
   }));
 
   // == Flow list ==
-  // reads: phone, .chip aria-pressed, --c, .n and .t text, #bar and #flowlist geometry, window scroll and resize
+  // reads: phone, .chip aria-pressed, --c, .n and .t text, #bar, #bs (open on a phone) and #flowlist geometry, window scroll and resize
   // writes: #flowbtn text, --c, data-f and aria-expanded, #flowlist .open and max-height and scrollTop, focus
   // phone: the chip row is one button and the chips are the rows of the list under it; a row is the same chip with the same press handler as on wide screens
   const fb=$('#flowbtn'),fl=$('#flowlist');
@@ -600,7 +666,7 @@ const D = {{detail_map}};
   }
   // the list ends above the player, whatever the page scroll
   function fitList(){
-    fl.style.maxHeight=Math.max(96,bar.getBoundingClientRect().top-12-fl.getBoundingClientRect().top)+'px'
+    fl.style.maxHeight=Math.max(96,floorY()-12-fl.getBoundingClientRect().top)+'px'
   }
   function setList(on,back){
     fl.classList.toggle('open',on);
@@ -681,11 +747,12 @@ const D = {{detail_map}};
   }
 
   // == Timeline ==
-  // reads: flow, EDGES, hops, h, phone, body.fit, #bar, #chipbar and .sheet geometry, area (the free area of the sheet)
-  // writes: walking, hops, h, .sheet.walk, .past/.now/.seen/.off, #scrub max/value/--c/aria-valuetext, #pv and #nx disabled, #hop text, packets, page and sheet scroll; calls drawDots, showCount and fit
+  // reads: flow, EDGES, hops, h, phone, body.fit, #bar, #bs (open on a phone), #chipbar and .sheet geometry, area (the free area of the sheet)
+  // writes: walking, hops, h, .sheet.walk, .past/.now/.seen/.off, #scrub max/value/--c/aria-valuetext, #pv and #nx disabled, #hop text, packets, page and sheet scroll; calls drawDots, showCount, markStep and fit
   // timeline: step 0 is the overview, steps 1..N walk the arrows of the pressed flow (or all of them)
   function overview(){
     walking=false;
+    markStep('');
     sheet.classList.remove('walk');
     $$('.past,.now,.seen,.off').forEach(x=>x.classList.remove('past','now','seen','off'));
     hops=flow?EDGES.filter(e=>e.f===flow):EDGES.slice();
@@ -727,6 +794,8 @@ const D = {{detail_map}};
     nx.disabled=h>=hops.length-1;
     showCount();
     traffic([e]);
+    // the beside list marks the item that names this arrow, whoever moved the walk
+    markStep(e.lb);
     setTimeout(follow,30)
   }
   function follow(){
@@ -741,9 +810,8 @@ const D = {{detail_map}};
       if(dx||dy)sheet.scrollBy({left:dx,top:dy,behavior:'smooth'});
       return
     }
-    const b=bar.getBoundingClientRect();
     sheet.scrollBy({left:(r.left+r.width/2)-(s.left+s.width/2),behavior:'smooth'});
-    const top=cb.getBoundingClientRect().bottom+8,bot=b.top-12;
+    const top=cb.getBoundingClientRect().bottom+8,bot=floorY()-12;
     // scroll only when the arrow lies outside the band between chip bar and player
     if(r.top<top||r.bottom>bot)scrollBy({top:r.top-top-Math.max(0,(bot-top-r.height)/2),behavior:'smooth'})
   }
@@ -1231,7 +1299,7 @@ const D = {{detail_map}};
 
   // == Fit and zoom ==
   // reads: svg viewBox, .sheet size, border and padding, phone, pop.hidden, walking, window and sheet scroll
-  // writes: body.fit, #fitbtn aria-pressed, #zoom hidden, svg inline width and height, #zlevel text, #zin and #zout disabled, sheet and window scroll, pop.hidden and .node.sel; calls follow
+  // writes: body.fit, #fitbtn aria-pressed, #zoom hidden, svg inline width and height, #zlevel text, #zin and #zout disabled, sheet and window scroll, pop.hidden and .node.sel; calls follow and setSheet
   // Fit hides the header, hint and panels, floats the flow chips at the left and the tools and zoom buttons at the right, and scales the whole diagram into the free area, which is the sheet content box (on a phone: to the sheet width); the zoom buttons scale from there. Not stored: every load starts outside Fit
   const ft=$('#fitbtn'),zm=$('#zoom'),zi=$('#zin'),zo=$('#zout'),zl=$('#zlevel');
   const VB=svg.viewBox.baseVal,STEP=1.25,ZMIN=.1,ZMAX=4;
@@ -1276,6 +1344,8 @@ const D = {{detail_map}};
       pop.hidden=true;
       $$('.node.sel').forEach(n=>n.classList.remove('sel'))
     }
+    // the beside list is hidden in Fit; an open phone sheet closes with it so it does not come back on the way out
+    if(on)setSheet(false,false);
     document.body.classList.toggle('fit',on);
     ft.setAttribute('aria-pressed',on);
     zm.hidden=!on;
@@ -1370,9 +1440,163 @@ const D = {{detail_map}};
     spy()
   }
 
+  // == Beside panels ==
+  // reads: #bs with its items and chips ([data-step]), #bs-in scroll, #bs-div, #bs-open, #bs-x, EDGES, hops, flow, phone, storage awsk-bsw (per page path)
+  // writes: .act and aria-pressed on the items and chips, #bs-ttl and #bs-cnt text, #bs-in scroll, the stage --bsw, the divider aria values, body.bs-open and body.bs-drag, #bs-open aria-expanded, storage; sets h and calls paint (through showStep), presses the arrow's flow chip when the arrow is in another flow
+  // an item that names a step drives the walk the player owns (flow, hops, h, paint), and paint marks the matching item back, so the list and the player cannot disagree; an item without a step does nothing to the diagram
+  const BS=$('#bs');
+  // fromList: the walk was moved by a tap in the list, which is already on screen and needs no scroll; selfT: until this time a scroll of the list is ours, not the viewer's
+  let fromList=false,selfT=0;
+  const stage=$('.stage'),inn=$('#bs-in'),dv=$('#bs-div'),opn=$('#bs-open'),bsx=$('#bs-x'),KEY='awsk-bsw:'+location.pathname,MINW=220;
+  function reveal(it){
+    const r=it.getBoundingClientRect(),c=inn.getBoundingClientRect();
+    // a hidden list (Fit, a closed phone sheet) has no box to scroll to
+    if(!c.height)return;
+    if(r.top<c.top||r.bottom>c.bottom){
+      selfT=performance.now()+500;
+      inn.scrollTo({top:inn.scrollTop+r.top-c.top-(c.height-r.height)/2,behavior:'smooth'})
+    }
+  }
+  function markStep(lb){
+    // a page without a beside panel has nothing to mark
+    if(!BS)return;
+    $$('#bs [data-step]').forEach(x=>{
+      const on=!!lb&&x.dataset.step===lb;
+      x.classList.toggle('act',on);
+      x.setAttribute('aria-pressed',on)
+    });
+    const it=lb?$('#bs .has-step.act'):null,pn=it?it.closest('.bs-pn'):$('#bs .bs-pn'),mine=[...pn.querySelectorAll('.has-step')];
+    $('#bs-ttl').textContent=pn.querySelector('.bs-pt').textContent;
+    $('#bs-cnt').textContent=it?`${mine.indexOf(it)+1} of ${mine.length}`:'';
+    // an item the viewer tapped is already in view; any other move brings it into view
+    if(it&&!fromList)reveal(it);
+    const ch=lb?$('#bs .bs-chip.act'):null;
+    // the chip row scrolls sideways inside its own box; bring the active chip to its middle
+    if(ch&&ch.offsetParent)ch.parentElement.scrollTo({left:ch.offsetLeft-(ch.parentElement.clientWidth-ch.offsetWidth)/2})
+  }
+  function showStep(lb){
+    const e=EDGES.find(x=>x.lb===lb);
+    // the list only names arrows the validator found, so a miss means the page was edited by hand
+    if(!e)return;
+    // an arrow outside the pressed flow: press its flow first, so the walk holds it
+    if(!hops.includes(e))$(`#f-${e.f}`).click();
+    h=hops.indexOf(e);
+    paint()
+  }
+  function setSheet(on,back){
+    // a page without a beside panel has no sheet
+    if(!BS)return;
+    document.body.classList.toggle('bs-open',on);
+    opn.setAttribute('aria-expanded',on);
+    if(on){
+      const it=$('#bs .has-step.act');
+      // the sheet opens on the item whose arrow is shown; with none shown it opens at the top
+      if(it)reveal(it);
+      bsx.focus({preventScroll:true})
+    }
+    // focus returns to the launcher after a close by button or Escape
+    if(back)opn.focus({preventScroll:true})
+  }
+  if(BS){
+    BS.addEventListener('click',e=>{
+      const t=e.target.closest('[data-step]');
+      // a click on prose or a heading is not a step
+      if(!t)return;
+      // a chip moves the walk and the list follows to the item; an item is already in view
+      fromList=!t.classList.contains('bs-chip');
+      showStep(t.dataset.step);
+      fromList=false
+    });
+    BS.addEventListener('keydown',e=>{
+      // the items are role=button rows, so Enter and Space press them; a chip is a real button and presses itself
+      if((e.key!=='Enter'&&e.key!==' ')||!e.target.classList.contains('has-step'))return;
+      e.preventDefault();
+      e.target.click()
+    });
+    // scrolling the list: when the movement stops, the last item that has passed a line a little below the top of the list is the one being read; the diagram follows it
+    let spyT=0;
+    function spy(){
+      // a scroll we made ourselves (an item brought into view) is not the viewer reading on
+      if(performance.now()<selfT)return;
+      const items=$$('#bs .has-step'),c=inn.getBoundingClientRect(),line=c.top+c.height*.3;
+      let k=-1;
+      items.forEach((it,i)=>{
+        if(it.getBoundingClientRect().top<=line)k=i
+      });
+      // at the end of the list the last items cannot reach the line, so the last one is the one being read
+      if(inn.scrollTop+inn.clientHeight>=inn.scrollHeight-2)k=items.length-1;
+      // before the first item, or already marked: nothing to move
+      if(k<0||items[k].classList.contains('act'))return;
+      fromList=true;
+      showStep(items[k].dataset.step);
+      fromList=false
+    }
+    inn.addEventListener('scroll',()=>{
+      clearTimeout(spyT);
+      spyT=setTimeout(spy,120)
+    },{passive:true});
+    // the divider: drag it, or focus it and use Left, Right, Home and End; the width stays between 220px and half the stage, the same limits the stylesheet clamps to, and is kept per page path
+    const maxW=()=>Math.floor(stage.getBoundingClientRect().width/2),width=()=>Math.round(BS.getBoundingClientRect().width);
+    function sync(){
+      dv.setAttribute('aria-valuemin',MINW);
+      dv.setAttribute('aria-valuemax',Math.max(MINW,maxW()));
+      dv.setAttribute('aria-valuenow',width())
+    }
+    function setW(px,save){
+      const w=Math.max(MINW,Math.min(maxW(),Math.round(px)));
+      stage.style.setProperty('--bsw',w+'px');
+      sync();
+      if(save)store.set(KEY,w)
+    }
+    dv.addEventListener('pointerdown',e=>{
+      // the primary button or a touch only
+      if(e.button!==0)return;
+      e.preventDefault();
+      dv.setPointerCapture(e.pointerId);
+      dv.classList.add('drag');
+      document.body.classList.add('bs-drag')
+    });
+    dv.addEventListener('pointermove',e=>{
+      // moves with no drag in progress (a hover) change nothing
+      if(!dv.classList.contains('drag'))return;
+      setW(e.clientX-stage.getBoundingClientRect().left-6,false)
+    });
+    const drop=()=>{
+      // pointerup and the lost capture both arrive; the first one ends the drag
+      if(!dv.classList.contains('drag'))return;
+      dv.classList.remove('drag');
+      document.body.classList.remove('bs-drag');
+      store.set(KEY,width())
+    };
+    dv.addEventListener('pointerup',drop);
+    dv.addEventListener('pointercancel',drop);
+    dv.addEventListener('lostpointercapture',drop);
+    dv.addEventListener('keydown',e=>{
+      const w=width(),to={ArrowLeft:w-24,ArrowRight:w+24,Home:MINW,End:maxW()}[e.key];
+      // other keys keep their default (Tab)
+      if(to===undefined)return;
+      // the arrow keys must not also walk the diagram
+      e.preventDefault();
+      setW(to,true)
+    });
+    dv.addEventListener('dblclick',()=>{
+      stage.style.removeProperty('--bsw');
+      store.set(KEY,'');
+      sync()
+    });
+    new ResizeObserver(sync).observe(stage);
+    const saved=+store.get(KEY);
+    // a stored width from an earlier visit; the stylesheet clamps it if the window is smaller now
+    if(saved)setW(saved,false);
+    sync();
+    opn.onclick=()=>setSheet(true,false);
+    bsx.onclick=()=>setSheet(false,true);
+    phone.addEventListener('change',()=>setSheet(false,false))
+  }
+
   // == Escape and start-up ==
-  // reads: pop.hidden, walking, #flowlist .open, #dlmenu hidden, body.fit
-  // writes: body.notip, popWasOpen; calls closePop, setMenu, setList, overview, setFit, caption
+  // reads: pop.hidden, walking, #flowlist .open, #dlmenu hidden, body.bs-open, body.fit
+  // writes: body.notip, popWasOpen; calls closePop, setMenu, setList, setSheet, overview, setFit, caption
   // Escape closes the innermost layer only, and hides tooltips (WCAG 1.4.13)
   let popWasOpen=false;
   // capture phase: record the card state before any other keydown handler can change it
@@ -1386,6 +1610,8 @@ const D = {{detail_map}};
     // the phone flow list is the next one
     else if(fl.classList.contains('open'))setList(false,true);
     else if(popWasOpen)closePop();
+    // the phone sheet is a layer above the walk
+    else if(document.body.classList.contains('bs-open'))setSheet(false,true);
     else if(walking)overview();
     // last layer: leave Fit
     else if(fitOn())setFit(false)
