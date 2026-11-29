@@ -3,8 +3,8 @@ baseline_schema: "3.0"
 pack: "awsketch"
 document: "roadmap"
 status: "active"
-updated: "2026-11-29"
-code_ref: "e3e70ca"
+updated: "2026-11-30"
+code_ref: "bf3d6da"
 ---
 
 # awsketch - Roadmap
@@ -40,12 +40,12 @@ code_ref: "e3e70ca"
 | AK-P24 | Panels from an element template in three presentations | AK-P23 | complete |
 | AK-P27 | Step numbers per arrow | AK-P26 | complete |
 | AK-P28 | Diagram title and description design | AK-P26 | planned |
-| AK-P29 | Page footer with logo and repository link | AK-P26 | planned |
+| AK-P29 | Page footer with logo and repository link | AK-P26 | complete |
 | AK-P25 | UI animations and transitions | AK-P24, AK-P27, AK-P28, AK-P29 | planned |
 
 ## Next action
 
-The header fix is complete (AK-D63, code `e455bb0`). The owner answered the panels questions on 2026-11-29 (AK-D64 to AK-D71); the research of article kinds that sit beside a diagram is in `.temp/panels-research/article-kinds.md` (local, untracked). Next: the coordinator briefs the orchestration plan for AK-P24, AK-P27, AK-P28 and AK-P29 to the owner and dispatches workers only after the owner approves it (AK-D71); the owner approved the plan and settled flow letters (AK-D72) and the board rules (AK-D73); wave 1 is done: step numbers per arrow are built (AK-P27, code `eeb759a`) and the panels round 2 (3 variants), title (5) and footer (5) board pages are published; the owner picked panels variant B (AK-D74), title layout C (AK-D75, presentation open in AK-Q16) and footer C (AK-D76), and named the AI-made tells to avoid (AK-D77); wave 2 is approved; the panels are built in all three presentations (AK-P24); next the footer (AK-P29), then the title once the owner picks from title round 2 (AK-Q16, and whether the spec gets a region and AZ field), then the animations; AK-P25 runs after them; the first-visit hint is taken up after the remaining phases (AK-D62). Unused Lucide symbols for later phases are in `.temp/lucide/sprite.svg`. Work runs through Orca workers on branch `rework/shell` with an annotated `awsk/*` tag at each checkpoint. Still open from before: the `README.md` screenshots and their alt text still show the AK-P9 bar with Play and the phone drawer; the two sample specs carry layout warnings from AK-D28 (warnings for crowded or covered drawing) and could be re-laid; the AWS icon terms text is still unverified (AK-D7, public repo with redistributed icons).
+The header fix is complete (AK-D63, code `e455bb0`). The owner answered the panels questions on 2026-11-29 (AK-D64 to AK-D71); the research of article kinds that sit beside a diagram is in `.temp/panels-research/article-kinds.md` (local, untracked). Next: the coordinator briefs the orchestration plan for AK-P24, AK-P27, AK-P28 and AK-P29 to the owner and dispatches workers only after the owner approves it (AK-D71); the owner approved the plan and settled flow letters (AK-D72) and the board rules (AK-D73); wave 1 is done: step numbers per arrow are built (AK-P27, code `eeb759a`) and the panels round 2 (3 variants), title (5) and footer (5) board pages are published; the owner picked panels variant B (AK-D74), title layout C (AK-D75, presentation open in AK-Q16) and footer C (AK-D76), and named the AI-made tells to avoid (AK-D77); wave 2 is approved; the panels are built in all three presentations (AK-P24) and the footer is built (AK-P29, code `bf3d6da`); next the title once the owner picks from title round 2 (AK-Q16, and whether the spec gets a region and AZ field), then the animations; AK-P25 runs after them; the first-visit hint is taken up after the remaining phases (AK-D62). Unused Lucide symbols for later phases are in `.temp/lucide/sprite.svg`. Work runs through Orca workers on branch `rework/shell` with an annotated `awsk/*` tag at each checkpoint. Still open from before: the `README.md` screenshots and their alt text still show the AK-P9 bar with Play and the phone drawer; the two sample specs carry layout warnings from AK-D28 (warnings for crowded or covered drawing) and could be re-laid; the AWS icon terms text is still unverified (AK-D7, public repo with redistributed icons).
 
 ## AK-P1: Phase 1 - Repo scaffold
 
@@ -276,7 +276,10 @@ The header fix is complete (AK-D63, code `e455bb0`). The owner answered the pane
 
 - Deliver: a new page on the frontdoor board with 5 variants of a footer with the awsketch logo on the left and the GitHub repository link on the right (AK-D70), desktop and phone; then the chosen one in the shell.
 - Acceptance: the owner picks from the board before code.
-- Status: planned.
+- Status: complete (code `bf3d6da`); the owner picked variant C, a centred typographic signature with no drawn logo and the link fixed to the owner's repository (AK-D76), and has not yet reviewed the built footer on screen.
+- Evidence: suite 79 passed, 0 failed, 5 skipped on three specs (new `footer` scenario); baseline compare before the rewrite differed only at the page end (footer text at x 640-799, page height e-commerce 2568 to 2682, plain-arrows 1179 to 1293, Atlantic 3360 to 3474 at 1440 wide; e-commerce 3706 to 3816 at 390x800) plus 3 pixels of one colour level at the phone chip bar corners, Fit shots identical; after the rewrite the compare is clean; shots `.temp/w7/`.
+- Agent choices [agent]: the footer is the last child of the page, so the player room (the page's bottom padding) lies below it; a phone page with a beside panel keeps 40px more room under the footer for the floating `Panels` launcher; the link is the last Tab stop, its underline draws on hover and focus.
+- Risk: one full suite run had a click timeout in the `errors` scenario on a different spec each re-run, which passed on re-run and in the final run; the README lists no page parts, so it does not mention the footer.
 
 ## AK-P25: Phase 25 - Light UI animations
 
