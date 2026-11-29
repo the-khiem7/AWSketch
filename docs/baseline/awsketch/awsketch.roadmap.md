@@ -4,7 +4,7 @@ pack: "awsketch"
 document: "roadmap"
 status: "active"
 updated: "2026-11-29"
-code_ref: "e742878"
+code_ref: "e3e70ca"
 ---
 
 # awsketch - Roadmap
@@ -37,7 +37,7 @@ code_ref: "e742878"
 | AK-P22 | Fit mode and zoom | AK-P20, AK-P21 | complete |
 | AK-P23 | Download and neutral arrows | AK-P22 | complete |
 | AK-P26 | Edge-free Fit layout, mouse-sized controls, step tip, dots, intro under the title | AK-P22 | complete |
-| AK-P24 | Panels from an element template in three presentations | AK-P23 | planned |
+| AK-P24 | Panels from an element template in three presentations | AK-P23 | complete |
 | AK-P27 | Step numbers per arrow | AK-P26 | complete |
 | AK-P28 | Diagram title and description design | AK-P26 | planned |
 | AK-P29 | Page footer with logo and repository link | AK-P26 | planned |
@@ -45,7 +45,7 @@ code_ref: "e742878"
 
 ## Next action
 
-The header fix is complete (AK-D63, code `e455bb0`). The owner answered the panels questions on 2026-11-29 (AK-D64 to AK-D71); the research of article kinds that sit beside a diagram is in `.temp/panels-research/article-kinds.md` (local, untracked). Next: the coordinator briefs the orchestration plan for AK-P24, AK-P27, AK-P28 and AK-P29 to the owner and dispatches workers only after the owner approves it (AK-D71); the owner approved the plan and settled flow letters (AK-D72) and the board rules (AK-D73); wave 1 is done: step numbers per arrow are built (AK-P27, code `eeb759a`) and the panels round 2 (3 variants), title (5) and footer (5) board pages are published; the owner picked panels variant B (AK-D74), title layout C (AK-D75, presentation open in AK-Q16) and footer C (AK-D76), and named the AI-made tells to avoid (AK-D77); next, after the owner approves the wave 2 plan: build the panels, then the footer, then the title once AK-Q16 is settled, then the animations; AK-P25 runs after them; the first-visit hint is taken up after the remaining phases (AK-D62). Unused Lucide symbols for later phases are in `.temp/lucide/sprite.svg`. Work runs through Orca workers on branch `rework/shell` with an annotated `awsk/*` tag at each checkpoint. Still open from before: the `README.md` screenshots and their alt text still show the AK-P9 bar with Play and the phone drawer; the two sample specs carry layout warnings from AK-D28 (warnings for crowded or covered drawing) and could be re-laid; the AWS icon terms text is still unverified (AK-D7, public repo with redistributed icons).
+The header fix is complete (AK-D63, code `e455bb0`). The owner answered the panels questions on 2026-11-29 (AK-D64 to AK-D71); the research of article kinds that sit beside a diagram is in `.temp/panels-research/article-kinds.md` (local, untracked). Next: the coordinator briefs the orchestration plan for AK-P24, AK-P27, AK-P28 and AK-P29 to the owner and dispatches workers only after the owner approves it (AK-D71); the owner approved the plan and settled flow letters (AK-D72) and the board rules (AK-D73); wave 1 is done: step numbers per arrow are built (AK-P27, code `eeb759a`) and the panels round 2 (3 variants), title (5) and footer (5) board pages are published; the owner picked panels variant B (AK-D74), title layout C (AK-D75, presentation open in AK-Q16) and footer C (AK-D76), and named the AI-made tells to avoid (AK-D77); wave 2 is approved; the panels are built in all three presentations (AK-P24); next the footer (AK-P29), then the title once the owner picks from title round 2 (AK-Q16, and whether the spec gets a region and AZ field), then the animations; AK-P25 runs after them; the first-visit hint is taken up after the remaining phases (AK-D62). Unused Lucide symbols for later phases are in `.temp/lucide/sprite.svg`. Work runs through Orca workers on branch `rework/shell` with an annotated `awsk/*` tag at each checkpoint. Still open from before: the `README.md` screenshots and their alt text still show the AK-P9 bar with Play and the phone drawer; the two sample specs carry layout warnings from AK-D28 (warnings for crowded or covered drawing) and could be re-laid; the AWS icon terms text is still unverified (AK-D7, public repo with redistributed icons).
 
 ## AK-P1: Phase 1 - Repo scaffold
 
@@ -253,9 +253,10 @@ The header fix is complete (AK-D63, code `e455bb0`). The owner answered the pane
 
 - Deliver: round 2 of the panels page on the frontdoor board, built from the element template (AK-D64) in the three presentations - tabs below the diagram, a continuous list with a table of contents, and a panel list beside the diagram at 1:3 with a draggable divider (AK-D65) - for desktop and phone; then the chosen design in the shell and renderer, with the architecture explanation as the default first panel (AK-D67) and no `sections` compatibility path (AK-D66).
 - Acceptance: the owner picks from the board before code; every presentation works at 1440x900 and 390x800; the round-1 variants and fixed panel kinds were rejected (AK-D64).
-- Status: in progress. The owner picked variant B (AK-D74). Tabs and story are built (code `e742878`); the beside presentation and the `records.py` section routes are next.
-- Evidence: suite 71 passed, 0 failed, 1 skipped on three specs (new `panels`, `captions`, `check`, `phonepanels` scenarios); the baseline compare differed only from the top of the panels down (Fit shots unchanged, plus 4 pixels at one colour level on one phone shot of the private spec), then rewritten; shots `.temp/w5a/`.
-- Risk: `records.py` still resolves `section:<title>` routes from the removed `sections`, so such routes cannot resolve; the e-commerce Architecture explained text rests on the spec alone and one rejected option in it is inferred from a node card; the code commit carries `!` but no `BREAKING CHANGE:` line (the removal of `sections` is the breaking change).
+- Status: complete (code `e742878` tabs and story, `e3e70ca` beside); the owner picked variant B (AK-D74) and has not yet reviewed the built panels on screen.
+- Evidence: tabs and story: suite 71 passed, 0 failed, 1 skipped (scenarios `panels`, `captions`, `check`, `phonepanels`), baseline differences only from the top of the panels down. Beside: suite 76 passed, 0 failed, 5 skipped (new `beside`, `phonebeside`, `records`; they skip on specs with no beside panel, and `records` runs on the first spec only), baseline differences only on the e-commerce page, which gained a beside panel; shots `.temp/w5a/`, `.temp/w5b/`.
+- Agent choices [agent]: Fit hides the beside list, divider and phone launcher; the divider width is remembered per page; a step-paired item is allowed only in a beside panel; `records.py` routes `panel:<id or title>` and reports an old `section:` route as a finding naming the fix.
+- Risk: the e-commerce Architecture explained text rests on the spec alone and one rejected option in it is inferred from a node card; commit `e742878` carries `!` without a `BREAKING CHANGE:` line (the removal of `sections` is the breaking change).
 
 ## AK-P27: Phase 27 - Step numbers per arrow
 
