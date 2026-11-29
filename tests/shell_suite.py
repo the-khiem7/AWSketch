@@ -5,6 +5,7 @@ See tests/README.md. It asserts what the shell does today; it is not a spec of w
 """
 import argparse
 import base64
+import json
 import os
 import re
 import shutil
@@ -78,6 +79,13 @@ def opacities(pg, sel):
 
 def flow_ids(pg):
     return ev(pg, "[...document.querySelectorAll('.chip')].map(c=>c.dataset.f).filter(Boolean)")
+
+
+def step_name(pg, k):
+    """Name of step k (1-based) of the current walk as the page words it: the arrow label and the length of its own flow, e.g. 'A2 of 5'."""
+    return ev(pg, """k=>{const f=document.body.dataset.flow,all=[...document.querySelectorAll('path.flow')].filter(p=>p.dataset.step),
+      hs=f?all.filter(p=>p.classList.contains('f-'+f)):all,p=hs[k-1],fc=[...p.classList].find(c=>c.startsWith('f-'));
+      return p.dataset.step+' of '+all.filter(q=>q.classList.contains(fc)).length}""", k)
 
 
 def pressed(pg):
@@ -256,7 +264,7 @@ def walk_mode(pg, f):
         pg.locator("#nx").click()
         s = ev(pg, js)
         check(s["sv"] == k and s["walk"], f"step {k}: scrub/walk state {s}")
-        check(s["hop"].startswith(f"Arrow {k} of {n}: "), f"step {k}: hop text {s['hop']!r}")
+        check(s["hop"].startswith(f"Arrow {step_name(pg, k)}: "), f"step {k}: hop text {s['hop']!r}")
         if not f:
             check(s["hop"].endswith(")"), f"step {k}: All-mode hop text lacks the flow name: {s['hop']!r}")
         hops.add(s["hop"])
@@ -280,16 +288,16 @@ def walk_mode(pg, f):
     if n > 1:
         pg.locator("#pv").click()
         check(ev(pg, "+document.querySelector('#scrub').value") == n - 1, "Back from last did not go to n-1")
-        check(txt(pg, "#hop").startswith(f"Arrow {n - 1} of {n}: "), "hop text after Back")
+        check(txt(pg, "#hop").startswith(f"Arrow {step_name(pg, n - 1)}: "), "hop text after Back")
         check(not ev(pg, "document.querySelector('#nx').disabled"), "Next still disabled after Back")
     # scrubber jumps
     mid = (n + 1) // 2
     pg.locator("#scrub").fill(str(mid))
-    check(txt(pg, "#hop").startswith(f"Arrow {mid} of {n}: "), "scrubber jump to the middle")
+    check(txt(pg, "#hop").startswith(f"Arrow {step_name(pg, mid)}: "), "scrubber jump to the middle")
     pg.locator("#scrub").fill(str(n))
     check(ev(pg, "document.querySelector('#nx').disabled"), "Next enabled after scrubbing to the end")
     pg.locator("#scrub").fill("1")
-    check(txt(pg, "#hop").startswith(f"Arrow 1 of {n}: "), "scrubber jump to 1")
+    check(txt(pg, "#hop").startswith(f"Arrow {step_name(pg, 1)}: "), "scrubber jump to 1")
     check(ev(pg, "document.querySelector('#pv').disabled") is False, "Back disabled at step 1")
     # Back at step 1 returns to the overview (chip stays pressed)
     pg.locator("#pv").click()
@@ -848,6 +856,69 @@ def plain_ops(pg):
     return opacities(pg, "path.plain")
 
 
+def letters_of(n):
+    """A, B, ... Z, AA, AB, ... for position n (0-based); written out here so the page is checked against the rule, not against itself."""
+    s, n = "", n + 1
+    while n:
+        n, r = divmod(n - 1, 26)
+        s = chr(65 + r) + s
+    return s
+
+
+def sc_labels(e):
+    spec = json.loads(e.spec["json"].read_text(encoding="utf-8"))
+    flows = [f["id"] for f in spec.get("flows", [])]
+    letter = {f: letters_of(i) for i, f in enumerate(flows)}
+    want, seen = {}, {}
+    for i, ed in enumerate(spec.get("edges", [])):
+        f = ed.get("flow")
+        if f:
+            seen[f] = seen.get(f, 0) + 1
+            want[i] = f"{letter[f]}{seen[f]}"
+    pg = e.open()
+    # chips read the letters in spec order
+    chips = ev(pg, "[...document.querySelectorAll('.chip')].filter(c=>c.dataset.f).map(c=>[c.dataset.f,c.querySelector('.n').textContent.trim(),c.getAttribute('aria-label')])")
+    check([c[0] for c in chips] == flows, f"chip order {[c[0] for c in chips]} != spec order {flows}")
+    check([c[1] for c in chips] == [letter[f] for f in flows], f"chip letters {[c[1] for c in chips]}")
+    check(all(c[2].startswith(f"Flow {letter[c[0]]}: ") for c in chips), f"chip aria-labels {[c[2] for c in chips]}")
+    # every flow arrow carries its label, a plain arrow none
+    arrows = ev(pg, "[...document.querySelectorAll('path.flow')].map(p=>[+p.dataset.e,p.dataset.step])")
+    check({a: b for a, b in arrows} == want, f"arrow labels {arrows} != {want}")
+    check(ev(pg, "[...document.querySelectorAll('path.plain')].every(p=>!p.dataset.step&&!p.classList.contains('badge'))"), "a plain arrow carries a step label")
+    # badges: letter plus position of the arrow they sit on, never a bare number, and they fit their shape
+    badges = ev(pg, """[...document.querySelectorAll('.badge')].map(g=>{const t=g.querySelector('text').getBBox(),s=g.querySelector('.bg').getBBox();
+      return [+g.dataset.e,g.querySelector('text').textContent,t.width,s.width,s.height]})""")
+    for ei, text, tw, sw, sh in badges:
+        check(ei in want, f"badge on edge {ei}, which is not a flow arrow")
+        check(text == want[ei], f"badge on edge {ei} reads {text!r}, want {want[ei]!r}")
+        check(tw <= sw - 4 and sh >= 20, f"badge {text!r}: text {tw:.1f} wide does not fit its shape {sw:.1f}x{sh:.1f}")
+    # the player, the tip and aria-valuetext name the current step
+    f = flows[min(1, len(flows) - 1)]
+    press_chip(pg, f)
+    n = count(pg, f"path.flow.f-{f}")
+    for k in sorted({1, min(2, n), n}):
+        pg.locator("#scrub").fill(str(k))
+        label = f"{letter[f]}{k}"
+        check(txt(pg, "#hop").startswith(f"Arrow {label} of {n}: "), f"hop text {txt(pg, '#hop')!r}, want step {label}")
+        check(attr(pg, "#scrub", "aria-valuetext").startswith(f"Arrow {label} of {n}: "), f"aria-valuetext {attr(pg, '#scrub', 'aria-valuetext')!r}")
+        check(norm(txt(pg, "#stip")) == f"{label} of {n}", f"tip {norm(txt(pg, '#stip'))!r}, want {label} of {n}")
+    # the walk of All names each arrow by its own flow
+    press_chip(pg, "")
+    pg.locator("#scrub").fill(str(len(want)))
+    last = max(want)
+    check(txt(pg, "#hop").startswith(f"Arrow {want[last]} of "), f"All-mode last step {txt(pg, '#hop')!r}, want {want[last]}")
+    pg.context.close()
+    # on a phone the list rows show the letters and the button shows the pressed flow's letter
+    pg = e.open(390, 800)
+    pg.locator("#flowbtn").click()
+    rows = ev(pg, "[...document.querySelectorAll('#flowlist .chip')].filter(c=>c.dataset.f).map(c=>c.querySelector('.n').textContent.trim())")
+    check(rows == [letter[f] for f in flows], f"phone list letters {rows}")
+    f = flows[-1]
+    pg.locator(f"#f-{f}").click()
+    check(norm(ev(pg, "document.querySelector('#flowbtn .n').textContent")) == letter[f], "phone button letter")
+    pg.context.close()
+
+
 def sc_plain(e):
     pg = e.open()
     n_plain = count(pg, "path.plain")
@@ -936,10 +1007,10 @@ def sc_phone(e):
     press_chip(pg, fid)
     pg.wait_for_timeout(700)
     pg.locator("#nx").click()
-    check(txt(pg, "#hop").startswith(f"Arrow 1 of {n}: "), "Next on phone")
+    check(txt(pg, "#hop").startswith(f"Arrow {step_name(pg, 1)}: "), "Next on phone")
     pg.wait_for_timeout(900)
     pg.locator("#scrub").fill(str(n))
-    check(txt(pg, "#hop").startswith(f"Arrow {n} of {n}: "), "scrubber on phone")
+    check(txt(pg, "#hop").startswith(f"Arrow {step_name(pg, n)}: "), "scrubber on phone")
     pg.wait_for_timeout(900)
     pg.locator("#pv").click()
     check(ev(pg, "+document.querySelector('#scrub').value") == max(n - 1, 0) , "Back on phone")
@@ -1187,16 +1258,16 @@ def sc_counter(e):
     for f in [fids[0], ""]:
         press_chip(pg, f)
         n = int(attr(pg, "#scrub", "max"))
-        check(tip() == f"0 / {n}", f"overview tip {tip()!r}, want '0 / {n}'")
+        check(tip() == "Overview", f"overview tip {tip()!r}, want 'Overview'")
         check(attr(pg, "#scrub", "aria-valuetext").startswith("Overview"), "overview aria-valuetext")
         for k in range(1, n + 1):
             pg.locator("#nx").click()
-            check(tip() == f"{k} / {n}", f"step {k}: tip {tip()!r}")
-            check(attr(pg, "#scrub", "aria-valuetext").startswith(f"Arrow {k} of {n}: "), f"step {k}: aria-valuetext {attr(pg, '#scrub', 'aria-valuetext')!r}")
+            check(tip() == step_name(pg, k), f"step {k}: tip {tip()!r}, want {step_name(pg, k)!r}")
+            check(attr(pg, "#scrub", "aria-valuetext").startswith(f"Arrow {step_name(pg, k)}: "), f"step {k}: aria-valuetext {attr(pg, '#scrub', 'aria-valuetext')!r}")
         pg.locator("#pv").click()
-        check(tip() == f"{n - 1} / {n}", f"Back from the last step: {tip()!r}")
+        check(tip() == step_name(pg, n - 1), f"Back from the last step: {tip()!r}")
         pg.keyboard.press("Escape")
-        check(tip() == f"0 / {n}", f"Escape: tip {tip()!r}")
+        check(tip() == "Overview", f"Escape: tip {tip()!r}")
     # the tip shows over the thumb while hovering, focusing and dragging, and is hidden otherwise
     press_chip(pg, fids[0])
     n = int(attr(pg, "#scrub", "max"))
@@ -1236,7 +1307,7 @@ def sc_counter(e):
     check(count(pg, "#ctr") == 0, "a counter element on the phone")
     press_chip(pg, flow_ids(pg)[0])
     pg.locator("#nx").click()
-    check(norm(txt(pg, "#stip")) == f"1 / {attr(pg, '#scrub', 'max')}", "phone tip text")
+    check(norm(txt(pg, "#stip")) == step_name(pg, 1), "phone tip text")
     box = rect(pg, "#scrub")
     pg.mouse.move(box["l"] + box["w"] * 0.5, box["t"] + box["h"] / 2)
     s = until(lambda: tip_state(pg), lambda v: v["vis"], "phone tip on hover")
@@ -1291,7 +1362,6 @@ def head_state(pg):
 
 
 def sc_header(e):
-    import json
     want = norm(json.loads(e.spec["json"].read_text(encoding="utf-8")).get("intro", ""))
     for w, h in ((1440, 900), (390, 800)):
         tag = f"{e.spec['name']} {w}x{h}"
@@ -1340,7 +1410,7 @@ def sc_keys(e):
     pg.keyboard.press("ArrowLeft")
     check(val() == 0, "Left at the overview moved the scrubber")
     pg.keyboard.press("ArrowRight")
-    check(val() == 1 and txt(pg, "#hop").startswith(f"Arrow 1 of {n}: "), "Right did not start the walk")
+    check(val() == 1 and txt(pg, "#hop").startswith(f"Arrow {step_name(pg, 1)}: "), "Right did not start the walk")
     if n > 1:
         pg.keyboard.press("ArrowRight")
         check(val() == 2, "Right did not step forward")
@@ -1694,7 +1764,7 @@ def plain_colour(pg):
 
 def neutral_state(pg):
     return ev(pg, """()=>{const q=s=>[...document.querySelectorAll(s)];
-      return {arrows:q('path.flow').map(p=>getComputedStyle(p).stroke),badges:q('.badge circle').map(c=>getComputedStyle(c).fill),labels:q('.flabel').map(t=>getComputedStyle(t).fill),
+      return {arrows:q('path.flow').map(p=>getComputedStyle(p).stroke),badges:q('.badge .bg').map(c=>getComputedStyle(c).fill),labels:q('.flabel').map(t=>getComputedStyle(t).fill),
         marks:q('marker path[class]').map(m=>getComputedStyle(m).fill),
         chips:q('.chip[data-f]').map(c=>getComputedStyle(c).borderTopColor),ticks:q('#ticks .tk').map(t=>getComputedStyle(t).backgroundColor),cap:getComputedStyle(document.querySelector('#cap')).borderLeftColor}}""")
 
@@ -1729,9 +1799,10 @@ def sc_neutral(e):
         root = ET.fromstring(data.decode("utf-8"))
         for p in flow_elems(root):
             check(style_of(p)["stroke"] == grey, f"{tag}: exported arrow stroke {style_of(p)['stroke']}")
-        for c in root.iter(f"{SVGNS}circle"):
-            if (c.get("class") or "").startswith("b-"):
-                check(style_of(c)["fill"] == grey, f"{tag}: exported badge fill {style_of(c)['fill']}")
+        badge_shapes = [c for c in root.iter(f"{SVGNS}path") if "bg" in (c.get("class") or "").split()]
+        check(badge_shapes or not count(pg, ".badge"), f"{tag}: exported picture has no badge shapes")
+        for c in badge_shapes:
+            check(style_of(c)["fill"] == grey, f"{tag}: exported badge fill {style_of(c)['fill']}")
         labels = [t for t in root.iter(f"{SVGNS}text") if "flabel" in (t.get("class") or "").split()]
         check(labels and all(style_of(t)["fill"] == grey for t in labels), f"{tag}: exported labels not grey")
         check(all(style_of(m.find(f"{SVGNS}path"))["fill"] == grey for m in root.iter(f"{SVGNS}marker")), f"{tag}: exported markers not grey")
@@ -1769,7 +1840,7 @@ def slim_tools(e, w, h):
 
 
 SCENARIOS = [
-    ("chips", sc_chips), ("walk", sc_walk), ("hover", sc_hover), ("card", sc_card), ("pause", sc_pause),
+    ("chips", sc_chips), ("labels", sc_labels), ("walk", sc_walk), ("hover", sc_hover), ("card", sc_card), ("pause", sc_pause),
     ("night", sc_night), ("neutral", sc_neutral), ("download", sc_download), ("icons", sc_icons), ("fit", sc_fit), ("plain", sc_plain), ("phone", sc_phone), ("phonelist", sc_phonelist),
     ("width", sc_width), ("counter", sc_counter), ("ticks", sc_ticks), ("header", sc_header), ("keys", sc_keys),
     ("errors", sc_errors),

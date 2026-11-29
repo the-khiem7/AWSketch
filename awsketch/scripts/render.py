@@ -342,9 +342,44 @@ def symbol_for(icon_id, index):
     return f'<symbol id="i-{icon_id}" viewBox="{view_box}">{inner}</symbol>'
 
 
+def flow_letter(i):
+    """Letter label of the flow at 0-based position i: A, B, ... Z, AA, AB, ..."""
+    n, s = i + 1, ""
+    while n:
+        n, r = divmod(n - 1, 26)
+        s = chr(65 + r) + s
+    return s
+
+
+def step_labels(spec):
+    """Label of every flow arrow by edge index: the flow letter plus the 1-based position in its flow (A1, A2, ...). A plain arrow has none."""
+    letters = {f["id"]: flow_letter(i) for i, f in enumerate(spec.get("flows", []))}
+    seen, out = {}, {}
+    for i, e in enumerate(spec.get("edges", [])):
+        fid = e.get("flow")
+        if fid:
+            seen[fid] = seen.get(fid, 0) + 1
+            out[i] = f"{letters[fid]}{seen[fid]}"
+    return out
+
+
+# Badge pill: 20 high like the old circle; it widens past 20 for a label that would not fit (12px bold, about 8.8 units a character, measured).
+BADGE_H = 20
+
+
+def badge_w(text):
+    return max(BADGE_H, 9 * len(text) + 6)
+
+
+def badge_path(x, y, text):
+    w, r = badge_w(text), BADGE_H / 2
+    return f"M {num(x - w / 2 + r)} {num(y - r)} H {num(x + w / 2 - r)} A {r:g} {r:g} 0 0 1 {num(x + w / 2 - r)} {num(y + r)} H {num(x - w / 2 + r)} A {r:g} {r:g} 0 0 1 {num(x - w / 2 + r)} {num(y - r)} Z"
+
+
 def build_svg(spec, index):
     cw, ch = spec["canvas"]["w"], spec["canvas"]["h"]
-    flows = {f["id"]: (i + 1, f) for i, f in enumerate(spec.get("flows", []))}
+    flows = {f["id"]: (flow_letter(i), f) for i, f in enumerate(spec.get("flows", []))}
+    steps = step_labels(spec)
     used, out = [], []
 
     def use(icon, x, y, size):
@@ -414,13 +449,15 @@ def build_svg(spec, index):
             continue
         a, z, ag, zg = (escape(v, quote=True) for v in edge_ends(spec, e))
         ends = f' data-from="{a}" data-to="{z}"' + (f' data-from-group="{ag}"' if ag else "") + (f' data-to-group="{zg}"' if zg else "")
-        out.append(f'<path class="flow f-{fid}" data-e="{i}"{ends} d="{path_d(paths[i])}"{marks}{dash}></path>')
+        out.append(f'<path class="flow f-{fid}" data-e="{i}" data-step="{steps[i]}"{ends} d="{path_d(paths[i])}"{marks}{dash}></path>')
     for t, ei in attach(spec, paths, "labels"):
         fid = t["flow"]
         out.append(f'<g class="flow f-{fid} fl" data-e="{ei}"><rect class="flbox"></rect><text class="flabel c-{fid}" x="{num(t["x"])}" y="{num(t["y"])}" text-anchor="{t.get("anchor", "start")}">{escape(t["text"])}</text></g>')
     for b, ei in attach(spec, paths, "badges"):
         fid = b["flow"]
-        out.append(f'<g class="flow f-{fid} badge" data-e="{ei}"><circle cx="{num(b["x"])}" cy="{num(b["y"])}" r="10" class="b-{fid}"></circle><text x="{num(b["x"])}" y="{num(b["y"] + 4)}" text-anchor="middle" class="bt">{flows[fid][0]}</text></g>')
+        # a badge written for a flow with no arrow has no step to name, so it shows the flow letter
+        text = steps.get(ei, flows[fid][0])
+        out.append(f'<g class="flow f-{fid} badge" data-e="{ei}"><path d="{badge_path(b["x"], b["y"], text)}" class="bg b-{fid}"></path><text x="{num(b["x"])}" y="{num(b["y"] + 4)}" text-anchor="middle" class="bt">{text}</text></g>')
     markers = "".join(
         f'<marker id="m-{fid}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="mk-{fid}"></path></marker>'
         for fid in flows
@@ -555,7 +592,13 @@ def layout_warnings(spec):
                 warns.append(f"label {t['text']!r} sits on the border of group {g.get('label') or g['type']!r}; leave room between the arrow and the border")
             elif g.get("label") and overlaps(lb, group_title_box(g)):
                 warns.append(f"label {t['text']!r} covers the title of group {g['label']!r}")
+    steps, drawn = step_labels(spec), []
     for b, ei in attach(spec, paths, "badges"):
+        text = steps.get(ei, "")
+        box = (b["x"] - badge_w(text) / 2, b["y"] - BADGE_H / 2, badge_w(text), BADGE_H)
+        if any(overlaps(box, o) for o in drawn):
+            warns.append(f"badge {text!r} of flow {b['flow']!r} overlaps another badge; move one along its arrow")
+        drawn.append(box)
         d = min((seg_dist(b["x"], b["y"], p, q) for p, q in zip(paths[ei], paths[ei][1:])), default=0) if ei != "" else 0
         if d > 2:
             warns.append(f"badge of flow {b['flow']!r} at ({num(b['x'])},{num(b['y'])}) sits {d:.0f} off its arrow; put it on the line")
@@ -602,7 +645,7 @@ def render(spec, index):
     flow_vars, flow_rules = flow_css(spec)
     detail = {e["id"]: e["detail"] for e in spec.get("pools", []) + spec.get("nodes", []) if e.get("detail") and e.get("clickable", True)}
     chips = "\n    ".join(
-        f'<button class="chip" id="f-{f["id"]}" data-f="{f["id"]}" aria-pressed="false" aria-label="Flow {i + 1}: {escape(f["label"], quote=True)}"><i style="background:var(--{f["id"]})"></i><span class="n">{i + 1}</span><span class="t">{escape(f["label"])}</span></button>'
+        f'<button class="chip" id="f-{f["id"]}" data-f="{f["id"]}" aria-pressed="false" aria-label="Flow {flow_letter(i)}: {escape(f["label"], quote=True)}"><i style="background:var(--{f["id"]})"></i><span class="n">{flow_letter(i)}</span><span class="t">{escape(f["label"])}</span></button>'
         for i, f in enumerate(spec.get("flows", []))
     )
     slots = {

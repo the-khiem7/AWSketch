@@ -10,13 +10,13 @@ A spec is one JSON object. Coordinates are SVG user units on the canvas; `x`, `y
 | `intro` | string | empty | One paragraph under the heading |
 | `canvas` | `{w, h}` | `{1480, 830}` | Size of the drawing |
 | `hint` | string | tap hint | Line under the drawing |
-| `flows` | list | empty | As many as the picture needs; order gives the badge and chip numbers |
+| `flows` | list | empty | As many as the picture needs; order gives the chip and badge letters (A, B, C, ... AA) |
 | `groups` | list | empty | Account, region, VPC, subnet, cluster and other frames |
 | `pools` | list | empty | Layer boxes with a coloured bar and text lines |
 | `nodes` | list | empty | Icon boxes |
 | `edges` | list | empty | Flow arrows, and plain arrows that belong to no flow |
 | `labels` | list | empty | Flow-coloured text on the sheet |
-| `badges` | list | empty | Numbered flow circles |
+| `badges` | list | empty | Flow step badges (A1, A2, ...) |
 | `trunks` | list | empty | Thick grey link, for a physical connection |
 | `connectors` | list | empty | Thin dotted grey line between two boxes, no flow; an end that touches a node moves onto the node's icon edge |
 | `texts` | list | empty | Free grey text |
@@ -104,7 +104,7 @@ The page walks arrows in the order they appear in `edges`, flow by flow, so list
 | List | Fields |
 |---|---|
 | `labels` | `flow`, `x`, `y` (text baseline), `text`, `anchor` (`start`, `middle` or `end`; default `start`) |
-| `badges` | `flow`, `x`, `y` (circle centre); the number comes from the flow's position in `flows` |
+| `badges` | `flow`, `x`, `y` (badge centre); the text is derived: the flow letter from the flow's position in `flows`, plus the position in the flow of the arrow the badge sits on, e.g. `A2` |
 | `trunks` | `points`, two or more, axis-aligned |
 | `connectors` | `points`, exactly two, axis-aligned |
 | `texts` | `x`, `y`, `text`, `anchor` (default `start`), `class` (`ns2` default, `ns` smaller, `nl` bold) |

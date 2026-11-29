@@ -82,9 +82,9 @@ body.hh{--hh:0px}
 #ticks{position:absolute;inset:0;pointer-events:none}
 /* a milestone: a 6px dot on the 4px track (the track is centred in the 14px box, so its centre is 7px down); the card-coloured ring keeps it visible on the filled part of the track, which has the same colour */
 .tk{position:absolute;top:4px;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:var(--c);box-shadow:0 0 0 1.5px var(--card);left:calc(var(--tw)/2 + var(--p)*(100% - var(--tw)))}
-/* the step tip: shown above the thumb while the pointer is over the scrubber, it has keyboard focus or it is dragged; the fixed width and the clamp keep it inside the player at both ends of the range */
-#stip{position:absolute;bottom:calc(100% + 2px);left:clamp(26px,calc(var(--tw)/2 + var(--q,0)*(100% - var(--tw))),calc(100% - 26px));width:52px;transform:translateX(-50%);z-index:3;pointer-events:none;
-  background:var(--fg);color:var(--bg);font:500 12px/1.35 var(--sans);font-variant-numeric:tabular-nums;text-align:center;padding:3px 0;border-radius:var(--r-s);white-space:nowrap;opacity:0;visibility:hidden;transition:opacity .12s}
+/* the step tip: shown above the thumb while the pointer is over the scrubber, it has keyboard focus or it is dragged; it widens for a longer step name such as AB12 of 12, so the clamp keeps 40px, more than half of the widest tip, between its centre and each end of the player */
+#stip{position:absolute;bottom:calc(100% + 2px);left:clamp(40px,calc(var(--tw)/2 + var(--q,0)*(100% - var(--tw))),calc(100% - 40px));min-width:52px;transform:translateX(-50%);z-index:3;pointer-events:none;
+  background:var(--fg);color:var(--bg);font:500 12px/1.35 var(--sans);font-variant-numeric:tabular-nums;text-align:center;padding:3px 6px;border-radius:var(--r-s);white-space:nowrap;opacity:0;visibility:hidden;transition:opacity .12s}
 #scrub:hover~#stip,#scrub:focus-visible~#stip,#scrub:active~#stip{opacity:1;visibility:visible}
 body.notip #stip{opacity:0;visibility:hidden}
 .capm{position:absolute;left:-9999px;top:0;visibility:hidden;pointer-events:none;margin:0;padding:0;border:0;box-sizing:content-box;font-size:14px;line-height:1.35}
@@ -149,7 +149,7 @@ body[data-flow] .flow{opacity:.1}
 /* slot: per-flow colour rules. body[data-flow="x"] .f-x ties with body[data-flow] .flow (0,2,1), so this slot must stay after that rule. */
 {{flow_rules}}
 .flabel{font-size:12px;font-weight:600;paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round}
-.badge circle{stroke:#fff;stroke-width:2}
+.badge .bg{stroke:#fff;stroke-width:2}
 .bt{font-size:12px;font-weight:700;fill:#fff}
 
 /* == Flow highlight and motion == order is load-bearing: path.flow.on sets the animation shorthand, which resets animation-play-state, and body.still .flow (same specificity) must come after it; body.night .flow (same specificity as path.flow.on, both set filter) must come after it as well. The .sheet.nb rules below are interleaved with this block. */
@@ -168,7 +168,7 @@ path.flow.on,.sheet.nb path.flow.link,.sheet.walk path.flow.now{stroke-dasharray
 .sheet.nb .node{opacity:.3}
 .sheet.nb .node.me,.sheet.nb .node.near{opacity:1}
 .sheet.nb .flow.link{opacity:1!important;stroke-width:3.2}
-.sheet.nb .badge.link circle{stroke-width:2}
+.sheet.nb .badge.link .bg{stroke-width:2}
 /* == Steps walk (.sheet.walk) == see the tie note under Neighbourhood hover. */
 /* steps: later arrows and their labels and badges wait; unreached icons fade */
 .sheet.walk .flow{opacity:0!important}
@@ -198,7 +198,7 @@ body.night .poolbox{fill:transparent}
 /* == Neutral == flow arrows, their badges and labels, markers and packets in the plain-arrow grey. After the flow colour rules and the Night rules it overrides: the Night text fill is !important, so the label rule is too and is more specific; the arrow colour (glow) is set inline by the script, so it needs !important. Chips, ticks and the caption are outside the diagram and keep their colours. */
 body.neutral .flow{color:var(--plain)!important}
 body.neutral path.flow{stroke:var(--plain)}
-body.neutral .pkt,body.neutral marker path,body.neutral .badge circle{fill:var(--plain)}
+body.neutral .pkt,body.neutral marker path,body.neutral .badge .bg{fill:var(--plain)}
 body.neutral .flbox{stroke:var(--plain)}
 body.neutral .sheet svg text.flabel{fill:var(--plain)!important}
 
@@ -419,8 +419,8 @@ SOFTWARE.
 const D = {{detail_map}};
 {
   // == Setup ==
-  // reads: D, #bar, .sheet, #cap, #pv, #nx, #motion, #scrub, #hop, #neon, #chipbar, body.fit, details ol li, .chip (data-f, i, .t), path.flow (f-* class, data-from/to/from-group/to-group), matchMedia max-width 700px, localStorage via store
-  // writes: .flow color, .chip --c, FNAME, FLOWS, FIDS, EDGES, --dh on the root element
+  // reads: D, #bar, .sheet, #cap, #pv, #nx, #motion, #scrub, #hop, #neon, #chipbar, body.fit, details ol li, .chip (data-f, i, .t), path.flow (f-* class, data-step, data-from/to/from-group/to-group), matchMedia max-width 700px, localStorage via store
+  // writes: .flow color, .chip --c, FNAME, FLOWS, FIDS, EDGES (with each arrow's label lb such as A2 and the length n of its flow), --dh on the root element
   const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
   const phone=matchMedia('(max-width:700px)');
   const NS='http://www.w3.org/2000/svg',bar=$('#bar'),sheet=$('.sheet'),svg=sheet.querySelector('svg'),cap=$('#cap');
@@ -437,7 +437,10 @@ const D = {{detail_map}};
   const nodesOf=id=>$$(`.node[data-id="${CSS.escape(id)}"]`);
   const nm=(id,g)=>id&&D[id]?D[id][0]:g?`the ${g} boundary`:'outside the diagram';
   const FLOWS=$$('details ol li').map(li=>li.innerHTML),FIDS=$$('.chip').map(c=>c.dataset.f).filter(Boolean),FNAME={};
-  const EDGES=$$('path.flow').map(p=>({p,f:[...p.classList].find(c=>c.startsWith('f-')).slice(2),a:p.dataset.from,z:p.dataset.to,ag:p.dataset.fromGroup,zg:p.dataset.toGroup}));
+  const EDGES=$$('path.flow').map(p=>({p,f:[...p.classList].find(c=>c.startsWith('f-')).slice(2),a:p.dataset.from,z:p.dataset.to,ag:p.dataset.fromGroup,zg:p.dataset.toGroup,lb:p.dataset.step}));
+  // the step name is the arrow label and the length of its own flow, so one form serves a pressed flow and All: "A2 of 5"
+  EDGES.forEach(e=>{e.n=EDGES.filter(x=>x.f===e.f).length});
+  const stepName=e=>`${e.lb} of ${e.n}`;
   $$('.flow').forEach(el=>{
     const f=[...el.classList].find(c=>c.startsWith('f-'));
     // only arrows carry an f-* class; the trunk and other .flow shapes have none
@@ -648,7 +651,7 @@ const D = {{detail_map}};
     });
     $$('.flow:not(path)').forEach(t=>t.classList.toggle('seen',[...t.classList].some(c=>c.startsWith('f-')&&seen.has(c.slice(2)))));
     $$('.node').forEach(n=>n.classList.toggle('off',!reached.has(n.dataset.id)));
-    const e=hops[h],text=`Arrow ${h+1} of ${hops.length}: ${nm(e.a,e.ag)} → ${nm(e.z,e.zg)}`+(flow?'':` (${FNAME[e.f]||e.f})`);
+    const e=hops[h],text=`Arrow ${stepName(e)}: ${nm(e.a,e.ag)} → ${nm(e.z,e.zg)}`+(flow?'':` (${FNAME[e.f]||e.f})`);
     hopEl.textContent=text;
     rg.value=h+1;
     rg.setAttribute('aria-valuetext',text);
@@ -707,7 +710,7 @@ const D = {{detail_map}};
   // the live region #hop announces each step and #scrub carries aria-valuetext, so the tip is aria-hidden and is not read twice; it takes no space until the pointer, focus or a drag is on the scrubber
   const stip=$('#stip'),ticks=$('#ticks');
   function showCount(){
-    stip.textContent=`${walking?h+1:0} / ${hops.length}`;
+    stip.textContent=walking?stepName(hops[h]):'Overview';
     // --q is set on the wrapper because the tip and the scrubber both read it
     rg.parentElement.style.setProperty('--q',+rg.max?rg.value/rg.max:0)
   }
