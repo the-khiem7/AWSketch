@@ -4,7 +4,7 @@ pack: "awsketch"
 document: "hallucination"
 status: "active"
 updated: "2026-11-29"
-code_ref: "e455bb0"
+code_ref: "90b4b42"
 ---
 
 # awsketch - Decisions and Open Questions
@@ -58,20 +58,29 @@ code_ref: "e455bb0"
 | AK-D46 | Fit mode with zoom; the rail exists only in Fit | decided; rail and top tool row replaced by two floating columns (AK-D61) | AK-D38, AK-D55, AK-D61 |
 | AK-D47 | Download of the drawn picture and a neutral-arrows switch | decided; highlight settled by AK-D53, Neutral scope by AK-D58 | AK-D6, AK-D53, AK-D58 |
 | AK-D48 | Export fonts fetched in the browser at the first export and cached | decided; cache location in AK-D57 | AK-D5, AK-D47, AK-D57 |
-| AK-D49 | Panels as tabs on desktop and accordion on phone, designed on a board first | decided; panel-kinds rejection reversed by AK-D60 | AK-D17, AK-D60 |
+| AK-D49 | Panels as tabs on desktop and accordion on phone, designed on a board first | decided; panel-kinds rejection reversed by AK-D60; tabs-only shape amended to three presentations by AK-D65 | AK-D17, AK-D60, AK-D65 |
 | AK-D50 | New UI animations also ignore reduced-motion | decided | AK-D23, AK-D56 |
 | AK-D51 | Shell regression tests in Playwright, outside the skill folder | decided | AK-D39 |
 | AK-D53 | A download keeps a pressed flow's highlight | decided | AK-Q8, AK-D47 |
 | AK-D54 | Phone player layout | decided; counter column removed by AK-D61 | AK-Q9, AK-D45, AK-D61 |
 | AK-D55 | Fit mode on a phone | decided | AK-Q10, AK-D46 |
-| AK-D56 | Light UI animations | decided | AK-Q11, AK-D50 |
+| AK-D56 | Light UI animations | decided; scope extended by AK-D69 | AK-Q11, AK-D50, AK-D69 |
 | AK-D57 | Export font cache in Cache Storage | decided | AK-Q12, AK-D48 |
 | AK-D58 | Neutral switch greys the drawing only, not remembered | decided | AK-Q13, AK-D47 |
 | AK-D59 | Shell script written one statement per line | decided | AK-Q14, AK-D51 |
-| AK-D60 | Panels board: 5 variants, panel shape and four panel kinds | decided; reverses the panel-kinds line of AK-D49 | AK-D49 |
+| AK-D60 | Panels board: 5 variants, panel shape and four panel kinds | decided; all 5 variants and the fixed panel kinds rejected by AK-D64 | AK-D49, AK-D64 |
 | AK-D61 | Edge-free Fit layout, mouse-sized controls, step tip, dot milestones, intro under the title | decided; amends AK-D38, AK-D43, AK-D44, AK-D46 and AK-D54 where it differs; header return on a scroll up and the phone 2-line intro cut reversed by AK-D63 | AK-D38, AK-D39, AK-D43, AK-D44, AK-D46, AK-D54, AK-D55, AK-D63 |
 | AK-D62 | First-visit hint deferred until the remaining phases are done | decided; amends the hint line of AK-D44 | AK-D44 |
 | AK-D63 | Sticky header returns only at the top of the page | decided; reverses the scroll-up return and the phone 2-line intro cut of AK-D61 | AK-D61, AK-D39 |
+| AK-D64 | Panels composed freely from an element template | decided; rejects the round-1 panel variants and fixed kinds of AK-D60 | AK-D60, AK-D65 |
+| AK-D65 | Three panel presentations and phone-first design | decided; amends AK-D49 | AK-D49, AK-D64 |
+| AK-D66 | No backward compatibility with `sections` | decided | AK-D64 |
+| AK-D67 | Default first panel: architecture explanation from source documents | decided | AK-D64 |
+| AK-D68 | Step numbers per arrow | decided | AK-Q15, AK-D65 |
+| AK-D69 | More animation, starting with the Fit transition | decided; extends AK-D56 | AK-D50, AK-D56 |
+| AK-D70 | Design decks for the diagram title and description and for a footer | decided | AK-D64 |
+| AK-D71 | Claude Sonnet 5.5 medium workers; plan briefed before dispatch | decided | - |
+| AK-Q15 | Letters for flows now that numbers label arrows | open | AK-D68 |
 
 ## Closed decisions
 
@@ -523,6 +532,68 @@ Closes AK-Q14.
 - Rejected: returning on any scroll up (the first reading of the owner's feedback) [user].
 - Amends: AK-D61 point (6) and its agent placement choice on `body.scrolled`; the rest of AK-D61 stands.
 
+### AK-D64: Panels are composed freely from an element template, not from fixed panel kinds
+
+- Decision: an author builds any panel from a template of elements (paragraph, list, steps, callout, facts, compare, quote, plus small visuals and icons); there is no fixed list of panel kinds in the spec. The article kinds researched beside a diagram (business story, how a request works, technical deep-dive, decisions and trade-offs, security, reliability, data, integrations, roadmap, glossary and others) are suggestions in the docs only. Sensitive content (project status and what is mocked, cost, risks, team) is simply left out of the suggestions: no hide flag, no `show` field, no `--check` warning. Owner, 2026-11-29.
+- Why: a fixed kind list drifts from what a given page needs [user]; visuals and icons are allowed because they prevent walls of text, so the elements are not held to a strict less-text rule [user]; an author who wants status shown writes it, and naming a hiding mechanism only draws attention to it [user].
+- Breaks if ignored: authors force content into kinds that do not fit, or the page advertises that parts are hidden.
+- Rejected: the 5 round-1 board variants (flows, status, table and compare kinds with node links) - too much detail and presentation, hard to read, and highlighting a node from a panel is meaningless while the diagram is scrolled off screen [user]; a `kind` plus `show` field with default-off kinds removed from the HTML and a `--check` warning [user]; a strict 200-word cap per panel [user].
+
+### AK-D65: Panels support three presentations, each for its own kind of content, and the phone is designed with the desktop
+
+- Decision: the page supports three panel presentations: tabs below the diagram (independent content that needs no paired view), a continuous list with a table of contents (storytelling or grouped content), and a vertical panel list beside the diagram (content read together with the diagram), the screen split 1:3 panel to diagram with a draggable divider so the viewer can resize it. Every presentation is designed for the phone as a first concern, not fitted after the desktop. Owner, 2026-11-29.
+- Why: each presentation suits a different reading scenario [user]; reading while seeing the diagram needs both on screen at once [user]; earlier work did best on the desktop and neglected the phone [user].
+- Breaks if ignored: content meant to be read against the diagram is placed where the diagram is off screen, or the phone gets a squeezed desktop layout.
+- Rejected: one presentation for every page (tabs only, the shape of AK-D49) [user].
+- Amends: AK-D49 (tabs on desktop, accordion on phone) to three presentations.
+
+### AK-D66: The new panels need no backward compatibility with `sections`
+
+- Decision: the panel engine drops the old `sections` list (`title`, `items` with `lead` and `text`, `open`, `ordered`) without a compatibility path; an agent using the new engine re-crafts an old spec's content into the new elements. Owner, 2026-11-29.
+- Why: any agent with the new engine can take the content and craft it again [user].
+- Breaks if ignored: the engine carries a second, older rendering path that nothing needs.
+- Rejected: reading an old `sections` entry as one list or steps panel [user]; keeping the old `<details>` rendering for old specs [user].
+
+### AK-D67: The first panel by default is the architecture explanation, written from the user's source documents
+
+- Decision: the default first panel is an architect's explanation of the architecture, written from the document files or sources the user gave when the diagram was first created (records mode is the main source). When the user has only the diagram HTML and no document, the agent tells the user that the explanation will rest on the diagram alone and continues only if the user accepts that risk. Owner, 2026-11-29.
+- Why: the source documents hold the reasoning the diagram cannot [user].
+- Breaks if ignored: the explanation is invented from the drawing and reads as fact.
+- Rejected: generating the explanation from the spec's flows and component notes as a default [user].
+
+### AK-D68: Steps are numbered per arrow
+
+- Decision: the step number labels each arrow, not the whole flow, so a flow is walked arrow by arrow, paired with the panel beside the diagram for step-by-step inspection. Owner, 2026-11-29.
+- Why: the step-by-step approach gives the viewer a deeper look at the progress of a flow [user].
+- Breaks if ignored: a number names a whole flow and the viewer cannot point at one step of it.
+- Rejected: one number per flow (the numbering until now) [user].
+
+### AK-D69: The UI gets more animation, starting with the move into and out of Fit
+
+- Decision: the shell gets more animation and transitions than the light set of AK-D56; the first named one: between the normal view and Fit, the flow chip bar slides into the top edge and the buttons of the two side columns move in one by one (and the reverse on leaving Fit). Owner, 2026-11-29.
+- Why: the light set alone is not enough for the UI and UX the owner wants [user].
+- Breaks if ignored: mode changes jump, and the page feels static.
+- Rejected: AK-D56's light set as the complete animation scope [user].
+- Amends: AK-D56 (extends its scope; its run-whatever-the-OS-setting rule of AK-D50 stands).
+
+### AK-D70: The diagram title and description, and a page footer, each get their own design deck of 5 variants
+
+- Decision: two new pages on the frontdoor design board, separate from the panels page, each with 5 variants: (1) the diagram title and description shown with researched visual treatment instead of plain text; (2) a footer with the awsketch logo on the left and the link to the awsketch GitHub repository on the right. Every new design consideration goes onto the board first, with the design-taste-frontend skill as art guidance. Owner, 2026-11-29.
+- Why: the title and intro read as plain text today [user]; the owner wants to compare shapes before any code [user].
+- Breaks if ignored: design choices are built before the owner has seen them and redone.
+- Rejected: treating the title and description as a round of the panels page [user].
+
+### AK-D71: Workers are Claude Code on Sonnet 5.5 medium, and the coordinator briefs its plan before dispatching
+
+- Decision: work runs through Orca orchestration with workers on agent `claude`, model `claude-sonnet-5-5`, effort `medium`; the coordinator presents the orchestration plan to the owner before dispatching workers, and keeps the pack current through baselinedocs-save. Owner, 2026-11-29.
+- Why: the owner moved the coordinator from Kiro to Claude and chose the worker model [user]; the owner wants to see the plan before workers spend effort [user].
+- Breaks if ignored: workers start on a plan the owner has not seen, or run on a model the owner did not choose.
+- Rejected: Kiro workers with the model from Kiro's own config (the setup until 2026-11-29) [user].
+
 ## Open questions
 
-None.
+### AK-Q15: Do flows take letters now that numbers label the arrows?
+
+- Context: with numbers on each arrow (AK-D68), a numbered flow chip reads like a step. The owner said the flow label may change from a number to a letter.
+- Options: letters A, B, C on chips, badges and the player (steps read A1, A2 ...); keep numbers for flows and show steps as 1.1, 1.2.
+- Recommendation: letters, because a letter and a number never read as the same kind of label [agent].

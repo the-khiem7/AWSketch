@@ -4,7 +4,7 @@ pack: "awsketch"
 document: "roadmap"
 status: "active"
 updated: "2026-11-29"
-code_ref: "e455bb0"
+code_ref: "90b4b42"
 ---
 
 # awsketch - Roadmap
@@ -37,12 +37,15 @@ code_ref: "e455bb0"
 | AK-P22 | Fit mode and zoom | AK-P20, AK-P21 | complete |
 | AK-P23 | Download and neutral arrows | AK-P22 | complete |
 | AK-P26 | Edge-free Fit layout, mouse-sized controls, step tip, dots, intro under the title | AK-P22 | complete |
-| AK-P24 | Panels as tabs and accordion | AK-P23 | planned |
-| AK-P25 | Light UI animations | AK-P24 | planned |
+| AK-P24 | Panels from an element template in three presentations | AK-P23 | planned |
+| AK-P27 | Step numbers per arrow | AK-P26 | planned |
+| AK-P28 | Diagram title and description design | AK-P26 | planned |
+| AK-P29 | Page footer with logo and repository link | AK-P26 | planned |
+| AK-P25 | UI animations and transitions | AK-P24, AK-P27, AK-P28, AK-P29 | planned |
 
 ## Next action
 
-The header fix is done (the header returns only at the top of the page, AK-D63, code `e455bb0`); next is the panels redesign, which waits for the owner's answers on what the panels contain and what the first five variants lacked (AK-D60 board built); AK-P24 follows, then AK-P25, and the first-visit hint is taken up after the remaining phases (AK-D62). AK-P26 is complete and replaced the Fit layout, counter, ticks and intro placement the owner reviewed (AK-D61). Unused Lucide symbols for later phases are in `.temp/lucide/sprite.svg`. Work runs through Orca workers on branch `rework/shell` with an annotated `awsk/*` tag at each checkpoint. Still open from before: the `README.md` screenshots and their alt text still show the AK-P9 bar with Play and the phone drawer; the two sample specs carry layout warnings from AK-D28 (warnings for crowded or covered drawing) and could be re-laid; the AWS icon terms text is still unverified (AK-D7, public repo with redistributed icons).
+The header fix is complete (AK-D63, code `e455bb0`). The owner answered the panels questions on 2026-11-29 (AK-D64 to AK-D71); the research of article kinds that sit beside a diagram is in `.temp/panels-research/article-kinds.md` (local, untracked). Next: the coordinator briefs the orchestration plan for AK-P24, AK-P27, AK-P28 and AK-P29 to the owner and dispatches workers only after the owner approves it (AK-D71); AK-Q15 (letters for flows) is open; AK-P25 runs after them; the first-visit hint is taken up after the remaining phases (AK-D62). Unused Lucide symbols for later phases are in `.temp/lucide/sprite.svg`. Work runs through Orca workers on branch `rework/shell` with an annotated `awsk/*` tag at each checkpoint. Still open from before: the `README.md` screenshots and their alt text still show the AK-P9 bar with Play and the phone drawer; the two sample specs carry layout warnings from AK-D28 (warnings for crowded or covered drawing) and could be re-laid; the AWS icon terms text is still unverified (AK-D7, public repo with redistributed icons).
 
 ## AK-P1: Phase 1 - Repo scaffold
 
@@ -248,13 +251,31 @@ The header fix is done (the header returns only at the top of the page, AK-D63, 
 - Risk: checked in Edge under Playwright only; the sticky header on a phone moves the chip bar when it shows, and the 2-line intro cut was removed by AK-D63; the tip does not show on a touch tap alone.
 ## AK-P24: Phase 24 - Panels as tabs and accordion
 
-- Deliver: panel variants on the frontdoor design board for the owner, then the chosen panels as tabs on desktop and an accordion on a phone (AK-D49).
-- Acceptance: the owner picks from the board before code; existing specs without the new fields render as now.
+- Deliver: round 2 of the panels page on the frontdoor board, built from the element template (AK-D64) in the three presentations - tabs below the diagram, a continuous list with a table of contents, and a panel list beside the diagram at 1:3 with a draggable divider (AK-D65) - for desktop and phone; then the chosen design in the shell and renderer, with the architecture explanation as the default first panel (AK-D67) and no `sections` compatibility path (AK-D66).
+- Acceptance: the owner picks from the board before code; every presentation works at 1440x900 and 390x800; the round-1 variants and fixed panel kinds were rejected (AK-D64).
+- Status: planned.
+
+## AK-P27: Phase 27 - Step numbers per arrow
+
+- Deliver: each arrow carries its own step number and a flow is walked arrow by arrow (AK-D68); flow labels follow the answer to AK-Q15.
+- Acceptance: the owner reviews it on screen; the suite passes.
+- Status: planned.
+
+## AK-P28: Phase 28 - Diagram title and description design
+
+- Deliver: a new page on the frontdoor board with 5 variants of the diagram title and description shown with researched visual treatment instead of plain text (AK-D70), desktop and phone; then the chosen one in the shell.
+- Acceptance: the owner picks from the board before code.
+- Status: planned.
+
+## AK-P29: Phase 29 - Page footer with logo and repository link
+
+- Deliver: a new page on the frontdoor board with 5 variants of a footer with the awsketch logo on the left and the GitHub repository link on the right (AK-D70), desktop and phone; then the chosen one in the shell.
+- Acceptance: the owner picks from the board before code.
 - Status: planned.
 
 ## AK-P25: Phase 25 - Light UI animations
 
-- Deliver: the animations of AK-D56, running whatever the OS motion setting (AK-D50).
+- Deliver: the animations of AK-D56 and the wider set of AK-D69, first the move into and out of Fit (the chip bar slides into the top edge, the side-column buttons move in one by one), running whatever the OS motion setting (AK-D50).
 - Acceptance: the owner reviews them on screen; the suite passes.
 - Status: planned.
 
