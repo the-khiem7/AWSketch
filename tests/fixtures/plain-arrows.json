@@ -3,8 +3,8 @@
   "intro": "Two flows plus two plain arrows that belong to no flow.",
   "canvas": {"w": 900, "h": 460},
   "flows": [
-    {"id": "web", "label": "Web requests", "color": "#2563EB"},
-    {"id": "data", "label": "Data", "color": "#0E8F7E"}
+    {"id": "web", "label": "Web requests", "color": "#2563EB", "lead": "Web requests.", "caption": "Users reach the load balancer, which passes requests to the app."},
+    {"id": "data", "label": "Data", "color": "#0E8F7E", "lead": "Data.", "caption": "The app reads and writes the database."}
   ],
   "groups": [
     {"type": "vpc", "x": 180, "y": 90, "w": 640, "h": 340, "label": "VPC"}
@@ -32,10 +32,9 @@
     {"flow": "web", "x": 350, "y": 176},
     {"flow": "data", "x": 600, "y": 176}
   ],
-  "sections": [
-    {"title": "Flows", "open": true, "ordered": true, "items": [
-      {"lead": "Web requests.", "text": "Users reach the load balancer, which passes requests to the app."},
-      {"lead": "Data.", "text": "The app reads and writes the database."}
+  "panels": [
+    {"title": "Architecture explained", "elements": [
+      {"type": "paragraph", "text": "Users reach the app through a load balancer; the app reads and writes the database and sends its logs to CloudWatch."}
     ]}
   ]
 }

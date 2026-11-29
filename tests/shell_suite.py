@@ -211,7 +211,8 @@ def sc_chips(e):
     until(lambda: opacities(pg, "path.flow"), lambda v: all(o == 1 for o in v), "all arrows opacity 1 on load")
     check(int(attr(pg, "#scrub", "max")) == total, "scrub max is not the arrow count on load")
     intro = norm(txt(pg, "#cap"))
-    lis = ev(pg, "[...document.querySelectorAll('details ol li')].map(li=>li.textContent)")
+    # a chip carries its caption as markup in data-caption; the page shows its text in #cap
+    lis = ev(pg, "[...document.querySelectorAll('.chip[data-f]')].filter(c=>c.dataset.f).map(c=>{const d=document.createElement('div');d.innerHTML=c.dataset.caption;return d.textContent})")
     for i, f in enumerate(fids):
         press_chip(pg, f)
         check(pressed(pg) == [f], f"pressed chips after pressing {f}: {pressed(pg)}")
@@ -588,7 +589,7 @@ def fit_wide(e, w, h):
     pg.wait_for_timeout(300)
     st = fit_state(pg)
     check(st["fit"] and st["pressed"] == "true" and not st["zoomHidden"], f"{tag}: Fit did not turn on: {st}")
-    vis = ev(pg, "['header','.hint','details'].map(s=>[...document.querySelectorAll(s)].filter(e=>getComputedStyle(e).display!=='none').length)")
+    vis = ev(pg, "['header','.hint','.panels'].map(s=>[...document.querySelectorAll(s)].filter(e=>getComputedStyle(e).display!=='none').length)")
     check(vis == [0, 0, 0], f"{tag}: title, hint or panels still shown in Fit: {vis}")
     check(max(st["sx"], st["sy"], st["px"], st["py"]) <= 1, f"{tag}: scroll in Fit at the whole-diagram scale: {st}")
     v, svg_r = view_rect(pg), rect(pg, ".sheet>svg")
@@ -760,7 +761,7 @@ def fit_wide(e, w, h):
     pg.wait_for_timeout(300)
     st = fit_state(pg)
     check(st["zoomHidden"] and ev(pg, "document.querySelector('.sheet>svg').style.width") == "", f"{tag}: zoom group or svg size left behind after Fit: {st}")
-    vis = ev(pg, "['header','.hint','details'].map(s=>[...document.querySelectorAll(s)].filter(e=>getComputedStyle(e).display==='none').length)")
+    vis = ev(pg, "['header','.hint','.panels'].map(s=>[...document.querySelectorAll(s)].filter(e=>getComputedStyle(e).display==='none').length)")
     check(vis == [0, 0, 0], f"{tag}: title, hint or panels still hidden after Fit: {vis}")
     for i in chips:
         a, b = rect(pg, "#" + i), slim[i]
@@ -785,7 +786,7 @@ def fit_phone(e):
     st = fit_state(pg)
     check(st["fit"] and st["pressed"] == "true" and not st["zoomHidden"], f"{tag}: Fit did not turn on: {st}")
     no_hscroll(pg, f"{tag} Fit")
-    vis = ev(pg, "['header','.hint','details'].map(s=>[...document.querySelectorAll(s)].filter(e=>getComputedStyle(e).display!=='none').length)")
+    vis = ev(pg, "['header','.hint','.panels'].map(s=>[...document.querySelectorAll(s)].filter(e=>getComputedStyle(e).display!=='none').length)")
     check(vis == [0, 0, 0], f"{tag}: title, hint or panels still shown in Fit: {vis}")
     cw = ev(pg, "(()=>{const s=document.querySelector('.sheet');return s.clientWidth})()")
     check(abs(st["w"] - cw) < 1.5, f"{tag}: diagram {st['w']} not as wide as the sheet area {cw}")
@@ -1838,12 +1839,181 @@ def slim_tools(e, w, h):
     no_hscroll(pg, f"{w}x{h} slim tools")
 
 
+def spec_json(e):
+    return json.loads(Path(e.spec["json"]).read_text(encoding="utf-8"))
+
+
+def pane_state(pg):
+    """Per tab: [title, aria-selected, tabindex, role of the tab, role of its pane, pane hidden]."""
+    return ev(pg, """[...document.querySelectorAll('.pn-tab')].map(t=>{const p=document.getElementById(t.getAttribute('aria-controls'));
+      return [t.textContent,t.getAttribute('aria-selected'),t.tabIndex,t.getAttribute('role'),p&&p.getAttribute('role'),p?p.hidden:null]})""")
+
+
+def at_end(pg):
+    """True when the page is scrolled to its end, where the last section cannot reach the top."""
+    return ev(pg, "innerHeight+scrollY>=document.documentElement.scrollHeight-2")
+
+
+def sc_panels(e):
+    spec = spec_json(e)
+    panels = spec.get("panels", [])
+    if not panels:
+        return "SKIP"
+    pg = e.open()
+    check(count(pg, "details") == 0 and count(pg, "summary") == 0, "a details panel is still in the page")
+    check(count(pg, ".panels") == 1, "no .panels region")
+    tabs_spec = [p for p in panels if p.get("presentation", "tabs") == "tabs"]
+    story_spec = [p for p in panels if p.get("presentation") == "story"]
+    # every element type of the spec renders as many times as the spec writes it
+    want = {"paragraph": ".pn-para", "callout": ".pn-callout", "list": ".pn-list", "steps": ".pn-steps", "facts": ".pn-facts", "compare": ".pn-cmp", "quote": ".pn-quote"}
+    for t, sel in want.items():
+        n = sum(1 for p in panels for el in p["elements"] if el["type"] == t)
+        check(count(pg, sel) == n, f"{t}: {count(pg, sel)} rendered, {n} in the spec")
+    # sub-titles are sentence case, never upper-cased by a style
+    for sel in (".pn-bt", ".pn-k", ".pn-tab", ".pn-toc a", ".pn-sec h2", ".pn-tg"):
+        if count(pg, sel):
+            check(ev(pg, "s=>getComputedStyle(document.querySelector(s)).textTransform", sel) == "none", f"{sel} is transformed to another case")
+    # tabs
+    if tabs_spec:
+        st = pane_state(pg)
+        check(len(st) == len(tabs_spec), f"tab count {len(st)} != {len(tabs_spec)}")
+        check(count(pg, ".pn-tabs[role=tablist]") == 1, "no tablist")
+        check(all(s[3] == "tab" and s[4] == "tabpanel" for s in st), f"tab or tabpanel roles missing: {st}")
+        check([s[0] for s in st] == [p["title"] for p in tabs_spec], f"tab order differs from the spec: {[s[0] for s in st]}")
+        check([s[1] for s in st] == ["true"] + ["false"] * (len(st) - 1) and [s[5] for s in st] == [False] + [True] * (len(st) - 1), f"first tab is not the only open one on load: {st}")
+        arch = [p for p in tabs_spec if p["title"].lower() == "architecture explained"]
+        if arch:
+            check(tabs_spec[0] is arch[0] and st[0][0] == "Architecture explained", "Architecture explained is not the first tab")
+        for k in range(len(st)):
+            pg.locator(".pn-tab").nth(k).click()
+            s2 = pane_state(pg)
+            check([s[1] for s in s2] == ["true" if i == k else "false" for i in range(len(s2))], f"click on tab {k}: {s2}")
+            check([s[5] for s in s2] == [i != k for i in range(len(s2))], f"click on tab {k}: panes {s2}")
+            check([s[2] for s in s2] == [0 if i == k else -1 for i in range(len(s2))], f"click on tab {k}: tabindex {s2}")
+        if len(st) > 1:
+            pg.locator(".pn-tab").nth(0).click()
+            pg.locator(".pn-tab").nth(0).focus()
+            pg.keyboard.press("ArrowRight")
+            check(pane_state(pg)[1][1] == "true" and active(pg) == "tab-" + attr(pg, ".pn-tab[aria-selected=true]", "id")[4:], "ArrowRight did not select and focus the next tab")
+            check(not cls(pg, ".sheet", "walk") and ev(pg, "+document.querySelector('#scrub').value") == 0, "ArrowRight on a tab also walked the diagram")
+            pg.keyboard.press("ArrowLeft")
+            check(pane_state(pg)[0][1] == "true", "ArrowLeft did not go back")
+            pg.keyboard.press("End")
+            check(pane_state(pg)[-1][1] == "true", "End did not select the last tab")
+            pg.keyboard.press("Home")
+            check(pane_state(pg)[0][1] == "true", "Home did not select the first tab")
+    # story contents
+    if story_spec:
+        links = count(pg, ".pn-toc a")
+        check(links == len(story_spec) and count(pg, ".pn-sec") == links, f"story: {links} links for {len(story_spec)} panels")
+        for k in range(links):
+            pg.locator(".pn-toc a").nth(k).click()
+            top = ev(pg, "k=>document.querySelectorAll('.pn-sec')[k].getBoundingClientRect().top", k)
+            check(-2 <= top <= 220 or (at_end(pg) and top < 800), f"story link {k} did not bring its section to the top: top={top}")
+            check(ev(pg, "k=>document.activeElement===document.querySelectorAll('.pn-sec h2')[k]", k), f"story link {k} did not focus its title")
+            until(lambda: ev(pg, "[...document.querySelectorAll('.pn-toc a')].map(a=>a.getAttribute('aria-current'))"), lambda v: v.count("true") == 1 and v.index("true") == k, f"the contents mark on link {k}")
+    # icons: every use points at a symbol that exists once and has drawing content, and the svg has size
+    ev(pg, "document.querySelectorAll('.pn-pane').forEach(p=>p.hidden=false)")
+    icons = ev(pg, """[...document.querySelectorAll('.panels use')].map(u=>{const id=u.getAttribute('href').slice(1),s=document.getElementById(id),r=u.ownerSVGElement.getBoundingClientRect();
+      return [id,!!s&&s.children.length>0,document.querySelectorAll('[id="'+id+'"]').length,r.width]})""")
+    n_icons = sum(1 for p in panels for el in p["elements"] for it in (el.get("items") or [el]) if isinstance(it, dict) and it.get("icon"))
+    check(len(icons) == n_icons, f"icons rendered: {len(icons)}, in the spec: {n_icons}")
+    for id_, has, uniq, w in icons:
+        check(has and uniq == 1 and w >= 20, f"icon {id_} does not resolve: content {has}, ids {uniq}, width {w}")
+    dup = ev(pg, "(()=>{const c={};document.querySelectorAll('[id]').forEach(x=>c[x.id]=(c[x.id]||0)+1);return Object.keys(c).filter(k=>c[k]>1)})()")
+    check(not dup, f"duplicate ids in the page: {dup}")
+    # Night keeps the cards dark
+    pg.locator("#neon").click()
+    rgb = ev(pg, "getComputedStyle(document.querySelector('.pn-el')).backgroundColor")
+    nums = [int(x) for x in re.findall(r"\d+", rgb)[:3]]
+    check(sum(nums) < 300, f"panel block stays light in Night: {rgb}")
+    no_hscroll(pg, "1440x900 panels")
+
+
+def sc_captions(e):
+    spec = spec_json(e)
+    pg = e.open()
+    check("sections" not in spec, "the spec still carries sections")
+    flows = spec["flows"]
+    check(count(pg, ".chip[data-f]:not(#f-all)") == len(flows), "chip count differs from the flows")
+    for f in flows:
+        press_chip(pg, f["id"])
+        want = norm((f.get("lead", "") + " " + f.get("caption", "")).strip())
+        check(norm(txt(pg, "#cap")) == want, f"caption of {f['id']}: {norm(txt(pg, '#cap'))!r} != {want!r}")
+    # a caption holds its lead in bold and nothing from the panels
+    lead = flows[0].get("lead")
+    press_chip(pg, flows[0]["id"])
+    if lead:
+        check(norm(txt(pg, "#cap b")) == lead, "the lead of the first caption is not bold")
+    ev(pg, "document.querySelector('.panels')&&document.querySelector('.panels').remove()")
+    press_chip(pg, flows[-1]["id"])
+    check(norm(txt(pg, "#cap")) == norm((flows[-1].get("lead", "") + " " + flows[-1].get("caption", "")).strip()), "a caption depends on the panels")
+
+
+def run_check(e, mutate):
+    spec = spec_json(e)
+    mutate(spec)
+    out = SUITE / e.spec["name"] / "mut.json"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(spec), encoding="utf-8")
+    r = subprocess.run(["uv", "run", str(RENDER), str(out), "--check"], capture_output=True, text=True, encoding="utf-8", errors="replace")
+    return r.returncode, r.stderr
+
+
+def sc_check(e):
+    rc, err = run_check(e, lambda s: s.setdefault("sections", [{"title": "Old", "items": [{"text": "x"}]}]))
+    check(rc == 1 and "sections" in err and "panel" in err, f"--check did not reject sections: {rc} {err[:200]!r}")
+    rc, err = run_check(e, lambda s: s.__setitem__("panels", [{"title": "A", "presentation": "beside", "elements": [{"type": "paragraph", "text": "x"}]}]))
+    check(rc == 1 and "not available yet" in err, f"presentation beside not refused: {rc} {err[:200]!r}")
+    rc, err = run_check(e, lambda s: s.__setitem__("panels", [{"title": "A", "elements": [{"type": "table", "text": "x"}]}]))
+    check(rc == 1 and "type must be one of" in err, f"unknown element type not refused: {rc} {err[:200]!r}")
+    rc, err = run_check(e, lambda s: s.__setitem__("panels", [{"title": "A", "elements": [{"type": "list", "items": [{"text": "x", "icon": "no-such-icon"}]}]}]))
+    check(rc == 1 and "unknown icon" in err, f"unknown icon not refused: {rc} {err[:200]!r}")
+    rc, err = run_check(e, lambda s: None)
+    check(rc == 0, f"the unchanged spec fails --check: {rc} {err[:200]!r}")
+
+
+def sc_phonepanels(e):
+    spec = spec_json(e)
+    if not spec.get("panels"):
+        return "SKIP"
+    pg = e.open(390, 800)
+    no_hscroll(pg, "390x800 panels load")
+    if count(pg, ".pn-tab"):
+        tb = rect(pg, ".pn-tabs")
+        pg.locator(".pn-tabs").scroll_into_view_if_needed()
+        tb = rect(pg, ".pn-tabs")
+        check(tb["l"] >= 0 and tb["r"] <= 390.5, f"tab bar outside the viewport: {tb}")
+        hs = ev(pg, "[...document.querySelectorAll('.pn-tab')].map(t=>t.getBoundingClientRect().height)")
+        check(all(h >= 43.5 for h in hs), f"a tab is under 44 high on a phone: {hs}")
+        last = count(pg, ".pn-tab") - 1
+        pg.locator(".pn-tab").nth(last).click()
+        check(pane_state(pg)[last][1] == "true", "the last tab does not select on a phone")
+        check(ev(pg, "scrollX") == 0, "the page scrolled sideways when the last tab was chosen")
+        blk = ev(pg, "[...document.querySelectorAll('.pn-pane:not([hidden]) .pn-blk')].every(b=>{const r=b.getBoundingClientRect();return r.left>=0&&r.right<=390.5})")
+        check(blk, "a block of the open tab leaves the viewport")
+        check(ev(pg, "(()=>{const t=document.querySelector('.pn-tab[aria-selected=true]'),r=t.getBoundingClientRect(),b=t.parentElement.getBoundingClientRect();return r.left>=b.left-1&&r.right<=b.right+1})()"), "the selected tab is not inside the tab bar after the choice")
+        no_hscroll(pg, "390x800 after tabs")
+    if count(pg, ".pn-toc a"):
+        pg.locator(".pn-toc").scroll_into_view_if_needed()
+        ts = rect(pg, ".pn-toc")
+        check(ts["l"] >= 0 and ts["r"] <= 390.5, f"contents row outside the viewport: {ts}")
+        hs = ev(pg, "[...document.querySelectorAll('.pn-toc a')].map(t=>t.getBoundingClientRect().height)")
+        check(all(h >= 43.5 for h in hs), f"a contents link is under 44 high on a phone: {hs}")
+        last = count(pg, ".pn-toc a") - 1
+        pg.locator(".pn-toc a").nth(last).click()
+        top = ev(pg, "k=>document.querySelectorAll('.pn-sec')[k].getBoundingClientRect().top", last)
+        check(-2 <= top <= 220 or (at_end(pg) and top < 700), f"the contents link did not bring its section up on a phone: {top}")
+        check(ev(pg, "document.querySelectorAll('.pn-sec')[%d].getBoundingClientRect().right<=390.5" % last), "a story section leaves the viewport")
+        no_hscroll(pg, "390x800 after story")
+
 
 SCENARIOS = [
     ("chips", sc_chips), ("labels", sc_labels), ("walk", sc_walk), ("hover", sc_hover), ("card", sc_card), ("pause", sc_pause),
     ("night", sc_night), ("neutral", sc_neutral), ("download", sc_download), ("icons", sc_icons), ("fit", sc_fit), ("plain", sc_plain), ("phone", sc_phone), ("phonelist", sc_phonelist),
     ("width", sc_width), ("counter", sc_counter), ("ticks", sc_ticks), ("header", sc_header), ("keys", sc_keys),
     ("errors", sc_errors),
+    ("panels", sc_panels), ("captions", sc_captions), ("check", sc_check), ("phonepanels", sc_phonepanels),
 ]
 
 
@@ -1988,9 +2158,9 @@ def take_shots(browser, spec, outdir):
 
 CMP = """async ([a,b])=>{const load=s=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src='data:image/png;base64,'+s});
   const [x,y]=await Promise.all([load(a),load(b)]);
-  if(x.width!==y.width||x.height!==y.height)return {size:[x.width,x.height,y.width,y.height],diff:-1};
+  if(x.width!==y.width)return {size:[x.width,x.height,y.width,y.height],diff:-1};
   const px=i=>{const c=document.createElement('canvas');c.width=i.width;c.height=i.height;const g=c.getContext('2d');g.drawImage(i,0,0);return g.getImageData(0,0,i.width,i.height).data};
-  const p=px(x),q=px(y);let d=0,bx=[1e9,1e9,-1,-1];for(let k=0;k<p.length;k+=4){if(p[k]!==q[k]||p[k+1]!==q[k+1]||p[k+2]!==q[k+2]||p[k+3]!==q[k+3]){d++;const i=k/4,u=i%x.width,v=Math.floor(i/x.width);bx=[Math.min(bx[0],u),Math.min(bx[1],v),Math.max(bx[2],u),Math.max(bx[3],v)]}}
+  const p=px(x),q=px(y),n=Math.min(p.length,q.length);let d=0,bx=[1e9,1e9,-1,-1];for(let k=0;k<n;k+=4){if(p[k]!==q[k]||p[k+1]!==q[k+1]||p[k+2]!==q[k+2]||p[k+3]!==q[k+3]){d++;const i=k/4,u=i%x.width,v=Math.floor(i/x.width);bx=[Math.min(bx[0],u),Math.min(bx[1],v),Math.max(bx[2],u),Math.max(bx[3],v)]}}
   return {size:[x.width,x.height,y.width,y.height],diff:d,box:bx}}"""
 
 
@@ -2022,13 +2192,16 @@ def baseline(browser, specs, write):
                     bad += 1
                     continue
                 r = cmp_page.evaluate(CMP, [base64.b64encode(bp.read_bytes()).decode(), base64.b64encode((cur / f"{n}.png").read_bytes()).decode()])
-                if r["diff"] == 0:
+                if r["diff"] == 0 and r["size"][1] == r["size"][3]:
                     print(f"same {spec['name']}/{n}")
+                elif r["diff"] == 0:
+                    print(f"DIFF {spec['name']}/{n}: page height {r['size'][1]} -> {r['size'][3]}, the shared rows are identical")
+                    bad += 1
                 elif r["diff"] < 0:
                     print(f"DIFF {spec['name']}/{n}: size {r['size'][:2]} -> {r['size'][2:]}")
                     bad += 1
                 else:
-                    print(f"DIFF {spec['name']}/{n}: {r['diff']} pixels differ, in x {r['box'][0]}-{r['box'][2]} y {r['box'][1]}-{r['box'][3]}")
+                    print(f"DIFF {spec['name']}/{n}: {r['diff']} pixels differ, in x {r['box'][0]}-{r['box'][2]} y {r['box'][1]}-{r['box'][3]}" + (f", page height {r['size'][1]} -> {r['size'][3]}" if r["size"][1] != r["size"][3] else ""))
                     bad += 1
     return bad
 

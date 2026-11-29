@@ -20,7 +20,9 @@ A spec is one JSON object. Coordinates are SVG user units on the canvas; `x`, `y
 | `trunks` | list | empty | Thick grey link, for a physical connection |
 | `connectors` | list | empty | Thin dotted grey line between two boxes, no flow; an end that touches a node moves onto the node's icon edge |
 | `texts` | list | empty | Free grey text |
-| `sections` | list | empty | Collapsible text blocks under the drawing |
+| `panels` | list | empty | Panels of explanation under the drawing, each composed from elements; see Panels |
+
+`sections` is gone: a spec that still carries it fails validation with an error that asks for it to be re-crafted into panels.
 
 ## flows
 
@@ -29,6 +31,8 @@ A spec is one JSON object. Coordinates are SVG user units on the canvas; `x`, `y
 | `id` | yes | Lowercase CSS identifier, `[a-z][a-z0-9-]*`, unique |
 | `label` | yes | Chip text after the number, shown as `1 Label` |
 | `color` | yes | Hex colour of lines, labels, badges and the chip border and pressed fill |
+| `caption` | no | One or two sentences the player shows while the flow's chip is pressed; empty when left out (the validator warns) |
+| `lead` | no | Bold first words of the caption, such as `Payments.` |
 
 ## groups
 
@@ -109,22 +113,38 @@ The page walks arrows in the order they appear in `edges`, flow by flow, so list
 | `connectors` | `points`, exactly two, axis-aligned |
 | `texts` | `x`, `y`, `text`, `anchor` (default `start`), `class` (`ns2` default, `ns` smaller, `nl` bold) |
 
-## sections
+## panels
 
-| Field | Default | Meaning |
+A panel is a titled stack of elements the author composes freely; there is no fixed list of panel kinds and no hide flag. Panels sit under the drawing, and panels with the same `presentation` group together on the page.
+
+| Field | Required | Default | Meaning |
+|---|---|---|---|
+| `title` | yes | - | Tab label or story heading, in sentence case |
+| `id` | no | slug of the title | Lowercase identifier, `[a-z][a-z0-9-]*`, unique |
+| `presentation` | no | `tabs` | `tabs`: one tab bar below the diagram, for independent content. `story`: a continuous list of sections with a contents row on top, for storytelling or grouped content. A third presentation, a panel list beside the diagram, is not built yet; naming `beside` is an error |
+| `elements` | yes | - | Non-empty list of elements, shown in order |
+
+Tabs appear in the order the panels are listed, so the first tabs panel opens on load. Write the default first panel as the title `Architecture explained`: an architect's explanation of the architecture, written from the source documents the diagram was drawn from. The validator warns when no panel has that title.
+
+Every element takes an optional `title`, a short sentence-case sub-title shown above it.
+
+| `type` | Fields | Shows |
 |---|---|---|
-| `title` | - | Summary line |
-| `open` | `false` | Expanded on load |
-| `ordered` | `false` | Numbered list instead of bullets |
-| `items` | - | List of `{lead, text}`; `lead` is bold and optional |
+| `paragraph` | `text` | Plain prose, one idea |
+| `list` | `items`: `{lead, text, icon}`; `lead` and `icon` optional | Bold lead plus one or two sentences per item; an `icon` leads the row |
+| `steps` | `items`: `{lead, text}` or a plain string | Numbered, in order |
+| `callout` | `text` | One sentence that stands out |
+| `facts` | `items`: `{label, value, icon}`; `icon` optional | Short label and value pairs in two columns, an `icon` leading each |
+| `compare` | `chosen` and `rejected`: `{title, text}` | The chosen option against the rejected one |
+| `quote` | `text`, `source`, `icon` optional | A short quotation with its source |
 
-The page captions a pressed chip with the item at the same index of the ordered lists, so the first `ordered` section holds one item per flow, in `flows` order. Without it every chip caption is empty; with too few items the later chips have none. Keep other sections unordered.
+`icon` is an id from `--list-icons`, embedded the way the drawing embeds icons (only the icons used are inlined). Text is plain and HTML-escaped. Use icons where they prevent a wall of text, not as decoration.
 
 ## Validation
 
-Errors stop the render and exit 1: unreadable or malformed JSON, unknown icon or group type, duplicate id, unknown flow id, a flow id that is not a CSS identifier, a segment that is not horizontal or vertical, a connector without exactly two points, two node hit boxes that overlap, a node past the canvas, an edge `from` or `to` that is not a node or pool id.
+Errors stop the render and exit 1: unreadable or malformed JSON, unknown icon or group type, duplicate id, unknown flow id, a flow id that is not a CSS identifier, a segment that is not horizontal or vertical, a connector without exactly two points, two node hit boxes that overlap, a node past the canvas, an edge `from` or `to` that is not a node or pool id, a spec that still carries `sections`, a panel without a title or elements, a duplicate panel id, an unknown or unbuilt presentation, an unknown element type, an element missing a required text, an unknown element icon.
 
-Warnings print and the page is still written: flows without an ordered section or with fewer ordered items than flows, a group title and subtitle wider than the group (7 units per title character, 6.5 per subtitle character, plus the icon offset; the layout checks use the measured 6.4 and 5.6), a label wider than 7 units per character at the node width, a subline wider than 6.2 units per character, an icon wider than its node, a pool line wider than the pool, an edge end more than 8 units from every node, pool and group edge, a clickable box without a three-part `detail`, an en or em dash in any text; and layout warnings: a straight arrow that cannot sit centred at both ends, an end that misses the icon, two arrows side by side less than 8 apart, an arrow through a group title, a label over a node's icon or text, a label on a group border or over a group title, a label on the line of any arrow, a badge more than 2 units off its own arrow, a hub that joins three or more nodes but sits more than 80 units off their middle.
+Warnings print and the page is still written: a flow without a caption, no panels, no panel titled `Architecture explained`, a group title and subtitle wider than the group (7 units per title character, 6.5 per subtitle character, plus the icon offset; the layout checks use the measured 6.4 and 5.6), a label wider than 7 units per character at the node width, a subline wider than 6.2 units per character, an icon wider than its node, a pool line wider than the pool, an edge end more than 8 units from every node, pool and group edge, a clickable box without a three-part `detail`, an en or em dash in any text; and layout warnings: a straight arrow that cannot sit centred at both ends, an end that misses the icon, two arrows side by side less than 8 apart, an arrow through a group title, a label over a node's icon or text, a label on a group border or over a group title, a label on the line of any arrow, a badge more than 2 units off its own arrow, a hub that joins three or more nodes but sits more than 80 units off their middle.
 
 Each flow label and badge belongs to the nearest segment of its flow in the spec points, and moves across with that segment when the renderer shifts the arrow onto a port: up or down for a horizontal segment, left or right for a vertical one. Hovering a node keeps the labels and badges of its arrows, and a highlighted arrow shows its label in a box.
 
@@ -135,7 +155,19 @@ Each flow label and badge belongs to the nearest segment of its flow in the spec
   "title": "Three-tier web app on AWS",
   "intro": "One region, one VPC, two Availability Zones.",
   "canvas": {"w": 1000, "h": 420},
-  "flows": [{"id": "web", "label": "Web requests", "color": "#2563EB"}, {"id": "data", "label": "Data", "color": "#0E8F7E"}],
+  "flows": [
+    {"id": "web", "label": "Web requests", "color": "#2563EB", "lead": "Web requests.", "caption": "Users reach the load balancer over HTTPS."},
+    {"id": "data", "label": "Data", "color": "#0E8F7E", "lead": "Data.", "caption": "The app reads and writes the database."}
+  ],
+  "panels": [
+    {"title": "Architecture explained", "presentation": "tabs", "elements": [
+      {"type": "paragraph", "text": "Users reach the app through a load balancer, which spreads requests across the app tasks."},
+      {"type": "callout", "text": "One entry point, one load balancer."}
+    ]},
+    {"title": "At a glance", "presentation": "story", "elements": [
+      {"type": "facts", "items": [{"label": "Entry", "value": "Application Load Balancer, HTTPS 443", "icon": "res-elastic-load-balancing-application-load-balancer"}]}
+    ]}
+  ],
   "groups": [
     {"type": "aws-cloud", "x": 150, "y": 16, "w": 834, "h": 388, "label": "AWS Cloud"},
     {"type": "vpc", "x": 164, "y": 48, "w": 806, "h": 342, "label": "VPC"}

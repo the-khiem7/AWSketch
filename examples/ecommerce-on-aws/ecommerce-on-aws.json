@@ -9,32 +9,44 @@
   {
    "id": "web",
    "label": "Customer web",
-   "color": "#2563EB"
+   "color": "#2563EB",
+   "lead": "Customer web.",
+   "caption": "Customers and support staff resolve the domain in Route 53, pass CloudFront and WAF, and the load balancer sends requests to the ECS tasks."
   },
   {
    "id": "pay",
    "label": "Payments",
-   "color": "#E07A00"
+   "color": "#E07A00",
+   "lead": "Payments.",
+   "caption": "The payments gateway posts webhooks to SQS; a Lambda confirms each payment to the monolith, and a second Lambda calls the gateway back through the NAT gateway."
   },
   {
    "id": "ship",
    "label": "Shipping",
-   "color": "#0E8F7E"
+   "color": "#0E8F7E",
+   "lead": "Shipping.",
+   "caption": "The shipping adapter Lambda reaches the carriers through the NAT gateway and the internet gateway."
   },
   {
    "id": "data",
    "label": "Data and analytics",
-   "color": "#7C3AED"
+   "color": "#7C3AED",
+   "lead": "Data and analytics.",
+   "caption": "The ECS tasks write to the Aurora writer, which syncs to the reader, feeds the data lake and Glue, Athena and QuickSight, and is backed up by AWS Backup."
   },
   {
    "id": "ai",
    "label": "AI assistant",
-   "color": "#DB2777"
+   "color": "#DB2777",
+   "lead": "AI assistant.",
+   "caption": "The assistant API calls the Bedrock agent, which looks up live data through a Lambda (DynamoDB and the reader) and policy text in the knowledge base on S3 vectors."
   },
   {
    "id": "ops",
    "label": "Delivery",
-   "color": "#64748B"
+   "color": "#64748B",
+   "lead": "Delivery.",
+   "caption": "DevOps pushes code, GitHub Actions builds the images and pushes them to ECR."
   }
  ],
  "groups": [
@@ -1420,35 +1432,179 @@
    "class": "ns"
   }
  ],
- "sections": [
+ "panels": [
   {
+   "id": "architecture",
+   "title": "Architecture explained",
+   "presentation": "tabs",
+   "elements": [
+    {
+     "type": "paragraph",
+     "text": "This is an online shop on AWS. Customers and support staff reach it through Route 53, CloudFront and WAF, and an Application Load Balancer sends each request to the ECS tasks that run on Fargate in two Availability Zones. The tasks keep their data in Aurora PostgreSQL, which has a writer and a reader. Payments, shipping and the AI assistant each get their own path around that core instead of living inside it."
+    },
+    {
+     "type": "callout",
+     "text": "One container core on ECS, with payments, shipping and the assistant kept at its edges."
+    },
+    {
+     "type": "steps",
+     "title": "How a request works",
+     "items": [
+      {
+       "text": "Route 53 resolves the storefront domain to the CloudFront distribution."
+      },
+      {
+       "text": "CloudFront serves static files from S3 and forwards dynamic requests to the load balancer; WAF filters requests in front of it."
+      },
+      {
+       "text": "The Application Load Balancer spreads each request across the ECS tasks in both Availability Zones."
+      },
+      {
+       "text": "The tasks write to the Aurora writer, which replicates to the reader."
+      },
+      {
+       "text": "Slow or outside work leaves the request: payment webhooks wait in SQS, and shipping and payment calls go out through NAT gateways."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "why",
+   "title": "Why this shape",
+   "presentation": "tabs",
+   "elements": [
+    {
+     "type": "list",
+     "title": "Four choices",
+     "items": [
+      {
+       "lead": "Containers for the core.",
+       "text": "The monolith and the order, inventory and fulfilment services run as ECS tasks on Fargate.",
+       "icon": "amazon-elastic-container-service"
+      },
+      {
+       "lead": "A queue in front of payments.",
+       "text": "SQS with a dead-letter queue buffers the payment webhooks.",
+       "icon": "amazon-simple-queue-service"
+      },
+      {
+       "lead": "Lambda at the edges.",
+       "text": "The payment confirmer, the payments caller and the shipping adapter are Lambda functions.",
+       "icon": "aws-lambda"
+      },
+      {
+       "lead": "One writer, one reader.",
+       "text": "Every write goes to the Aurora writer; the reader serves reads, including the assistant's lookups.",
+       "icon": "amazon-aurora"
+      }
+     ]
+    },
+    {
+     "type": "compare",
+     "title": "Payment webhooks",
+     "chosen": {
+      "title": "Into a queue",
+      "text": "SQS holds each webhook, a Lambda confirms it to the monolith, and the dead-letter queue keeps the ones that fail."
+     },
+     "rejected": {
+      "title": "Straight into the monolith",
+      "text": "A burst, or a failure in the monolith, could lose a payment event."
+     }
+    },
+    {
+     "type": "quote",
+     "text": "Buffers payment webhooks so a burst or a failure does not lose a payment event.",
+     "source": "SQS + DLQ, component card in the diagram",
+     "icon": "amazon-simple-queue-service"
+    }
+   ]
+  },
+  {
+   "id": "flows",
    "title": "The six flows",
-   "open": true,
-   "ordered": true,
-   "items": [
+   "presentation": "story",
+   "elements": [
     {
-     "lead": "Customer web.",
-     "text": "Customers and support staff resolve the domain in Route 53, pass CloudFront and WAF, and the load balancer sends requests to the ECS tasks."
-    },
+     "type": "list",
+     "items": [
+      {
+       "lead": "Customer web.",
+       "text": "Customers and support staff resolve the domain in Route 53, pass CloudFront and WAF, and the load balancer sends requests to the ECS tasks."
+      },
+      {
+       "lead": "Payments.",
+       "text": "The payments gateway posts webhooks to SQS; a Lambda confirms each payment to the monolith, and a second Lambda calls the gateway back through the NAT gateway."
+      },
+      {
+       "lead": "Shipping.",
+       "text": "The shipping adapter Lambda reaches the carriers through the NAT gateway and the internet gateway."
+      },
+      {
+       "lead": "Data and analytics.",
+       "text": "The ECS tasks write to the Aurora writer, which syncs to the reader, feeds the data lake and Glue, Athena and QuickSight, and is backed up by AWS Backup."
+      },
+      {
+       "lead": "AI assistant.",
+       "text": "The assistant API calls the Bedrock agent, which looks up live data through a Lambda (DynamoDB and the reader) and policy text in the knowledge base on S3 vectors."
+      },
+      {
+       "lead": "Delivery.",
+       "text": "DevOps pushes code, GitHub Actions builds the images and pushes them to ECR."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "glance",
+   "title": "At a glance",
+   "presentation": "story",
+   "elements": [
     {
-     "lead": "Payments.",
-     "text": "The payments gateway posts webhooks to SQS; a Lambda confirms each payment to the monolith, and a second Lambda calls the gateway back through the NAT gateway."
-    },
-    {
-     "lead": "Shipping.",
-     "text": "The shipping adapter Lambda reaches the carriers through the NAT gateway and the internet gateway."
-    },
-    {
-     "lead": "Data and analytics.",
-     "text": "The ECS tasks write to the Aurora writer, which syncs to the reader, feeds the data lake and Glue, Athena and QuickSight, and is backed up by AWS Backup."
-    },
-    {
-     "lead": "AI assistant.",
-     "text": "The assistant API calls the Bedrock agent, which looks up live data through a Lambda (DynamoDB and the reader) and policy text in the knowledge base on S3 vectors."
-    },
-    {
-     "lead": "Delivery.",
-     "text": "DevOps pushes code, GitHub Actions builds the images and pushes them to ECR."
+     "type": "facts",
+     "items": [
+      {
+       "label": "Edge",
+       "value": "Route 53, CloudFront, WAF",
+       "icon": "amazon-route-53"
+      },
+      {
+       "label": "Entry",
+       "value": "Application Load Balancer, HTTPS 443",
+       "icon": "res-elastic-load-balancing-application-load-balancer"
+      },
+      {
+       "label": "Compute",
+       "value": "ECS on Fargate, two zones",
+       "icon": "amazon-elastic-container-service"
+      },
+      {
+       "label": "Database",
+       "value": "Aurora PostgreSQL, writer and reader",
+       "icon": "res-amazon-aurora-postgresql-instance"
+      },
+      {
+       "label": "Payments",
+       "value": "SQS with a dead-letter queue, Lambda",
+       "icon": "amazon-simple-queue-service"
+      },
+      {
+       "label": "Analytics",
+       "value": "S3 lake, Glue, Athena, QuickSight",
+       "icon": "amazon-athena"
+      },
+      {
+       "label": "Assistant",
+       "value": "Bedrock agent and knowledge base",
+       "icon": "amazon-bedrock-agentcore"
+      },
+      {
+       "label": "Delivery",
+       "value": "GitHub Actions to Amazon ECR",
+       "icon": "amazon-elastic-container-registry"
+      }
+     ]
     }
    ]
   }

@@ -312,18 +312,18 @@ def validate(spec, index):
             for px, py in pt:
                 if near and min((rect_dist if k == "rect" else edge_dist)(px, py, *r) for k, *r in near) > 8:
                     warns.append(f"edge {i} {label} ({px},{py}) is more than 8px from any node, pool or group edge")
-    # The shell captions a pressed chip with the item at the same index of the first ordered section.
-    flow_count = len(spec.get("flows", []))
-    ordered = [s for s in spec.get("sections", []) if s.get("ordered")]
-    if flow_count and not ordered:
-        warns.append(f"{flow_count} flow(s) but no ordered section; every chip caption will be empty")
-    elif flow_count and len(ordered[0].get("items", [])) < flow_count:
-        warns.append(f"first ordered section has {len(ordered[0].get('items', []))} item(s) for {flow_count} flow(s); later chips get no caption")
+    for f in spec.get("flows", []):
+        if not f.get("caption"):
+            warns.append(f"flow {f.get('id')!r} has no caption; its chip shows an empty caption")
+    panel_errors, panel_warns = validate_panels(spec, index)
+    errors += panel_errors
+    warns += panel_warns
     texts = [spec.get("title", ""), spec.get("intro", ""), spec.get("hint", "")]
     texts += [t for e in spec.get("nodes", []) + spec.get("pools", []) for t in e.get("detail", [])]
     texts += [n.get("label", "") for n in spec.get("nodes", [])] + [t["text"] for t in spec.get("labels", []) + spec.get("texts", [])]
-    texts += [s for sec in spec.get("sections", []) for it in sec.get("items", []) for s in (it.get("lead", ""), it.get("text", ""))]
-    if any(BAD_DASH.search(t) for t in texts):
+    texts += [f.get(k, "") for f in spec.get("flows", []) for k in ("label", "lead", "caption")]
+    texts += panel_texts(spec.get("panels", []))
+    if any(BAD_DASH.search(t) for t in texts if isinstance(t, str)):
         warns.append("text contains an en or em dash; use the ASCII hyphen")
     if not errors:
         warns += layout_warnings(spec)
@@ -334,12 +334,17 @@ def num(v):
     return str(int(v)) if float(v) == int(v) else f"{v:g}"
 
 
-def symbol_for(icon_id, index):
+def symbol_for(icon_id, index, prefix="i"):
+    """Symbol markup of an icon. The drawing uses the prefix i; the panels sprite uses p, so no id appears twice in the page."""
     svg = (ICONS / index[icon_id]["path"]).read_text(encoding="utf-8")
     root = re.search(r"<svg\b[^>]*>", svg)
     view_box = re.search(r'viewBox="([^"]+)"', root.group(0)).group(1)
     inner = svg[root.end():svg.rindex("</svg>")]
-    return f'<symbol id="i-{icon_id}" viewBox="{view_box}">{inner}</symbol>'
+    if prefix != "i":
+        # ids inside the artwork (clip paths, gradients) would repeat those of the same icon in the drawing
+        for inner_id in set(re.findall(r'\bid="([^"]+)"', inner)):
+            inner = inner.replace(f'id="{inner_id}"', f'id="{prefix}-{inner_id}"').replace(f"url(#{inner_id})", f"url(#{prefix}-{inner_id})").replace(f'href="#{inner_id}"', f'href="#{prefix}-{inner_id}"')
+    return f'<symbol id="{prefix}-{icon_id}" viewBox="{view_box}">{inner}</symbol>'
 
 
 def flow_letter(i):
@@ -629,23 +634,213 @@ def flow_css(spec):
     return flow_vars, "\n".join(rules)
 
 
-def sections_html(spec):
-    parts = []
-    for sec in spec.get("sections", []):
-        tag = "ol" if sec.get("ordered") else "ul"
-        items = "".join(
-            f"<li>{'<b>' + escape(it['lead']) + '</b> ' if it.get('lead') else ''}{escape(it.get('text', ''))}</li>"
-            for it in sec.get("items", [])
+# Presentations a panel can name. Each maps to the function that builds the group of panels sharing it; a new presentation is one entry here and one matching section in the shell.
+PRESENTATIONS = ("tabs", "story")
+# A panel list beside the diagram is planned but not built; naming it is an error with its own message.
+UNBUILT_PRESENTATIONS = ("beside",)
+ELEMENT_TYPES = ("paragraph", "list", "steps", "callout", "facts", "compare", "quote")
+PANEL_ID = re.compile(r"^[a-z][a-z0-9-]*$")
+ARCH_TITLE = "architecture explained"
+
+
+def slug(text):
+    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-") or "panel"
+
+
+def panel_ids(panels):
+    """Id of every panel: its own `id`, else the slug of its title, made unique with a numeric suffix."""
+    seen, out = set(), []
+    for p in panels:
+        base = p.get("id") or slug(str(p.get("title", "")))
+        pid, k = base, 2
+        while pid in seen:
+            pid, k = f"{base}-{k}", k + 1
+        seen.add(pid)
+        out.append(pid)
+    return out
+
+
+def items_of(e):
+    """Items of a list, steps or facts element; a plain string stands for an item with only text."""
+    return [{"text": it} if isinstance(it, str) else it for it in e.get("items", [])]
+
+
+def panel_texts(panels):
+    """Every free text of the panels, for the dash check."""
+    out = []
+
+    def walk(v, key=None):
+        if isinstance(v, str):
+            if key not in ("type", "icon", "id", "presentation"):
+                out.append(v)
+        elif isinstance(v, list):
+            for x in v:
+                walk(x, key)
+        elif isinstance(v, dict):
+            for k, x in v.items():
+                walk(x, k)
+    walk(panels)
+    return out
+
+
+def validate_panels(spec, index):
+    errors, warns = [], []
+    if "sections" in spec:
+        errors.append("'sections' is no longer read: re-craft each section into a panel (a title and a list of elements, see references/spec-format.md) and move the per-flow captions into the `caption` of each flow")
+    panels = spec.get("panels", [])
+    if not isinstance(panels, list):
+        return errors + ["'panels' must be a list"], warns
+    ids = panel_ids([p for p in panels if isinstance(p, dict)])
+    for i, p in enumerate(panels):
+        if not isinstance(p, dict):
+            errors.append(f"panel {i}: must be an object")
+            continue
+        name = p.get("title") or f"#{i}"
+        if not p.get("title"):
+            errors.append(f"panel {i}: needs a title")
+        if p.get("id") and not PANEL_ID.match(p["id"]):
+            errors.append(f"panel {name!r}: id {p['id']!r} must match [a-z][a-z0-9-]*")
+        if p.get("id") and ids[i] != p["id"]:
+            errors.append(f"panel {name!r}: duplicate id {p['id']!r}")
+        pres = p.get("presentation", "tabs")
+        if pres in UNBUILT_PRESENTATIONS:
+            errors.append(f"panel {name!r}: presentation {pres!r} is not available yet; use one of {', '.join(PRESENTATIONS)}")
+        elif pres not in PRESENTATIONS:
+            errors.append(f"panel {name!r}: unknown presentation {pres!r}; use one of {', '.join(PRESENTATIONS)}")
+        els = p.get("elements")
+        if not isinstance(els, list) or not els:
+            errors.append(f"panel {name!r}: needs a non-empty list of elements")
+            continue
+        for j, e in enumerate(els):
+            where = f"panel {name!r} element {j}"
+            if not isinstance(e, dict) or e.get("type") not in ELEMENT_TYPES:
+                errors.append(f"{where}: type must be one of {', '.join(ELEMENT_TYPES)}")
+                continue
+            errors += validate_element(e, where, index)
+    if panels and not any(str(p.get("title", "")).strip().lower() == ARCH_TITLE for p in panels if isinstance(p, dict)):
+        warns.append("no panel titled 'Architecture explained'; write it from the documents the diagram was drawn from")
+    if not panels:
+        warns.append("no panels; the page shows only the drawing")
+    return errors, warns
+
+
+def validate_element(e, where, index):
+    t, errs = e["type"], []
+
+    def need_text(obj, ctx, keys=("text",)):
+        for k in keys:
+            if not isinstance(obj.get(k), str) or not obj[k].strip():
+                errs.append(f"{ctx}: needs a non-empty {k!r}")
+
+    def icon_ok(obj, ctx):
+        if obj.get("icon") is not None and obj["icon"] not in index:
+            errs.append(f"{ctx}: unknown icon {obj['icon']!r}")
+
+    if t in ("paragraph", "callout"):
+        need_text(e, where)
+    elif t in ("list", "steps", "facts"):
+        if not isinstance(e.get("items"), list) or not e["items"]:
+            errs.append(f"{where}: needs a non-empty list of items")
+        else:
+            for k, it in enumerate(items_of(e)):
+                ctx = f"{where} item {k}"
+                if not isinstance(it, dict):
+                    errs.append(f"{ctx}: must be an object or a string")
+                    continue
+                need_text(it, ctx, ("label", "value") if t == "facts" else ("text",))
+                if t != "steps":
+                    icon_ok(it, ctx)
+    elif t == "compare":
+        for side in ("chosen", "rejected"):
+            if not isinstance(e.get(side), dict):
+                errs.append(f"{where}: needs a {side!r} object with a title and a text")
+            else:
+                need_text(e[side], f"{where} {side}", ("title", "text"))
+    elif t == "quote":
+        need_text(e, where, ("text", "source"))
+        icon_ok(e, where)
+    return errs
+
+
+def lead_text(it):
+    """Markup of an item: the bold lead, then the text."""
+    lead = f"<b>{escape(it['lead'])}</b> " if it.get("lead") else ""
+    return lead + escape(it.get("text", ""))
+
+
+def build_panels(spec, index):
+    """HTML of the panels region: one hidden sprite of the icons the elements use, then one group per presentation, in the order the presentations first appear."""
+    panels = spec.get("panels", [])
+    if not panels:
+        return ""
+    used = []
+
+    def icon(it):
+        if not it.get("icon"):
+            return ""
+        if it["icon"] not in used:
+            used.append(it["icon"])
+        return f'<svg class="pn-ic" aria-hidden="true"><use href="#p-{it["icon"]}"/></svg>'
+
+    def element(e):
+        t = e["type"]
+        if t == "paragraph":
+            body = f'<p class="pn-el pn-para">{escape(e["text"])}</p>'
+        elif t == "callout":
+            body = f'<p class="pn-el pn-callout">{escape(e["text"])}</p>'
+        elif t == "list":
+            body = '<ul class="pn-el pn-list">' + "".join(f"<li>{icon(it)}<div>{lead_text(it)}</div></li>" for it in items_of(e)) + "</ul>"
+        elif t == "steps":
+            body = '<ol class="pn-el pn-steps">' + "".join(f'<li><span class="pn-n">{k}</span><div>{lead_text(it)}</div></li>' for k, it in enumerate(items_of(e), 1)) + "</ol>"
+        elif t == "facts":
+            body = '<ul class="pn-el pn-facts">' + "".join(f'<li>{icon(it)}<div><span class="pn-k">{escape(it["label"])}</span><span class="pn-v">{escape(it["value"])}</span></div></li>' for it in items_of(e)) + "</ul>"
+        elif t == "compare":
+            ch, rj = e["chosen"], e["rejected"]
+            body = (f'<div class="pn-cmp"><div class="pn-ch"><span class="pn-tg">Chosen</span><b>{escape(ch["title"])}</b><p>{escape(ch["text"])}</p></div>'
+                    f'<div class="pn-rj"><span class="pn-tg">Rejected</span><b>{escape(rj["title"])}</b><p>{escape(rj["text"])}</p></div></div>')
+        else:
+            body = f'<figure class="pn-el pn-quote"><blockquote>{escape(e["text"])}</blockquote><figcaption>{icon(e)}<span>{escape(e["source"])}</span></figcaption></figure>'
+        title = f'<p class="pn-bt">{escape(e["title"])}</p>' if e.get("title") else ""
+        return f'<div class="pn-blk">{title}{body}</div>'
+
+    def body(p):
+        return '<div class="pn-body">' + "".join(element(e) for e in p["elements"]) + "</div>"
+
+    def tabs(group):
+        head = "".join(
+            f'<button type="button" role="tab" class="pn-tab" id="tab-{pid}" aria-controls="tp-{pid}" aria-selected="{"true" if k == 0 else "false"}" tabindex="{0 if k == 0 else -1}">{escape(p["title"])}</button>'
+            for k, (pid, p) in enumerate(group)
         )
-        parts.append(f"<details{' open' if sec.get('open') else ''}><summary>{escape(sec['title'])}</summary><{tag}>{items}</{tag}></details>")
-    return "\n  ".join(parts)
+        panes = "".join(
+            f'<div role="tabpanel" class="pn-pane" id="tp-{pid}" aria-labelledby="tab-{pid}" tabindex="0"{"" if k == 0 else " hidden"}>{body(p)}</div>'
+            for k, (pid, p) in enumerate(group)
+        )
+        return f'<section class="pn-group" data-pres="tabs" aria-label="Panels"><div class="pn-tabs" role="tablist" aria-label="Panels">{head}</div>{panes}</section>'
+
+    def story(group):
+        toc = "".join(f'<li><a href="#p-{pid}"><b>{k}</b>{escape(p["title"])}</a></li>' for k, (pid, p) in enumerate(group, 1))
+        secs = "".join(f'<section class="pn-sec" id="p-{pid}" aria-labelledby="h-{pid}"><h2 id="h-{pid}" tabindex="-1">{escape(p["title"])}</h2>{body(p)}</section>' for pid, p in group)
+        return f'<section class="pn-group" data-pres="story" aria-label="Story"><nav aria-label="Contents"><ol class="pn-toc">{toc}</ol></nav>{secs}</section>'
+
+    builders = {"tabs": tabs, "story": story}
+    groups = {}
+    for pid, p in zip(panel_ids(panels), panels):
+        groups.setdefault(p.get("presentation", "tabs"), []).append((pid, p))
+    html = "".join(builders[pres](group) for pres, group in groups.items())
+    sprite = '<svg aria-hidden="true" style="display:none"><defs>' + "".join(symbol_for(i, index, "p") for i in used) + "</defs></svg>"
+    return f'<div class="panels">{sprite}{html}</div>'
+
+
+def flow_caption(f):
+    """Caption of a pressed chip as an attribute value: the markup of the bold lead and the text, escaped for the attribute."""
+    return escape(lead_text({"lead": f.get("lead", ""), "text": f.get("caption", "")}), quote=True)
 
 
 def render(spec, index):
     flow_vars, flow_rules = flow_css(spec)
     detail = {e["id"]: e["detail"] for e in spec.get("pools", []) + spec.get("nodes", []) if e.get("detail") and e.get("clickable", True)}
     chips = "\n    ".join(
-        f'<button class="chip" id="f-{f["id"]}" data-f="{f["id"]}" aria-pressed="false" aria-label="Flow {flow_letter(i)}: {escape(f["label"], quote=True)}"><i style="background:var(--{f["id"]})"></i><span class="n">{flow_letter(i)}</span><span class="t">{escape(f["label"])}</span></button>'
+        f'<button class="chip" id="f-{f["id"]}" data-f="{f["id"]}" data-caption="{flow_caption(f)}" aria-pressed="false" aria-label="Flow {flow_letter(i)}: {escape(f["label"], quote=True)}"><i style="background:var(--{f["id"]})"></i><span class="n">{flow_letter(i)}</span><span class="t">{escape(f["label"])}</span></button>'
         for i, f in enumerate(spec.get("flows", []))
     )
     slots = {
@@ -656,7 +851,7 @@ def render(spec, index):
         "chips": chips,
         "svg": build_svg(spec, index),
         "hint": escape(spec["hint"]),
-        "sections": sections_html(spec),
+        "panels": build_panels(spec, index),
         "detail_map": json.dumps(detail, ensure_ascii=False, indent=2).replace("</", "<\\/"),
     }
     page = SHELL.read_text(encoding="utf-8")

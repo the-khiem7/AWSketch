@@ -6,31 +6,89 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
 <style>
-/* Sections, in order: tokens and theme, page and sheet, header, player, chip bar, download menu, tooltips, card, diagram, flow highlight and motion, neighbourhood hover, steps walk, pause, Night, Neutral, wide screens, Fit, phone. */
+/* Sections, in order: tokens and theme, page and sheet, panels, header, player, chip bar, download menu, tooltips, card, diagram, flow highlight and motion, neighbourhood hover, steps walk, pause, Night, Neutral, wide screens, Fit, phone. */
 /* Layout: one column; diagram on a fixed white "drawing sheet" (AWS icon colours need it), page chrome follows the theme. */
 /* == Tokens and theme == :root defaults first; the dark OS rule and the data-theme rule (set by Night) set the same values and tie at (0,2,0), so they must stay after :root. */
 :root{
   --bg:#F4F6F8; --fg:#16202B; --muted:#5A6573; --line:#D8DEE5; --card:#FFFFFF; --accent:#E07A00;
-  --sheet:#FFFFFF; --r-s:8px; --r-l:14px; --plain:#7D8998; --night-a:#13254A; --night-b:#070B16;
+  --sheet:#FFFFFF; --cardline:#C5CDD6; --soft:#EBEFF3; --ok:#0E7A55; --r-s:8px; --r-l:14px; --plain:#7D8998; --night-a:#13254A; --night-b:#070B16;
   {{flow_vars}}
   --sans:"IBM Plex Sans",-apple-system,"Segoe UI",Roboto,sans-serif;
   --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --bg:#0F151C; --fg:#E6EBF0; --muted:#9AA6B3; --line:#2A3540; --card:#17202A; --accent:#F59E0B; color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#0F151C; --fg:#E6EBF0; --muted:#9AA6B3; --line:#2A3540; --card:#17202A; --accent:#F59E0B; color-scheme:dark}
-/* == Page and sheet == page chrome, the white drawing sheet, details panels. */
+  --bg:#0F151C; --fg:#E6EBF0; --muted:#9AA6B3; --line:#2A3540; --card:#17202A; --accent:#F59E0B; --cardline:#3A4755; --soft:#1D2833; --ok:#5BD0A0; color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0F151C; --fg:#E6EBF0; --muted:#9AA6B3; --line:#2A3540; --card:#17202A; --accent:#F59E0B; --cardline:#3A4755; --soft:#1D2833; --ok:#5BD0A0; color-scheme:dark}
+/* == Page and sheet == page chrome and the white drawing sheet. */
 body{background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:15px;line-height:1.5}
 .wrap{max-width:1240px;margin:0 auto;padding-inline:16px;padding-block:10px 48px;display:grid;gap:16px}
 .sr{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.sheet,#pop,details{border-radius:var(--r-l)}
+.sheet,#pop{border-radius:var(--r-l)}
 .sheet{position:relative;background:var(--sheet);border:1px solid var(--line);overflow-x:auto;-webkit-overflow-scrolling:touch}
 .sheet>svg{display:block;width:100%;min-width:1100px;height:auto}
 .hint{font-size:13px;color:var(--muted);margin:-8px 0 0}
-details{background:var(--card);border:1px solid var(--line);padding:0 16px}
-summary{cursor:pointer;font-weight:600;padding:14px 0;min-height:24px}
-details ol,details ul{margin:0 0 14px;padding-left:20px}
-details li{margin:4px 0}
+/* == Panels == tabs and stories built from the element template: every element is its own bordered block, the panels sit centred under the drawing at most 1240px wide, and the phone rules at the end of the file restyle them for a narrow screen. Sub-titles are sentence case. */
+.panels{width:min(100%,1240px);justify-self:center;min-width:0;display:grid;gap:40px}
+.pn-group{min-width:0}
+/* blocks flow down one column and into a second when the width holds two of 440px; a block never splits across columns */
+.pn-body{columns:2 440px;column-gap:20px}
+.pn-blk{min-width:0;break-inside:avoid;margin-bottom:18px}
+.pn-bt{display:flex;align-items:center;gap:8px;margin:0 0 8px 2px;font:600 13px var(--sans);color:var(--muted)}
+.pn-bt::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--accent)}
+.pn-el{background:var(--card);border:1px solid var(--line);border-radius:var(--r-l);margin:0}
+.pn-ic{width:34px;height:34px;flex:0 0 auto;border-radius:6px}
+.pn-para{padding:18px 20px;font-size:15.5px;line-height:1.6}
+.pn-callout{position:relative;padding:14px 18px 14px 52px;font-weight:600;font-size:16px;line-height:1.4;background:color-mix(in srgb,var(--accent) 11%,var(--card));border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
+.pn-callout::before{content:"i";position:absolute;left:18px;top:50%;margin-top:-11px;width:22px;height:22px;border-radius:50%;background:var(--accent);color:#16202B;display:grid;place-items:center;font:700 13px var(--mono)}
+.pn-list,.pn-steps,.pn-facts{list-style:none;margin:0;padding:0}
+.pn-list{padding:4px 6px}
+.pn-list li{display:flex;gap:14px;align-items:center;padding:12px 14px;border-radius:10px;font-size:14.5px;line-height:1.5}
+.pn-list li+li{border-top:1px solid var(--line)}
+.pn-list li:hover{background:var(--soft)}
+.pn-list b{display:block;font-weight:600}
+.pn-steps{padding:8px 18px 8px 16px}
+.pn-steps li{display:flex;gap:14px;padding:10px 0;position:relative;font-size:14.5px;line-height:1.5}
+.pn-steps li:not(:last-child)::before{content:"";position:absolute;left:12px;top:34px;bottom:-8px;width:2px;background:var(--line)}
+.pn-steps b{font-weight:600}
+.pn-n{width:26px;height:26px;border-radius:50%;background:var(--soft);border:1px solid var(--cardline);display:grid;place-items:center;font:600 12px var(--mono);flex:0 0 auto;position:relative;z-index:1}
+.pn-facts{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line);overflow:hidden}
+.pn-facts li{background:var(--card);padding:12px 14px;display:flex;gap:12px;align-items:center;min-width:0}
+.pn-facts li:last-child:nth-child(odd){grid-column:1/-1}
+.pn-facts .pn-ic{width:30px;height:30px}
+.pn-k{display:block;font:600 12px var(--sans);color:var(--muted)}
+.pn-v{display:block;font-size:13.5px;font-weight:500;line-height:1.35}
+.pn-cmp{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.pn-ch,.pn-rj{padding:14px 16px;border-radius:12px;background:var(--card);min-width:0}
+.pn-ch{border:1.5px solid var(--ok)}
+.pn-rj{border:1.5px dashed var(--cardline);color:var(--muted)}
+.pn-tg{display:inline-flex;align-items:center;gap:6px;font:600 11.5px var(--sans);padding:2px 9px;border-radius:999px;margin-bottom:8px}
+.pn-ch .pn-tg{background:color-mix(in srgb,var(--ok) 14%,var(--card));color:var(--ok)}
+.pn-rj .pn-tg{background:var(--soft);color:var(--muted)}
+.pn-ch .pn-tg::before{content:"";width:4px;height:8px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg) translate(-1px,-1px)}
+.pn-rj .pn-tg::before{content:"";width:9px;height:2px;background:currentColor}
+.pn-cmp b{display:block;font-size:15px;font-weight:600;margin-bottom:4px;color:var(--fg)}
+.pn-rj b{color:var(--muted)}
+.pn-cmp p{margin:0;font-size:13.5px;line-height:1.5}
+.pn-quote{padding:18px 20px}
+.pn-quote blockquote{margin:0;font-size:16.5px;line-height:1.5;font-weight:500}
+.pn-quote blockquote::before{content:"\201C";display:block;font:700 40px/.6 var(--sans);color:var(--accent);height:18px;margin-bottom:6px}
+.pn-quote figcaption{display:flex;gap:10px;align-items:center;margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font:500 12.5px var(--mono);color:var(--muted)}
+.pn-quote figcaption .pn-ic{width:28px;height:28px}
+/* tabs: a segmented bar that scrolls sideways inside its own box when the titles do not fit */
+.pn-tabs{display:flex;gap:4px;padding:4px;width:fit-content;max-width:100%;box-sizing:border-box;margin-bottom:18px;overflow-x:auto;scrollbar-width:none;background:var(--soft);border:1px solid var(--line);border-radius:12px}
+.pn-tab{flex:0 0 auto;padding:7px 14px;border-radius:9px;border:0;background:none;color:var(--muted);font:600 14px var(--sans);cursor:pointer;white-space:nowrap}
+.pn-tab:hover{color:var(--fg)}
+.pn-tab[aria-selected="true"]{background:var(--card);color:var(--fg);box-shadow:0 1px 2px rgba(15,21,28,.14)}
+.pn-tab:focus-visible,.pn-pane:focus-visible,.pn-toc a:focus-visible,.pn-sec h2:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+/* story: pill contents on top, then one section per panel; the section scrolls to just under the chip bar */
+.pn-toc{list-style:none;margin:0 0 22px;padding:0 0 2px;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}
+.pn-toc li{flex:0 0 auto}
+.pn-toc a{display:flex;gap:8px;align-items:center;padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--fg);font-size:14px;font-weight:500;text-decoration:none;white-space:nowrap}
+.pn-toc a b{font:700 12px var(--mono)}
+.pn-toc a[aria-current="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.pn-sec{margin-bottom:34px;scroll-margin-top:calc(var(--hh,0px) + 64px)}
+.pn-sec:last-child{margin-bottom:0}
+.pn-sec h2{margin:0 0 14px;font-size:21px;font-weight:700;letter-spacing:-.01em}
 /* == Header == title and overview intro. The header is sticky and the script hides it while the page scrolls down (body.hh) and shows it again only when the page is back at its top. It has no fixed descendants, so its transform cannot become a containing block for anything; it must stay that way. --hh is its height as the script reports it (0 in Fit, where it is not displayed), and the chip bar sticks below it. */
 header{position:sticky;top:0;z-index:26;margin-inline:-16px;padding:10px 16px 8px;background:var(--bg);transition:transform .2s ease}
 header h1{font-size:24px;margin:0;font-weight:700;letter-spacing:-.01em;text-wrap:balance;text-align:center}
@@ -211,7 +269,7 @@ body.neutral .sheet svg text.flabel{fill:var(--plain)!important}
 }
 
 /* == Fit == Fit is body.fit: the header, hint and panels are hidden and the diagram is scaled by the script (inline width and height on the svg). */
-body.fit header,body.fit .hint,body.fit details{display:none}
+body.fit header,body.fit .hint,body.fit .panels{display:none}
 body.fit .sheet>svg{min-width:0;max-width:none}
 /* the zoom group is a sibling of the chip bar and fixed on its own; it is hidden outside Fit */
 #zoom{position:fixed;z-index:24;display:flex;gap:8px}
@@ -290,6 +348,13 @@ body.fit .sheet>svg{min-width:0;max-width:none}
   #zoom .tool{min-width:40px;min-height:40px}
   #zoom .tip::after{top:auto;bottom:calc(100% + 8px);right:0;left:auto}
   #pop{position:fixed!important;left:12px!important;right:12px;top:auto!important;bottom:calc(var(--dh,200px) + 24px);width:auto;max-height:45vh;overflow:auto;z-index:31}
+  /* panels: touch-sized tabs and contents pills that scroll sideways inside their own box, one column of blocks */
+  .panels{gap:28px}
+  .pn-tab{min-height:44px;padding:0 14px}
+  .pn-toc a{min-height:44px;box-sizing:border-box}
+  .pn-para{font-size:16px}
+  .pn-facts,.pn-cmp{grid-template-columns:1fr}
+  .pn-sec h2{font-size:20px}
 }
 </style>
 </head><body>
@@ -409,17 +474,17 @@ SOFTWARE.
   <div class="sheet">{{svg}}</div>
   <p class="hint">{{hint}}</p>
 
-  <!-- detail panels -->
-  {{sections}}
+  <!-- panels: tabs and stories built from the spec's elements -->
+  {{panels}}
 
 </main>
 
 <script>
-// Sections, in order: setup, packets, flow selection, flow list, label boxes, neighbourhood hover, timeline, step tip and dots, player width, header, arrow keys, pause, card, phone caption, Night, Neutral, download menu, export picture, export fonts, Fit and zoom, Escape and start-up.
+// Sections, in order: setup, packets, flow selection, flow list, label boxes, neighbourhood hover, timeline, step tip and dots, player width, header, arrow keys, pause, card, phone caption, Night, Neutral, download menu, export picture, export fonts, Fit and zoom, panels, Escape and start-up.
 const D = {{detail_map}};
 {
   // == Setup ==
-  // reads: D, #bar, .sheet, #cap, #pv, #nx, #motion, #scrub, #hop, #neon, #chipbar, body.fit, details ol li, .chip (data-f, i, .t), path.flow (f-* class, data-step, data-from/to/from-group/to-group), matchMedia max-width 700px, localStorage via store
+  // reads: D, #bar, .sheet, #cap, #pv, #nx, #motion, #scrub, #hop, #neon, #chipbar, body.fit, .chip (data-f, data-caption, i, .t), path.flow (f-* class, data-step, data-from/to/from-group/to-group), matchMedia max-width 700px, localStorage via store
   // writes: .flow color, .chip --c, FNAME, FLOWS, FIDS, EDGES (with each arrow's label lb such as A2 and the length n of its flow), --dh on the root element
   const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
   const phone=matchMedia('(max-width:700px)');
@@ -436,7 +501,9 @@ const D = {{detail_map}};
   }};
   const nodesOf=id=>$$(`.node[data-id="${CSS.escape(id)}"]`);
   const nm=(id,g)=>id&&D[id]?D[id][0]:g?`the ${g} boundary`:'outside the diagram';
-  const FLOWS=$$('details ol li').map(li=>li.innerHTML),FIDS=$$('.chip').map(c=>c.dataset.f).filter(Boolean),FNAME={};
+  const FIDS=$$('.chip').map(c=>c.dataset.f).filter(Boolean),FNAME={};
+  // a chip carries its caption as markup in data-caption; a flow without one has an empty caption
+  const FLOWS=FIDS.map(f=>$(`#f-${f}`).dataset.caption||'');
   const EDGES=$$('path.flow').map(p=>({p,f:[...p.classList].find(c=>c.startsWith('f-')).slice(2),a:p.dataset.from,z:p.dataset.to,ag:p.dataset.fromGroup,zg:p.dataset.toGroup,lb:p.dataset.step}));
   // the step name is the arrow label and the length of its own flow, so one form serves a pressed flow and All: "A2 of 5"
   EDGES.forEach(e=>{e.n=EDGES.filter(x=>x.f===e.f).length});
@@ -1249,6 +1316,59 @@ const D = {{detail_map}};
     manual=false;
     if(fitOn())setZoom(wholeScale(),false)
   });
+
+  // == Panels ==
+  // reads: .pn-tab and .pn-pane (aria-selected, hidden), .pn-toc links and .pn-sec sections, window scroll
+  // writes: .pn-tab aria-selected and tabindex, .pn-pane hidden, .pn-toc a aria-current, window scroll and focus on a contents jump
+  // tabs: one selected tab shows its pane; Left, Right, Home and End move between tabs (roving tabindex) and stop the arrow keys from also walking the diagram
+  const tabs=$$('.pn-tab');
+  function selTab(t,focus){
+    tabs.forEach(x=>{
+      const on=x===t;
+      x.setAttribute('aria-selected',on);
+      x.tabIndex=on?0:-1;
+      document.getElementById(x.getAttribute('aria-controls')).hidden=!on
+    });
+    if(focus)t.focus();
+    // a long tab bar scrolls inside its own box; bring the selected tab into view there without moving the page
+    t.parentElement.scrollTo({left:t.offsetLeft-(t.parentElement.clientWidth-t.offsetWidth)/2})
+  }
+  tabs.forEach(t=>{
+    t.addEventListener('click',()=>selTab(t,false));
+    t.addEventListener('keydown',e=>{
+      const i=tabs.indexOf(t),to={ArrowLeft:(i-1+tabs.length)%tabs.length,ArrowRight:(i+1)%tabs.length,Home:0,End:tabs.length-1}[e.key];
+      // other keys keep their default (Tab, Enter, Space)
+      if(to===undefined)return;
+      e.preventDefault();
+      selTab(tabs[to],true)
+    })
+  });
+  // story: a contents link jumps to its section (scroll-margin keeps it clear of the chip bar) and moves focus to the section title; the link of the section being read is marked
+  const toc=$$('.pn-toc a'),secs=$$('.pn-sec');
+  toc.forEach((a,i)=>a.addEventListener('click',e=>{
+    e.preventDefault();
+    secs[i].scrollIntoView({block:'start'});
+    secs[i].querySelector('h2').focus({preventScroll:true})
+  }));
+  function spy(){
+    // the last section whose top has passed a line a little below the chip bar
+    const line=innerHeight*.3;
+    let k=0;
+    secs.forEach((s,i)=>{
+      if(s.getBoundingClientRect().top<=line)k=i
+    });
+    // at the end of the page the last sections cannot reach the line, so the last one is the one being read
+    if(innerHeight+scrollY>=document.documentElement.scrollHeight-2)k=secs.length-1;
+    toc.forEach((a,i)=>{
+      if(i===k)a.setAttribute('aria-current','true');
+      else a.removeAttribute('aria-current')
+    })
+  }
+  if(secs.length){
+    window.addEventListener('scroll',spy,{passive:true});
+    window.addEventListener('resize',spy);
+    spy()
+  }
 
   // == Escape and start-up ==
   // reads: pop.hidden, walking, #flowlist .open, #dlmenu hidden, body.fit

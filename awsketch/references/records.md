@@ -30,7 +30,8 @@ Frontmatter: `diagram`, `document: "sources"`, `updated`, `stamped`. Sections, e
 | `## Verified` | Check, Result, Date | `render --check` row by `stamp`, the screenshot and walk rows by hand after step 6 |
 
 - Source: `<alias>:<path relative to the repository>`.
-- Nodes: comma-separated spec node ids or clickable pool ids, or `section:<exact section title>` for a section under the drawing.
+- Nodes: comma-separated spec node ids or clickable pool ids. `records.py` still reads a `section:<title>` route from a `sections` list that the renderer no longer accepts; route the nodes a panel explains instead.
+- The `Architecture explained` panel is written from this file and `decisions.md`: its statements come from the routed sources and the recorded decisions, and a node's drift means re-reading the panel as well as the node's `detail`.
 - Anchor: `id:<ID>` (the heading whose first token is that identifier, such as `id:TB-D8`), `heading:<prefix>` (the first heading starting with that text), or `code:<regex>` (every matching line; write a literal pipe as `\|`). Prefer `id:` over `heading:` and never use a line number.
 - Source files: list every baseline file of every watched folder, routed or not, plus each code file a route reads, so a new entry anywhere is reported.
 - Watched folders: a folder whose new baseline files must be reported; Skip lists folder names to ignore, each with its reason in `decisions.md`.
