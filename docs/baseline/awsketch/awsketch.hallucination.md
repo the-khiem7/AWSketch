@@ -76,11 +76,12 @@ code_ref: "90b4b42"
 | AK-D65 | Three panel presentations and phone-first design | decided; amends AK-D49 | AK-D49, AK-D64 |
 | AK-D66 | No backward compatibility with `sections` | decided | AK-D64 |
 | AK-D67 | Default first panel: architecture explanation from source documents | decided | AK-D64 |
-| AK-D68 | Step numbers per arrow | decided | AK-Q15, AK-D65 |
+| AK-D68 | Step numbers per arrow | decided; flow labels settled by AK-D72 | AK-D72, AK-D65 |
 | AK-D69 | More animation, starting with the Fit transition | decided; extends AK-D56 | AK-D50, AK-D56 |
 | AK-D70 | Design decks for the diagram title and description and for a footer | decided | AK-D64 |
 | AK-D71 | Claude Sonnet 5.5 medium workers; plan briefed before dispatch | decided | - |
-| AK-Q15 | Letters for flows now that numbers label arrows | open | AK-D68 |
+| AK-D72 | Flows take letters and arrows take letter-number steps | decided | AK-Q15, AK-D68 |
+| AK-D73 | Animation variants as pages to open; boards use the e-commerce sample; panels round 2 has 3 variants | decided | AK-D69, AK-D70 |
 
 ## Closed decisions
 
@@ -590,10 +591,22 @@ Closes AK-Q14.
 - Breaks if ignored: workers start on a plan the owner has not seen, or run on a model the owner did not choose.
 - Rejected: Kiro workers with the model from Kiro's own config (the setup until 2026-11-29) [user].
 
+### AK-D72: Flows are labelled A, B, C and their arrows A1, A2, A3
+
+Closes AK-Q15.
+
+- Decision: a flow is labelled by a letter (A, B, C) on its chip, badge and player, and each of its arrows by the flow letter plus the arrow's number in the flow (A1, A2, A3). Owner, 2026-11-29.
+- Why: with numbers on each arrow (AK-D68), a numbered flow read like a step [user]; a letter and a number never read as the same kind of label [agent].
+- Breaks if ignored: a flow label and a step label look alike and the viewer cannot tell which one a badge names.
+- Rejected: numbers for flows with steps as 1.1, 1.2 [user].
+
+### AK-D73: Animation variants are pages the owner opens; design boards use the e-commerce sample; panels round 2 has 3 variants
+
+- Decision: the animation variants of AK-D69 are built as HTML pages linked from the design board, which the owner opens to watch the motion, instead of still pictures; every design board page uses the public e-commerce sample, not a private work diagram; the panels round 2 has 3 variants, each showing the element template in all three presentations. Owner, 2026-11-29.
+- Why: a still WebP cannot show motion [user]; the e-commerce sample is already public, so no project data reaches a board picture [user]; each variant already carries many pictures [agent].
+- Breaks if ignored: motion is judged from stills, or private diagram content lands in design renders.
+- Rejected: describing animations on the board and reviewing them only on the live page [user]; 5 panel variants [user].
+
 ## Open questions
 
-### AK-Q15: Do flows take letters now that numbers label the arrows?
-
-- Context: with numbers on each arrow (AK-D68), a numbered flow chip reads like a step. The owner said the flow label may change from a number to a letter.
-- Options: letters A, B, C on chips, badges and the player (steps read A1, A2 ...); keep numbers for flows and show steps as 1.1, 1.2.
-- Recommendation: letters, because a letter and a number never read as the same kind of label [agent].
+None.
