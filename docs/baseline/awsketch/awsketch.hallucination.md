@@ -82,6 +82,11 @@ code_ref: "90b4b42"
 | AK-D71 | Claude Sonnet 5.5 medium workers; plan briefed before dispatch | decided | - |
 | AK-D72 | Flows take letters and arrows take letter-number steps | decided | AK-Q15, AK-D68 |
 | AK-D73 | Animation variants as pages to open; boards use the e-commerce sample; panels round 2 has 3 variants | decided | AK-D69, AK-D70 |
+| AK-D74 | Panels round 2 pick: light cards with AWS icons | decided | AK-D64, AK-D65, AK-D77 |
+| AK-D75 | Title pick: title left, main and sub description right | decided; presentation refined on the board (AK-Q16) | AK-D70, AK-D77, AK-Q16 |
+| AK-D76 | Footer pick: centred typographic signature linking the owner's repository | decided | AK-D70, AK-D77 |
+| AK-D77 | Visual tells that read as AI-made are not used | decided | AK-D74, AK-D75, AK-D76 |
+| AK-Q16 | How the chosen title layout presents itself, a long title and the facts it shows | open | AK-D75 |
 
 ## Closed decisions
 
@@ -607,6 +612,37 @@ Closes AK-Q15.
 - Breaks if ignored: motion is judged from stills, or private diagram content lands in design renders.
 - Rejected: describing animations on the board and reviewing them only on the live page [user]; 5 panel variants [user].
 
+### AK-D74: The panels take the light-card style with AWS icons
+
+- Decision: the panels are built in variant B of panels round 2 on the design board - rounded corners, light cards, real AWS icons, elements set apart as clear blocks and buttons - in all three presentations, with sentence-case sub-titles instead of all-caps. Owner, 2026-11-29.
+- Why: it was the clearest of the three, with rounded corners and elements set apart clearly [user]; all-caps sub-titles read as AI-made [user].
+- Breaks if ignored: the built panels drift from the reviewed look.
+- Rejected: variant A, editorial reading column - clean but a wall of text [user]; variant C, technical notebook - a dotted grain background and boxes and buttons with a coloured bar on the left read as AI-made, and the highlighter-marked nodes are hard to look at [user].
+
+### AK-D75: The title sits on the left and the main and sub description on the right
+
+- Decision: the header uses the layout of variant C of the title board page: the title on the left, the main description and a sub description on the right; its presentation is redone without an annotation line above the title, without a bar on the left and without a highlighter on the main description, and is refined on the board before it is built (AK-Q16). Owner, 2026-11-29.
+- Why: the placement of the content fits; the presentation read as AI-made [user].
+- Breaks if ignored: the header is built with the presentation the owner rejected.
+- Rejected: variant A, facts row - the services and AZ counts are worth showing but the flow and component counts are not needed [user]; variant B, map and legend - a minimap is useless and a flow legend repeats the flow bar [user]; variant D, flow card - repeats the flow list [user]; variant E, split with stat strip - plain text with no icons, weaker than A [user].
+
+### AK-D76: The footer is a centred typographic signature that links the owner's repository
+
+- Decision: the footer follows variant C of the footer board page, a centred signature of the awsketch wordmark over the repository link, with no drawn logo mark: the branding stays typographic. The link points to the owner's repository `https://github.com/the-khiem7/AWSketch`. Owner, 2026-11-29.
+- Why: the brand is typographic and no logo is to be added without the owner [user]; the link marks authorship [user].
+- Breaks if ignored: an unapproved logo appears on every rendered page, or the authorship link points elsewhere.
+- Rejected: a small dashed-flow logo mark drawn by the agent [user]; variants A, B, D and E [user].
+
+### AK-D77: Visual tells that read as AI-made are not used
+
+- Decision: designs avoid the tells the owner named as AI-made: all-caps sub-titles, a coloured bar on the left of a box or button, dotted or grain backgrounds, highlighter-pen marks on text or nodes, and an annotation line above a title. Owner, 2026-11-29.
+- Why: they make the page read as generated rather than designed [user].
+- Breaks if ignored: every new design round repeats the same rejected look.
+
 ## Open questions
 
-None.
+### AK-Q16: How does the chosen title layout present itself, cope with a long title, and which facts does it show?
+
+- Context: the owner chose the title-left, description-right layout (AK-D75) but rejected its presentation and asked what happens with a long title; services and AZ counts were judged worth showing, flow and component counts not.
+- Options: a refinement round of the title page on the board showing the layout with a short and a long title, with and without a services and AZ facts line with real icons; or building it straight from AK-D75.
+- Recommendation: a refinement round of 3 variants, because the presentation is what was rejected and the long-title case was never drawn [agent].
