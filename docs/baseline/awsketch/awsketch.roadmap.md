@@ -4,7 +4,7 @@ pack: "awsketch"
 document: "roadmap"
 status: "active"
 updated: "2026-11-29"
-code_ref: "90b4b42"
+code_ref: "eeb759a"
 ---
 
 # awsketch - Roadmap
@@ -38,14 +38,14 @@ code_ref: "90b4b42"
 | AK-P23 | Download and neutral arrows | AK-P22 | complete |
 | AK-P26 | Edge-free Fit layout, mouse-sized controls, step tip, dots, intro under the title | AK-P22 | complete |
 | AK-P24 | Panels from an element template in three presentations | AK-P23 | planned |
-| AK-P27 | Step numbers per arrow | AK-P26 | planned |
+| AK-P27 | Step numbers per arrow | AK-P26 | complete |
 | AK-P28 | Diagram title and description design | AK-P26 | planned |
 | AK-P29 | Page footer with logo and repository link | AK-P26 | planned |
 | AK-P25 | UI animations and transitions | AK-P24, AK-P27, AK-P28, AK-P29 | planned |
 
 ## Next action
 
-The header fix is complete (AK-D63, code `e455bb0`). The owner answered the panels questions on 2026-11-29 (AK-D64 to AK-D71); the research of article kinds that sit beside a diagram is in `.temp/panels-research/article-kinds.md` (local, untracked). Next: the coordinator briefs the orchestration plan for AK-P24, AK-P27, AK-P28 and AK-P29 to the owner and dispatches workers only after the owner approves it (AK-D71); the owner approved the plan and settled flow letters (AK-D72) and the board rules (AK-D73); wave 1 runs: panels round 2, title and footer boards, and step numbers per arrow; AK-P25 runs after them; the first-visit hint is taken up after the remaining phases (AK-D62). Unused Lucide symbols for later phases are in `.temp/lucide/sprite.svg`. Work runs through Orca workers on branch `rework/shell` with an annotated `awsk/*` tag at each checkpoint. Still open from before: the `README.md` screenshots and their alt text still show the AK-P9 bar with Play and the phone drawer; the two sample specs carry layout warnings from AK-D28 (warnings for crowded or covered drawing) and could be re-laid; the AWS icon terms text is still unverified (AK-D7, public repo with redistributed icons).
+The header fix is complete (AK-D63, code `e455bb0`). The owner answered the panels questions on 2026-11-29 (AK-D64 to AK-D71); the research of article kinds that sit beside a diagram is in `.temp/panels-research/article-kinds.md` (local, untracked). Next: the coordinator briefs the orchestration plan for AK-P24, AK-P27, AK-P28 and AK-P29 to the owner and dispatches workers only after the owner approves it (AK-D71); the owner approved the plan and settled flow letters (AK-D72) and the board rules (AK-D73); wave 1 is done: step numbers per arrow are built (AK-P27, code `eeb759a`) and the panels round 2 (3 variants), title (5) and footer (5) board pages are published; the owner picks on the board next, then wave 2 builds the chosen panels, title and footer one after another; AK-P25 runs after them; the first-visit hint is taken up after the remaining phases (AK-D62). Unused Lucide symbols for later phases are in `.temp/lucide/sprite.svg`. Work runs through Orca workers on branch `rework/shell` with an annotated `awsk/*` tag at each checkpoint. Still open from before: the `README.md` screenshots and their alt text still show the AK-P9 bar with Play and the phone drawer; the two sample specs carry layout warnings from AK-D28 (warnings for crowded or covered drawing) and could be re-laid; the AWS icon terms text is still unverified (AK-D7, public repo with redistributed icons).
 
 ## AK-P1: Phase 1 - Repo scaffold
 
@@ -259,7 +259,9 @@ The header fix is complete (AK-D63, code `e455bb0`). The owner answered the pane
 
 - Deliver: each arrow carries its own step number and a flow is walked arrow by arrow (AK-D68); flows are labelled A, B, C and arrows A1, A2, A3 (AK-D72).
 - Acceptance: the owner reviews it on screen; the suite passes.
-- Status: planned.
+- Status: complete (code `eeb759a`); the owner has not yet reviewed it on screen.
+- Evidence: suite 59 passed, 0 failed, 1 skipped on three specs (new `labels` scenario); the baseline compare differed in 23 of 24 shots and a re-shoot with chip letters, badges, caption and tip hidden was 0 px on all 24, so the baseline was rewritten; `render.py --check` warnings unchanged per spec; shots `.temp/w4/` (flow B, step B2, 1440x900 and 390x800).
+- Risk: a longer label widens its badge and can overlap a neighbour (now warned by `--check`); the README screenshot alt texts still say numbered flows.
 
 ## AK-P28: Phase 28 - Diagram title and description design
 
