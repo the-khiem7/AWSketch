@@ -4,7 +4,7 @@ pack: "awsketch"
 document: "sourcecode"
 status: "active"
 updated: "2026-11-29"
-code_ref: "eeb759a"
+code_ref: "e742878"
 ---
 
 # awsketch - Source Code
@@ -38,7 +38,7 @@ graph LR
   A[architecture description] --> B[agent writes spec.json]
   B --> C[render.py validate]
   C -->|errors| B
-  C --> D[render.py build SVG + D map + chips + sections]
+  C --> D[render.py build SVG + D map + chips + panels]
   I[assets/icons] --> D
   S[assets/shell.html] --> D
   D --> E[diagram.html in working repo]
@@ -65,7 +65,7 @@ graph LR
   "connectors": [{"points": [[541, 174], [541, 226]]}],
   "texts": [{"x": 1318, "y": 218, "class": "ns2", "anchor": "middle", "text": "free text"}],
   "hint": "Tap any box or icon for what it does. On a phone, swipe the diagram sideways.",
-  "sections": [{"title": "The five flows", "open": true, "ordered": true, "items": [{"lead": "Web and softphone.", "text": "text"}]}]
+  "panels": [{"title": "Architecture explained", "presentation": "tabs", "elements": [{"type": "paragraph", "text": "text"}, {"type": "list", "items": [{"lead": "Edge.", "text": "text", "icon": "amazon-cloudfront"}]}]}]
 }
 ```
 
@@ -98,7 +98,7 @@ Flow palette: `#2563EB`, `#E07A00`, `#7C3AED`, `#0E8F7E`, `#64748B`, `#DB2777`, 
 - Every `path.flow` carries `data-from` / `data-to` from `edge_ends()`: explicit `from` / `to` first, else the nearest node within `END_REACH` (14) of each end by `rect_dist`, then a clickable pool; an end touching only a group boundary gets `data-from-group` / `data-to-group` with the group label (by `edge_dist`). The shell uses these for the neighbourhood highlight, the spotlight and the step captions (AK-D14).
 - An edge with no `flow` is a plain arrow: `<path class="plain">` with inline grey stroke 1.6 and `marker-*` `m-plain`, routed by `route()` like any edge, carrying no `data-from` / `data-to`, so the shell's `path.flow` list, chips and walk never see it (AK-D30). Each connector goes through `snap_connector()`, which moves an end within `END_REACH` of a node onto the icon side, icon top or box bottom (AK-D31).
 - Chips render as `<i>` colour dot, `.n` flow letter, `.t` label, with `aria-label="Flow A: label"`; the SVG root is `role="group"` because it holds focusable nodes.
-- `assets/shell.html` is filled by plain string replacement of `{{title}}`, `{{intro}}`, `{{flow_vars}}` (one `--<flow>:<colour>;` per flow), `{{flow_rules}}` (per flow: `path.f-`, `.mk-`, `.c-`, `.b-` and the `body[data-flow]` rule), `{{chips}}`, `{{svg}}` (the whole `<svg id="dia">` element), `{{hint}}`, `{{sections}}` and `{{detail_map}}` (the `D` object literal); `{{intro}}` fills the caption slot, not the header; never `str.format`, because the shell script holds `${...}` and braces.
+- `assets/shell.html` is filled by plain string replacement of `{{title}}`, `{{intro}}`, `{{flow_vars}}` (one `--<flow>:<colour>;` per flow), `{{flow_rules}}` (per flow: `path.f-`, `.mk-`, `.c-`, `.b-` and the `body[data-flow]` rule), `{{chips}}`, `{{svg}}` (the whole `<svg id="dia">` element), `{{hint}}`, `{{panels}}` (from `build_panels()`: a hidden `p-` icon sprite and one group per presentation, `tabs` or `story`, after `validate_panels()`; a spec with `sections` is an error, AK-D66) and `{{detail_map}}`; each flow's player caption comes from its own `lead` and `caption` via `flow_caption()` (the `D` object literal); `{{intro}}` fills the caption slot, not the header; never `str.format`, because the shell script holds `${...}` and braces.
 - Only icons referenced by groups or nodes are inlined into `<defs>`, each icon file (a standalone `<svg>`, located through its `path` in `index.json`) converted to a `<symbol>`.
 
 ## Page shell script

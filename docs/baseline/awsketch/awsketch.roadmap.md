@@ -4,7 +4,7 @@ pack: "awsketch"
 document: "roadmap"
 status: "active"
 updated: "2026-11-29"
-code_ref: "eeb759a"
+code_ref: "e742878"
 ---
 
 # awsketch - Roadmap
@@ -253,7 +253,9 @@ The header fix is complete (AK-D63, code `e455bb0`). The owner answered the pane
 
 - Deliver: round 2 of the panels page on the frontdoor board, built from the element template (AK-D64) in the three presentations - tabs below the diagram, a continuous list with a table of contents, and a panel list beside the diagram at 1:3 with a draggable divider (AK-D65) - for desktop and phone; then the chosen design in the shell and renderer, with the architecture explanation as the default first panel (AK-D67) and no `sections` compatibility path (AK-D66).
 - Acceptance: the owner picks from the board before code; every presentation works at 1440x900 and 390x800; the round-1 variants and fixed panel kinds were rejected (AK-D64).
-- Status: planned.
+- Status: in progress. The owner picked variant B (AK-D74). Tabs and story are built (code `e742878`); the beside presentation and the `records.py` section routes are next.
+- Evidence: suite 71 passed, 0 failed, 1 skipped on three specs (new `panels`, `captions`, `check`, `phonepanels` scenarios); the baseline compare differed only from the top of the panels down (Fit shots unchanged, plus 4 pixels at one colour level on one phone shot of the private spec), then rewritten; shots `.temp/w5a/`.
+- Risk: `records.py` still resolves `section:<title>` routes from the removed `sections`, so such routes cannot resolve; the e-commerce Architecture explained text rests on the spec alone and one rejected option in it is inferred from a node card; the code commit carries `!` but no `BREAKING CHANGE:` line (the removal of `sections` is the breaking change).
 
 ## AK-P27: Phase 27 - Step numbers per arrow
 
