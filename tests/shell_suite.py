@@ -2297,13 +2297,97 @@ def sc_records(e):
     check("reads sections" not in rd and "still reads a `section:" not in rd and "panel:" in rd, "records.md still says records.py reads sections, or does not document panel: routes")
 
 
+def foot_end(pg, label):
+    """Scroll to the end of the page; the footer is whole on screen, clear of the player, and its link is the topmost element at its centre."""
+    ev(pg, "window.scrollTo(0,document.documentElement.scrollHeight)")
+    until(lambda: at_end(pg), lambda v: v, f"the page end at {label}")
+    foot, link, bar = rect(pg, ".sf"), rect(pg, ".sf-gh"), rect(pg, "#bar")
+    check(foot["t"] >= 0 and foot["b"] <= bar["t"] + 0.5, f"the footer is under the player or off screen at {label}: {foot} {bar}")
+    check(link["b"] <= bar["t"] + 0.5, f"the link is under the player at {label}: {link} {bar}")
+    check(ev(pg, "(()=>{const r=document.querySelector('.sf-gh').getBoundingClientRect(),t=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return !!t&&!!t.closest('.sf-gh')})()"), f"the link is covered at {label}")
+    # the other floating controls (the panels launcher on a phone) stay clear of the footer too
+    for sel in ("#bs-open", "#zoom"):
+        if count(pg, sel) and ev(pg, "s=>getComputedStyle(document.querySelector(s)).display!=='none'&&!document.querySelector(s).hidden", sel):
+            o = rect(pg, sel)
+            check(o["r"] <= link["l"] + 0.5 or o["l"] >= link["r"] - 0.5 or o["b"] <= foot["t"] + 0.5 or o["t"] >= link["b"] - 0.5, f"{sel} covers the link at {label}: {o} {link}")
+    return foot
+
+
+def sc_footer(e):
+    pg = e.open(1440, 900)
+    check(count(pg, ".sf") == 1 and count(pg, ".sf-gh") == 1, "no footer or no link")
+    check(ev(pg, "document.querySelector('.sf').parentElement===document.querySelector('main.wrap')&&document.querySelector('.sf')===document.querySelector('main.wrap').lastElementChild"), "the footer is not the last part of the page")
+    # the wordmark is text: aw and sketch, no mark of any kind next to it
+    check(txt(pg, ".sf-wm") == "awsketch" and txt(pg, ".sf-wm .aw") == "aw" and txt(pg, ".sf-wm .sk") == "sketch", f"the wordmark reads {txt(pg, '.sf-wm')!r}")
+    check(count(pg, ".sf svg") == 1 and count(pg, ".sf-wm svg") == 0 and count(pg, ".sf img") == 0, "the footer holds more than the GitHub mark")
+    check(attr(pg, ".sf-gh svg", "aria-hidden") == "true" and ev(pg, "document.querySelector('.sf-gh svg path').getAttribute('fill')") == "currentColor", "the GitHub mark is not a hidden currentColor path")
+    # the link names the repository and points at it
+    check(attr(pg, ".sf-gh", "href") == "https://github.com/the-khiem7/AWSketch", f"the href is {attr(pg, '.sf-gh', 'href')!r}")
+    check(norm(txt(pg, ".sf-gh")) == "the-khiem7/AWSketch", f"the link text is {txt(pg, '.sf-gh')!r}")
+    check("noopener" in (attr(pg, ".sf-gh", "rel") or ""), "the link has no rel=noopener")
+    for sel in (".sf-wm", ".sf-gh", ".sf-ul"):
+        check(ev(pg, "s=>getComputedStyle(document.querySelector(s)).textTransform", sel) == "none", f"{sel} is transformed to another case")
+    check(ev(pg, "[...document.querySelectorAll('.sf *')].every(x=>getComputedStyle(x).borderLeftWidth==='0px')"), "a footer box has a left bar")
+    # centred under the whole page, full width: the stage and the panels end above it
+    foot = rect(pg, ".sf")
+    check(abs((foot["l"] + foot["r"]) / 2 - 720) <= 1 and foot["w"] >= 1440 - 40, f"the footer is not centred and full width: {foot}")
+    check(abs((rect(pg, ".sf-wm")["l"] + rect(pg, ".sf-wm")["r"]) / 2 - 720) <= 1 and abs((rect(pg, ".sf-gh")["l"] + rect(pg, ".sf-gh")["r"]) / 2 - 720) <= 1, "the wordmark or the link is off centre")
+    check(rect(pg, ".sf-wm")["b"] <= rect(pg, ".sf-gh")["t"] + 1, "the wordmark is not above the link")
+    last = ev(pg, "(()=>{const p=document.querySelector('.panels'),s=document.querySelector('.stage');return Math.max(s.getBoundingClientRect().bottom,p?p.getBoundingClientRect().bottom:0)})()")
+    check(last <= foot["t"] + 0.5, f"the footer starts above the end of the stage or panels: {last} {foot}")
+    # light colours
+    check(ev(pg, "getComputedStyle(document.querySelector('.sf-wm .aw')).color") == "rgb(22, 32, 43)" and ev(pg, "getComputedStyle(document.querySelector('.sf-wm .sk')).color") == "rgb(224, 122, 0)", "the light wordmark colours are not ink and orange")
+    # a visible focus ring on the keyboard path
+    pg.keyboard.press("Shift+Tab")
+    check(ev(pg, "document.activeElement===document.querySelector('.sf-gh')"), f"the link is not the last stop of the Tab order: {active(pg)}")
+    ring = ev(pg, "(()=>{const s=getComputedStyle(document.querySelector('.sf-gh'));return [s.outlineStyle,parseFloat(s.outlineWidth),s.outlineColor]})()")
+    check(ring[0] == "solid" and ring[1] >= 2, f"no visible focus ring: {ring}")
+    until(lambda: ev(pg, "getComputedStyle(document.querySelector('.sf-ul')).backgroundSize"), lambda v: v.startswith("100%"), "the underline to draw on focus")
+    pg.locator(".sf-gh").blur()
+    until(lambda: ev(pg, "getComputedStyle(document.querySelector('.sf-ul')).backgroundSize"), lambda v: v.startswith("0"), "the underline to rest without focus")
+    # hover draws the underline and steps the colour
+    rest = ev(pg, "getComputedStyle(document.querySelector('.sf-gh')).color")
+    foot_end(pg, "1440x900 hover")
+    pg.locator(".sf-gh").hover()
+    until(lambda: ev(pg, "getComputedStyle(document.querySelector('.sf-gh')).color"), lambda v: v != rest, "the link colour to step on hover")
+    until(lambda: ev(pg, "getComputedStyle(document.querySelector('.sf-ul')).backgroundSize"), lambda v: v.startswith("100%"), "the underline to draw on hover")
+    pg.mouse.move(5, 5)
+    # Fit hides it and gives it back
+    ev(pg, "window.scrollTo(0,0)")
+    pg.locator("#fitbtn").click()
+    check(ev(pg, "getComputedStyle(document.querySelector('.sf')).display") == "none", "the footer shows in Fit")
+    pg.locator("#fitbtn").click()
+    check(ev(pg, "getComputedStyle(document.querySelector('.sf')).display") != "none", "the footer did not come back after Fit")
+    # the end of the page: the player never covers it
+    foot_end(pg, "1440x900")
+    no_hscroll(pg, "1440x900 footer")
+    # Night: light ink on the dark page, the accent stays orange, and the link keeps its ring
+    pg.locator("#neon").click()
+    aw = [int(x) for x in re.findall(r"\d+", ev(pg, "getComputedStyle(document.querySelector('.sf-wm .aw')).color"))[:3]]
+    check(sum(aw) > 600, f"the Night wordmark ink is not light: {aw}")
+    check(ev(pg, "getComputedStyle(document.querySelector('.sf-wm .sk')).color") == "rgb(245, 158, 11)", "the Night accent is not the Night orange")
+    # the link colour eases over 150ms, so wait for it
+    until(lambda: sum(int(x) for x in re.findall(r"\d+", ev(pg, "getComputedStyle(document.querySelector('.sf-gh')).color"))[:3]), lambda v: v > 400, "the Night link colour to turn light")
+    foot_end(pg, "1440x900 night")
+    # a phone and a narrow phone: the end of the page, no sideways scroll, a 44px tap target
+    for w, h in ((390, 800), (320, 700)):
+        pp = e.open(w, h)
+        no_hscroll(pp, f"{w}x{h} footer load")
+        foot_end(pp, f"{w}x{h}")
+        check(rect(pp, ".sf-gh")["h"] >= 43.5, f"the link is under 44 high at {w}: {rect(pp, '.sf-gh')}")
+        check(rect(pp, ".sf")["l"] >= -0.5 and rect(pp, ".sf")["r"] <= w + 0.5, f"the footer leaves the screen at {w}")
+        no_hscroll(pp, f"{w}x{h} footer end")
+        pp.locator("#fitbtn").click()
+        check(ev(pp, "getComputedStyle(document.querySelector('.sf')).display") == "none", f"the footer shows in Fit at {w}")
+
+
 SCENARIOS = [
     ("chips", sc_chips), ("labels", sc_labels), ("walk", sc_walk), ("hover", sc_hover), ("card", sc_card), ("pause", sc_pause),
     ("night", sc_night), ("neutral", sc_neutral), ("download", sc_download), ("icons", sc_icons), ("fit", sc_fit), ("plain", sc_plain), ("phone", sc_phone), ("phonelist", sc_phonelist),
     ("width", sc_width), ("counter", sc_counter), ("ticks", sc_ticks), ("header", sc_header), ("keys", sc_keys),
     ("errors", sc_errors),
     ("panels", sc_panels), ("captions", sc_captions), ("check", sc_check), ("phonepanels", sc_phonepanels),
-    ("beside", sc_beside), ("phonebeside", sc_phonebeside), ("records", sc_records),
+    ("beside", sc_beside), ("phonebeside", sc_phonebeside), ("records", sc_records), ("footer", sc_footer),
 ]
 
 

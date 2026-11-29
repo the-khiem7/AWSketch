@@ -86,6 +86,13 @@ Leave a gutter of at least 14 units between neighbouring columns; flows run in t
 - On a phone the drawing stays and a `Panels` button above the player opens the list as a bottom sheet above the player, at most 46% of the screen high, so Back, the scrubber and Next stay reachable. One chip per stepped item (A1 ... A6) sits under the sheet title; a chip or an item shows its arrow, and the page scrolls the arrow into the band between the chip bar and the sheet.
 - Write the items of a beside list to name the arrows (`step`), one item per arrow when the panel tells a flow; text that is not about an arrow goes in an item without `step` or in a paragraph, which leave the drawing alone.
 
+## Footer
+
+- The last part of the page, under the stage and the panels and full width (a `beside` list ends above it): the awsketch wordmark centred over a link to the repository `https://github.com/the-khiem7/AWSketch`. The link is fixed in the shell and is not a spec field, because it marks authorship.
+- The wordmark is typography only, in the page's own fonts: `aw` in the ink colour and `sketch` in the accent. Never add a logo or mark beside it. The link carries the GitHub mark (an inline monochrome `currentColor` path, `aria-hidden`) and the text `the-khiem7/AWSketch`.
+- The link is a 44px tap target with a visible focus ring; on hover its underline draws and its colour steps from the muted to the ink colour. No all-caps text and no bar at one side of a box.
+- Fit hides the footer with the header and the panels. The room kept for the floating player is the bottom padding of the page, which lies below the footer, so the player never covers it at the end of the page. On a phone with a `beside` panel the footer keeps 40px more room under it, because the `Panels` launcher floats above the player and would otherwise sit over the link on a narrow screen.
+
 ## Palette
 
 Flow colours in order: `#2563EB` blue, `#E07A00` orange, `#7C3AED` purple, `#0E8F7E` teal, `#64748B` slate, `#DB2777` pink, then `#0891B2` cyan, `#65A30D` green, `#B45309` brown, `#BE123C` crimson. The renderer sets no limit on flows; past ten, pick colours that stay apart on a white sheet. Pool bar colours: `#2563EB`, `#059669`, `#7C3AED`, `#D97706`. Give each flow the colour of the pool it mostly serves when that helps the reader link them.

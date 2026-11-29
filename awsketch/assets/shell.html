@@ -6,7 +6,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
 <style>
-/* Sections, in order: tokens and theme, page and sheet, panels, beside panels, header, player, chip bar, download menu, tooltips, card, diagram, flow highlight and motion, neighbourhood hover, steps walk, pause, Night, Neutral, wide screens, Fit, phone. */
+/* Sections, in order: tokens and theme, page and sheet, panels, beside panels, footer, header, player, chip bar, download menu, tooltips, card, diagram, flow highlight and motion, neighbourhood hover, steps walk, pause, Night, Neutral, wide screens, Fit, phone. */
 /* Layout: one column; diagram on a fixed white "drawing sheet" (AWS icon colours need it), page chrome follows the theme. */
 /* == Tokens and theme == :root defaults first; the dark OS rule and the data-theme rule (set by Night) set the same values and tie at (0,2,0), so they must stay after :root. */
 :root{
@@ -136,6 +136,8 @@ body.night .bs .pn-ic{background:#fff;padding:2px;box-sizing:border-box}
   /* the launcher sits above the player at the left, clear of the zoom group at the right; the opened sheet sits above the player too, so Back, the scrubber and Next stay reachable */
   #bs-open{display:inline-flex;position:fixed;left:12px;bottom:calc(var(--dh,200px) + 20px);z-index:29;height:40px;padding:0 14px;box-shadow:0 4px 14px rgba(15,21,28,.16)}
   body.bs-open #bs-open{display:none}
+  /* the launcher floats 40px high with its bottom 20px above the player, 32px higher than the room the page keeps under the footer, so the footer takes that much more room */
+  .stage.has-bs~.sf{margin-bottom:40px}
   /* the launcher opens upward: the sprite's chevron-down, turned over */
   #bs-open .ic{transform:rotate(180deg)}
   body.bs-open .bs{display:flex;flex-direction:column;position:fixed;left:8px;right:8px;bottom:calc(var(--dh,200px) + 16px);z-index:28;max-height:min(46vh,420px);overflow:hidden;background:var(--card);border:1px solid var(--line);border-radius:var(--r-l);box-shadow:0 -6px 24px rgba(15,21,28,.18)}
@@ -151,6 +153,19 @@ body.night .bs .pn-ic{background:#fff;padding:2px;box-sizing:border-box}
 }
 body.fit .bs,body.fit .bs-div,body.fit #bs-open{display:none!important}
 body.fit .stage.has-bs{display:contents}
+/* == Footer == the last grid child of .wrap, so it spans the page under the stage and the panels. The room for the floating player is the bottom padding of .wrap (wide screens and phone), which lies below the footer, so the footer is never under the player at the end of the page. The wordmark is text only; the link is fixed in the shell and marks authorship. Fit hides it with the other page parts. */
+.sf{display:grid;justify-items:center;gap:6px;padding-top:24px;text-align:center}
+.sf-wm{font:700 22px/1.1 var(--sans);letter-spacing:-.02em;white-space:nowrap}
+.sf-wm .aw{color:var(--fg)}
+.sf-wm .sk{color:var(--accent)}
+.sf-gh{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;border-radius:var(--r-s);color:var(--muted);font:500 13px var(--mono);text-decoration:none;transition:color .15s,background .15s}
+.sf-gh:hover{color:var(--fg);background:color-mix(in srgb,var(--fg) 6%,transparent)}
+.sf-gh:active{background:color-mix(in srgb,var(--fg) 12%,transparent)}
+.sf-gh:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.sf-gh svg{width:16px;height:16px;flex:0 0 auto}
+/* the underline draws from the left on hover and focus: a one-pixel gradient whose width grows */
+.sf-ul{background:linear-gradient(currentColor,currentColor) 0 100%/0 1px no-repeat;transition:background-size .25s ease}
+.sf-gh:hover .sf-ul,.sf-gh:focus-visible .sf-ul{background-size:100% 1px}
 /* == Header == title and overview intro. The header is sticky and the script hides it while the page scrolls down (body.hh) and shows it again only when the page is back at its top. It has no fixed descendants, so its transform cannot become a containing block for anything; it must stay that way. --hh is its height as the script reports it (0 in Fit, where it is not displayed), and the chip bar sticks below it. */
 header{position:sticky;top:0;z-index:26;margin-inline:-16px;padding:10px 16px 8px;background:var(--bg);transition:transform .2s ease}
 header h1{font-size:24px;margin:0;font-weight:700;letter-spacing:-.01em;text-wrap:balance;text-align:center}
@@ -330,8 +345,8 @@ body.neutral .sheet svg text.flabel{fill:var(--plain)!important}
   #bar.wide{width:auto;margin:0}
 }
 
-/* == Fit == Fit is body.fit: the header, hint and panels are hidden (the beside list and its divider and launcher too, see Beside panels) and the diagram is scaled by the script (inline width and height on the svg). */
-body.fit header,body.fit .hint,body.fit .panels{display:none}
+/* == Fit == Fit is body.fit: the header, hint, panels and footer are hidden (the beside list and its divider and launcher too, see Beside panels) and the diagram is scaled by the script (inline width and height on the svg). */
+body.fit header,body.fit .hint,body.fit .panels,body.fit .sf{display:none}
 body.fit .sheet>svg{min-width:0;max-width:none}
 /* the zoom group is a sibling of the chip bar and fixed on its own; it is hidden outside Fit */
 #zoom{position:fixed;z-index:24;display:flex;gap:8px}
@@ -537,6 +552,12 @@ SOFTWARE.
 
   <!-- panels: tabs and stories built from the spec's elements -->
   {{panels}}
+
+  <!-- footer: typographic signature and the link to the repository; fixed in the shell, not a spec field -->
+  <footer class="sf" id="sfoot">
+    <span class="sf-wm"><span class="aw">aw</span><span class="sk">sketch</span></span>
+    <a class="sf-gh" href="https://github.com/the-khiem7/AWSketch" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span class="sf-ul">the-khiem7/AWSketch</span></a>
+  </footer>
 
 </main>
 

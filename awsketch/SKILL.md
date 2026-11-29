@@ -31,6 +31,7 @@ Use it when the diagram is drawn from other documents (baseline packs, design no
 - Flow labels carry a white halo (`paint-order: stroke`); place them over empty sheet next to their line, not on top of an icon.
 - Every edge segment must be horizontal or vertical. A diagonal is an error.
 - Page motion always runs: the shell does not read `prefers-reduced-motion`, and the Pause button (an icon button, with Night, Neutral and Download: at the end of the slim chip bar, or in the column at the right edge in Fit) is the only way to stop it. Do not re-add the media query, and do not remove the Pause button.
+- The page ends with a footer: the awsketch wordmark over a link to the owner's repository, fixed in the shell and hidden in Fit. It is not a spec field; do not add a logo or change the link.
 - The sheet keeps a minimum width of 1100px and scrolls sideways on a phone. Do not shrink the canvas to fit a phone.
 - Node ids are the keys of the component card; a node without `detail` is clickable but shows nothing, which the validator warns about.
 - A layer box that only groups other boxes takes `"clickable": false`.
