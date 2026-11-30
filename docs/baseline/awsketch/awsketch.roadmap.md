@@ -41,11 +41,14 @@ code_ref: "eb8e6d9"
 | AK-P27 | Step numbers per arrow | AK-P26 | complete |
 | AK-P28 | Diagram title and description design | AK-P26 | complete |
 | AK-P29 | Page footer with logo and repository link | AK-P26 | complete |
-| AK-P25 | UI animations and transitions | AK-P24, AK-P27, AK-P28, AK-P29 | planned |
+| AK-P30 | Scrubber as one coloured segment per flow | AK-P28 | planned |
+| AK-P25 | UI animations and transitions | AK-P24, AK-P27, AK-P28, AK-P29, AK-P30 | planned |
+| AK-P31 | Examples and README refresh | AK-P25 | planned |
+| AK-P32 | Independent review of the shell rework branch | AK-P31 | planned |
 
 ## Next action
 
-The header fix is complete (AK-D63, code `e455bb0`). The owner answered the panels questions on 2026-11-29 (AK-D64 to AK-D71); the research of article kinds that sit beside a diagram is in `.temp/panels-research/article-kinds.md` (local, untracked). Next: the coordinator briefs the orchestration plan for AK-P24, AK-P27, AK-P28 and AK-P29 to the owner and dispatches workers only after the owner approves it (AK-D71); the owner approved the plan and settled flow letters (AK-D72) and the board rules (AK-D73); wave 1 is done: step numbers per arrow are built (AK-P27, code `eeb759a`) and the panels round 2 (3 variants), title (5) and footer (5) board pages are published; the owner picked panels variant B (AK-D74), title layout C (AK-D75, presentation open in AK-Q16) and footer C (AK-D76), and named the AI-made tells to avoid (AK-D77); wave 2 is approved; the panels are built in all three presentations (AK-P24) and the footer is built (AK-P29, code `bf3d6da`); the owner picked title round 2 variant A, open columns, with an optional spec `facts` field for region and AZs (AK-D78, closes AK-Q16); the title is built (AK-P28, code `91edbca`) with the player caption bar removed (AK-D79); a `facts.services` override of the derived count is built (AK-D80, code `eb8e6d9`); the owner picked flow segments for the scrubber (AK-D81, closes AK-Q17), to be built next; then the animations; AK-P25 runs after them; the first-visit hint is taken up after the remaining phases (AK-D62). Unused Lucide symbols for later phases are in `.temp/lucide/sprite.svg`. Work runs through Orca workers on branch `rework/shell` with an annotated `awsk/*` tag at each checkpoint. Still open from before: the `README.md` screenshots and their alt text still show the AK-P9 bar with Play and the phone drawer; the two sample specs carry layout warnings from AK-D28 (warnings for crowded or covered drawing) and could be re-laid; the AWS icon terms text is still unverified (AK-D7, public repo with redistributed icons).
+The header fix is complete (AK-D63, code `e455bb0`). The owner answered the panels questions on 2026-11-29 (AK-D64 to AK-D71); the research of article kinds that sit beside a diagram is in `.temp/panels-research/article-kinds.md` (local, untracked). Next: the coordinator briefs the orchestration plan for AK-P24, AK-P27, AK-P28 and AK-P29 to the owner and dispatches workers only after the owner approves it (AK-D71); the owner approved the plan and settled flow letters (AK-D72) and the board rules (AK-D73); wave 1 is done: step numbers per arrow are built (AK-P27, code `eeb759a`) and the panels round 2 (3 variants), title (5) and footer (5) board pages are published; the owner picked panels variant B (AK-D74), title layout C (AK-D75, presentation open in AK-Q16) and footer C (AK-D76), and named the AI-made tells to avoid (AK-D77); wave 2 is approved; the panels are built in all three presentations (AK-P24) and the footer is built (AK-P29, code `bf3d6da`); the owner picked title round 2 variant A, open columns, with an optional spec `facts` field for region and AZs (AK-D78, closes AK-Q16); the title is built (AK-P28, code `91edbca`) with the player caption bar removed (AK-D79); a `facts.services` override of the derived count is built (AK-D80, code `eb8e6d9`); the owner picked flow segments for the scrubber (AK-D81, closes AK-Q17), built next as AK-P30; then the animations (AK-P25), the examples and README refresh (AK-P31) and an independent review of the branch (AK-P32); then the animations; AK-P25 runs after them; the first-visit hint is taken up after the remaining phases (AK-D62). Unused Lucide symbols for later phases are in `.temp/lucide/sprite.svg`. Work runs through Orca workers on branch `rework/shell` with an annotated `awsk/*` tag at each checkpoint. Still open from before: the `README.md` screenshots and their alt text still show the AK-P9 bar with Play and the phone drawer; the two sample specs carry layout warnings from AK-D28 (warnings for crowded or covered drawing) and could be re-laid; the AWS icon terms text is still unverified (AK-D7, public repo with redistributed icons).
 
 ## AK-P1: Phase 1 - Repo scaffold
 
@@ -284,10 +287,28 @@ The header fix is complete (AK-D63, code `e455bb0`). The owner answered the pane
 - Agent choices [agent]: the footer is the last child of the page, so the player room (the page's bottom padding) lies below it; a phone page with a beside panel keeps 40px more room under the footer for the floating `Panels` launcher; the link is the last Tab stop, its underline draws on hover and focus.
 - Risk: one full suite run had a click timeout in the `errors` scenario on a different spec each re-run, which passed on re-run and in the final run; the README lists no page parts, so it does not mention the footer.
 
+## AK-P30: Phase 30 - Scrubber as one coloured segment per flow
+
+- Deliver: the scrubber of AK-D81 in the shell: one segment per flow in flow order, as long as its arrow count; the segment holding the thumb thick, full colour up to the thumb and tinted after it; per-arrow step marks in a pressed flow, and under All flows only inside the current segment when each step has 9px or more; Back, Next, the arrow keys, the tip and the 44px phone tap target kept.
+- Acceptance: the suite passes with the dot scenarios rewritten for segments; the baseline differs only in the player track; at 390 wide no sideways scroll.
+- Status: planned.
+
 ## AK-P25: Phase 25 - Light UI animations
 
-- Deliver: the animations of AK-D56 and the wider set of AK-D69, first the move into and out of Fit (the chip bar slides into the top edge, the side-column buttons move in one by one), running whatever the OS motion setting (AK-D50).
-- Acceptance: the owner reviews them on screen; the suite passes.
+- Deliver: the animations of AK-D56 and the wider set of AK-D69, first the move into and out of Fit (the chip bar slides into the top edge, the side-column buttons move in one by one), running whatever the OS motion setting (AK-D50); first as openable variant pages on the frontdoor board, then the owner's pick in the shell.
+- Acceptance: the owner picks from the board before code and reviews the build on screen; the suite passes.
+- Status: planned.
+
+## AK-P31: Phase 31 - Examples and README refresh
+
+- Deliver: `examples/ecommerce-on-aws/ecommerce-on-aws.html` and the local `awsketch/examples/platform-on-aws.html` re-rendered from the final shell; the README screenshots retaken and their alt text corrected (it still says numbered flows).
+- Acceptance: every example renders from the current shell with `render.py --check` clean of errors; the README images show the current page in light and dark.
+- Status: planned.
+
+## AK-P32: Phase 32 - Independent review of the shell rework branch
+
+- Deliver: one read-only review of the whole `rework/shell` branch against `main` by a reviewer that did not build it, reporting defects with file and line; then the deferred first-visit hint question back to the owner (AK-D62).
+- Acceptance: the owner reads the report and rules on each finding before any fix.
 - Status: planned.
 
 ## Risks
