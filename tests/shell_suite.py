@@ -1564,7 +1564,12 @@ def sc_header(e):
         press_chip(pg, "")
         if w < 700:
             hh = rect(pg, "header")["h"]
-            check(hh <= 0.30 * h, f"{tag}: the header is {hh:.0f}px, over 30 percent of {h}")
+            # the phone header is bounded by the cut of its descriptions (four lines and two, a tap opens them), not by a share of the screen: a spec with a long description, a sub description and facts may pass 30 percent, so that share is only checked when nothing is cut
+            shown = ev(pg, """()=>['#intro','#subintro'].map(s=>{const x=document.querySelector(s);if(!x||!x.textContent.trim())return [0,0];
+              return [Math.round(x.clientHeight/parseFloat(getComputedStyle(x).lineHeight)),+(x.scrollHeight>x.clientHeight+1)]})""")
+            check(shown[0][0] <= 4 and shown[1][0] <= 2, f"{tag}: the closed descriptions show {shown[0][0]} and {shown[1][0]} lines, want at most 4 and 2")
+            if not (shown[0][1] or shown[1][1]):
+                check(hh <= 0.30 * h, f"{tag}: the header is {hh:.0f}px with no description cut, over 30 percent of {h}")
             # a description that is cut at its lines is a button that opens and closes; one that fits is plain text
             for sel in ("#intro", "#subintro"):
                 if not norm(txt(pg, sel)):
