@@ -172,9 +172,9 @@ header.hd{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 7
 .hd h1{font-size:46px;line-height:1.05;letter-spacing:-.035em;font-weight:700;margin:0;text-align:left;text-wrap:balance;overflow-wrap:anywhere}
 .hd[data-len="long"] h1{font-size:30px;line-height:1.14;letter-spacing:-.022em;font-weight:600}
 .hd-r{display:grid;gap:10px;padding-top:6px;min-width:0}
-.intro{margin:0;font-size:20px;line-height:1.42;font-weight:500;letter-spacing:-.005em;text-wrap:pretty}
-/* a main description of a paragraph or more (the renderer sets data-intro above 220 characters) steps down to body size, so a long one does not turn the header into a page of its own */
-.hd[data-intro="long"] .intro{font-size:15px;line-height:1.55;font-weight:400;letter-spacing:0}
+.intro{margin:0;color:var(--fg);font-size:20px;line-height:1.42;font-weight:500;letter-spacing:-.005em;text-wrap:pretty}
+/* a main description of a paragraph or more (the renderer sets data-intro above 220 characters) steps down to 17px, so a long one does not turn the header into a page of its own; it keeps weight 500 and the ink colour and stays 2px above the 15px sub description, so the two levels never read as one block of text */
+.hd[data-intro="long"] .intro{font-size:17px;line-height:1.5;letter-spacing:-.003em}
 .subintro{margin:0;font-size:15px;line-height:1.55;color:var(--muted);text-wrap:pretty}
 .intro:empty,.subintro:empty{display:none}
 /* a long main description gives its column more room: 40/60 instead of 50/50; the media query keeps the one-column rule below 901px from being out-ranked */

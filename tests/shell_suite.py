@@ -1601,21 +1601,28 @@ def sc_title(e):
 
     def facts_ok(pg, tag, want_services, want_facts):
         st = facts_state(pg)
-        exp = (1 if want_services else 0) + (1 if want_facts.get("region") or want_facts.get("azs") else 0)
+        exp = (1 if want_services else 0) + (1 if want_facts.get("region") else 0) + (1 if want_facts.get("azs") else 0)
         check(len(st) == exp, f"{tag}: {len(st)} fact(s) shown, expected {exp}: {st}")
         check(count(pg, ".hd-f") == (1 if exp else 0), f"{tag}: the facts line is {'missing' if exp else 'shown with nothing to show'}")
+
+        def href(i):
+            return ev(pg, "document.querySelectorAll('.hd-f li')[%d].querySelector('use').getAttribute('href')" % i)
         k = 0
         if want_services:
             check(st[0]["bold"] == [str(want_services)] and "AWS service" in st[0]["text"], f"{tag}: the services fact reads {st[0]['text']!r}, expected {want_services}")
-            check(ev(pg, "document.querySelectorAll('.hd-f li')[0].querySelector('use').getAttribute('href')") == "#h-group-aws-cloud", f"{tag}: the services fact has no AWS Cloud icon")
+            check(href(0) == "#h-group-aws-cloud", f"{tag}: the services fact has no AWS Cloud icon")
             k = 1
-        if want_facts.get("region") or want_facts.get("azs"):
+        if want_facts.get("region"):
             f = st[k]
-            check(ev(pg, "document.querySelectorAll('.hd-f li')[%d].querySelector('use').getAttribute('href')" % k) == "#h-group-region", f"{tag}: the region fact has no Region icon")
-            if want_facts.get("region"):
-                check(want_facts["region"] in f["bold"], f"{tag}: the region is not shown: {f}")
-            if want_facts.get("azs"):
-                check(str(want_facts["azs"]) in f["bold"] and "Availability Zone" in f["label"], f"{tag}: the AZ count is not shown: {f}")
+            check(href(k) == "#h-group-region", f"{tag}: the region fact has no Region icon")
+            check(f["bold"] == [want_facts["region"]] and "Availability" not in f["label"], f"{tag}: the region is not its own item: {f}")
+            k += 1
+        if want_facts.get("azs"):
+            f = st[k]
+            word = "Zone" if want_facts["azs"] == 1 else "Zones"
+            check(href(k) == "#h-group-virtual-private-cloud-vpc", f"{tag}: the AZ fact has no VPC group icon")
+            check(f["bold"] == [str(want_facts["azs"])] and f"Availability {word}" in f["label"] and (want_facts.get("region") or "\0") not in f["label"], f"{tag}: the AZ fact is not its own item: {f}")
+            check(count(pg, ".hd-f li:last-child .az-l") == 1 and count(pg, ".hd-f li:last-child .az-s") == 1, f"{tag}: the AZ item lacks its full or short label")
         for f in st:
             check(f["sym"] and f["w"] >= 17, f"{tag}: a fact icon is missing or tiny: {f}")
 
@@ -1694,6 +1701,24 @@ def sc_title(e):
     check("1 AWS service" in norm(txt(pg, ".hd-f")) and "services" not in norm(txt(pg, ".hd-f")), f"{e.spec['name']}: an override of 1 does not read '1 AWS service'")
     facts_ok(pg, f"{e.spec['name']} services override only", 1, {})
     pg.context.close()
+
+    # the two description levels: the main description is always the upper level, short or long, wide or phone
+    long_intro = "The e-commerce sample runs a storefront, checkout and fulfilment on AWS: customers reach it through Route 53 and CloudFront, an Application Load Balancer sends traffic to containers on Fargate, orders land in Aurora, payments arrive by webhook, events flow to an analytics lake, and a Bedrock agent answers assistant questions. The paragraph is long on purpose, to show that the main description keeps its own level above the muted one."
+    check(len(long_intro) > 220, "the injected main description is not over 220 characters")
+    sub_text = "A stand-in sub description of the e-commerce sample."
+    levels = {}
+    for name, intro in (("short", "A storefront on AWS."), ("long", long_intro)):
+        url = render_mut(e, lambda s, t=intro: s.update(intro=t, subintro=sub_text), "levels-" + name).as_uri()
+        for w, h, gap in ((1440, 900, 2), (390, 800, 1.5)):
+            tag = f"{e.spec['name']} {name} intro {w}x{h}"
+            pg = e.open(w, h, url=url)
+            st = ev(pg, """()=>{const g=id=>{const c=getComputedStyle(document.querySelector(id));return {size:parseFloat(c.fontSize),weight:c.fontWeight,color:c.color}};return {main:g('#intro'),sub:g('#subintro')}}""")
+            levels[f"{name} {w}"] = st
+            check(st["main"]["size"] >= st["sub"]["size"] + gap, f"{tag}: the main description ({st['main']['size']}px) is not {gap}px above the sub ({st['sub']['size']}px)")
+            check(st["main"]["weight"] == "500", f"{tag}: the main description has weight {st['main']['weight']}")
+            check(st["main"]["color"] != st["sub"]["color"], f"{tag}: the main description has the muted colour {st['main']['color']}")
+            pg.context.close()
+    print(f"  description levels: {levels}", flush=True)
 
     # 320 wide: no sideways scroll with the default page
     pg = e.open(320, 700)

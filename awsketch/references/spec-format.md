@@ -38,10 +38,10 @@ The page opens with the title at the left, the `intro` (larger) and the `subintr
 
 | Part | Rule |
 |---|---|
-| Title size | Steps down above 44 characters; an `intro` above 220 characters is set at body size |
+| Title size | Steps down above 44 characters; an `intro` above 220 characters is set smaller (17px) but stays above the `subintro` in size, weight and colour |
 | Column split | Wide screen: title and description columns are 50/50; an `intro` above 220 characters makes it 40/60. The description fills its column. No `intro` and no `subintro`: one column |
 | Services fact | Derived unless `facts.services` is given: the number of distinct AWS services the icons of the nodes (and of a group that carries a service icon, such as an ECS or EKS cluster) stand for, shown with the AWS Cloud icon. Not counted: `group` icons (AWS Cloud, Region, VPC, subnet, account, Auto Scaling group and the like, from the icon index `kind`), generic actors (the `general-icons` category: user, users, server, internet). A `service` icon is its own service; a `res-` resource icon belongs to the service whose name begins its name (an S3 bucket and S3 Vectors are one service, Amazon Simple Storage Service), a VPC feature to Amazon Virtual Private Cloud, else to its first two name words. Each service counts once |
-| Region and zones fact | From `facts` only, shown with the Region group icon (the icon set has no Availability Zone icon). Never infer them from boxes in the drawing, and never guess them: take them from the source documents |
+| Region and zones facts | Two separate items, region then zones, from `facts` only; the region shows with the Region group icon and the zones with the VPC group icon (the icon set has no Availability Zone icon). Either shows alone when the other is absent. Never infer them from boxes in the drawing, and never guess them: take them from the source documents |
 | No `facts` | Only the services fact shows; with no service icon and no `facts` there is no facts line |
 
 `facts` takes `region` (non-empty string), `azs` (positive whole number) and `services` (positive whole number, optional); any other key is an error. `services` replaces the derived services count, for a drawing whose icons count wrong (an icon named unlike its service, or a service the drawing does not show); take it from the source documents, never infer it. `--check` warns when it differs from the derived count, naming both numbers, so the override is confirmed as intended.

@@ -227,10 +227,10 @@ def route(spec):
 FACT_KEYS = ("region", "azs", "services")
 # A title longer than this many characters gets the smaller heading size (the shell reads data-len).
 LONG_TITLE = 44
-# A main description longer than this many characters is set at body size instead of the large size.
+# A main description longer than this many characters is set at the smaller main size instead of the large size.
 LONG_INTRO = 220
-# Icon of the services fact and of the region fact: the AWS Cloud group icon and the Region group icon (the icon set has no Availability Zone icon).
-SERVICES_ICON, REGION_ICON = "group-aws-cloud", "group-region"
+# Icons of the services, region and Availability Zones facts: the AWS Cloud group icon, the Region group icon and the VPC group icon (the icon set has no Availability Zone icon).
+SERVICES_ICON, REGION_ICON, AZ_ICON = "group-aws-cloud", "group-region", "group-virtual-private-cloud-vpc"
 # Resource icons whose names do not start with their service's name in the icon index (the VPC features are named "Amazon VPC ..." while the service is "Amazon Virtual Private Cloud").
 SERVICE_ALIAS = {"Amazon VPC": "Amazon Virtual Private Cloud"}
 
@@ -944,14 +944,11 @@ def build_facts(spec, index):
     n = facts.get("services") or service_count(spec, index)
     if n and SERVICES_ICON in index:
         items.append((SERVICES_ICON, f"<b>{n}</b> AWS {'service' if n == 1 else 'services'}"))
-    parts = []
-    if facts.get("region"):
-        parts.append(f"<b>{escape(facts['region'].strip())}</b>")
-    if facts.get("azs"):
-        # the phone shows the short label so the two facts stay on one row; the full words stay in the page for a screen reader
-        parts.append(f'<b>{facts["azs"]}</b> <span class="az-l">Availability {"Zone" if facts["azs"] == 1 else "Zones"}</span><span class="az-s" aria-hidden="true">{"AZ" if facts["azs"] == 1 else "AZs"}</span>')
-    if parts and REGION_ICON in index:
-        items.append((REGION_ICON, ", ".join(parts)))
+    if facts.get("region") and REGION_ICON in index:
+        items.append((REGION_ICON, f"<b>{escape(facts['region'].strip())}</b>"))
+    if facts.get("azs") and AZ_ICON in index:
+        # the phone shows the short label so the facts stay on one row; the full words stay in the page for a screen reader
+        items.append((AZ_ICON, f'<b>{facts["azs"]}</b> <span class="az-l">Availability {"Zone" if facts["azs"] == 1 else "Zones"}</span><span class="az-s" aria-hidden="true">{"AZ" if facts["azs"] == 1 else "AZs"}</span>'))
     if not items:
         return ""
     lis = "".join(f'<li><svg class="ic" aria-hidden="true"><use href="#h-{icon}"/></svg><span>{text}</span></li>' for icon, text in items)
