@@ -9,6 +9,27 @@ code_ref: "d06b20c"
 
 # awsketch - Introduction
 
+## Callout Group: AWSketch Enhancement
+
+Temporary. This table is a routing aid to the shell rework elements and not a source; read the element it points at before acting on it.
+
+Delete this section when the roadmap shows AK-P30, AK-P25, AK-P31 and AK-P32 all complete.
+
+Opened 2026-11-30. The labels are scoped to this group, follow the owner's three-stage plan of the shell rework on branch `rework/shell`, and are not pack identifiers.
+
+| Label | Covers | Where |
+|---|---|---|
+| `stage1` | Page frame and player | roadmap AK-P18 to AK-P23, AK-P26 |
+| `stage2` | Content and identity | hallucination AK-D63; roadmap AK-P27, AK-P24, AK-P29, AK-P28 |
+| `stage3.1` | Scrubber as flow segments | roadmap AK-P30; hallucination AK-D81 |
+| `stage3.2` | Animation board round | roadmap AK-P25; hallucination AK-D69 |
+| `stage3.3` | Animation build | roadmap AK-P25 |
+| `stage3.4` | Examples and README refresh | roadmap AK-P31 |
+| `stage3.5` | Independent branch review | roadmap AK-P32 |
+| `stage3.6` | First-visit hint question | hallucination AK-D62 |
+
+- roadmap is `awsketch.roadmap.md`, hallucination is `awsketch.hallucination.md`, both beside this file.
+
 ## Scope
 
 Build `awsketch`, an Agent Skill that produces interactive single-page AWS deployment diagrams from any architecture description, without the agent hand-writing SVG each time.
