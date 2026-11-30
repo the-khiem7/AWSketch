@@ -4,7 +4,7 @@ pack: "awsketch"
 document: "hallucination"
 status: "active"
 updated: "2026-12-01"
-code_ref: "9ba542f"
+code_ref: "c5652d4"
 ---
 
 # awsketch - Decisions and Open Questions
@@ -103,6 +103,7 @@ code_ref: "9ba542f"
 | AK-D92 | Panels follow rules; the agent picks a balanced grid or a title rail per panel | decided | AK-D74, AK-D77, AK-D85, AK-D86 |
 | AK-D93 | A panel lead only when its paragraph is written first | decided; built | AK-D92, AK-Q18 |
 | AK-D94 | The beside list followed scrolls the viewer did not make and pressed another flow | lesson | AK-D65, AK-D88 |
+| AK-D95 | The phone header is bounded by its description cut, not by 30 percent of the screen | decided; built | AK-D78, AK-D90 |
 
 ## Closed decisions
 
@@ -780,5 +781,13 @@ Closes AK-Q18.
 - Fix: the spy follows a scroll only when it starts within one second of the viewer's hand on the list (wheel, touch, press including the scrollbar, key); bringing an item into view clears that mark, so a press on a step chip in the list is not taken for reading on. The suite marks its scripted list scrolls with a wheel event and checks that a scroll with no hand leaves the walk alone. Three replays of the failing sequence after the fix pressed the right flow every time, against one to five wrong presses per replay before.
 - Breaks if ignored: any scroll of the list the viewer did not make (a resize, a long smooth scroll) can move the walk and press another flow by itself [agent].
 - Rejected: a longer fixed window after our own scroll (a resize scroll has no start of ours to time from) [agent]; skipping the spy while the list sits where we scrolled it (a mid-scroll stall still runs it) [agent].
+
+### AK-D95: The phone header is bounded by its description cut, not by 30 percent of the screen
+
+- Decision: on a phone the description shows at most four lines and the sub description at most two, each cut with an ellipsis and opened in full by a tap; the header may then pass 30 percent of the screen, and that share is checked only when neither description is cut. Owner, 2026-12-01.
+- Why: the owner reviewed the cut and tap on the Atlantic page and found the behaviour good [user]; with a four-line description, a sub description and facts the header reaches 247px of 800 (30.9 percent), and no layout keeps all of that text and the facts under 30 percent [agent].
+- Breaks if ignored: the suite fails on a header the owner accepted, or the descriptions are shortened further on a phone to meet the share.
+- Rejected: tighter phone spacing to pull this header under 30 percent (a longer spec passes it again) [agent]; a fixed 33 percent when a sub description and facts are present (an arbitrary number in place of the real bound) [agent]; a one-line sub description with a more button (hides content behind a new control) [agent]; shortening the Atlantic text only (fixes one spec) [agent].
+- Code: `c5652d4` (suite check).
 
 ## Open questions
