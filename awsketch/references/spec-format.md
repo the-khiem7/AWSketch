@@ -7,7 +7,9 @@ A spec is one JSON object. Coordinates are SVG user units on the canvas; `x`, `y
 | Field | Type | Default | Meaning |
 |---|---|---|---|
 | `title` | string | `AWS diagram` | Page title and heading |
-| `intro` | string | empty | One paragraph under the heading |
+| `intro` | string | empty | Main description, at the right of the title (see Header) |
+| `subintro` | string | empty | Muted sub description under the main one; without it the right column holds `intro` alone. Write the two as separate texts; the renderer never splits `intro` |
+| `facts` | object | none | `{"region": "ap-southeast-1", "azs": 2}`: the region name and the number of Availability Zones for the facts line (see Header) |
 | `canvas` | `{w, h}` | `{1480, 830}` | Size of the drawing |
 | `hint` | string | tap hint | Line under the drawing |
 | `flows` | list | empty | As many as the picture needs; order gives the chip and badge letters (A, B, C, ... AA) |
@@ -23,6 +25,26 @@ A spec is one JSON object. Coordinates are SVG user units on the canvas; `x`, `y
 | `panels` | list | empty | Panels of explanation under or beside the drawing, each composed from elements; see Panels |
 
 `sections` is gone: a spec that still carries it fails validation with an error that asks for it to be re-crafted into panels.
+
+## Header
+
+The page opens with the title at the left, the `intro` (larger) and the `subintro` (muted) at the right, and one facts line under the title. All of it comes from `title`, `intro`, `subintro`, `facts` and the drawing.
+
+```json
+{"title": "E-commerce platform on AWS",
+ "intro": "Customers reach a Fargate-based commerce platform through Route 53, CloudFront and an Application Load Balancer.",
+ "subintro": "Payments arrive by webhook, data flows to Aurora and an analytics lake, and a Bedrock agent answers assistant questions.",
+ "facts": {"region": "ap-southeast-1", "azs": 2}}
+```
+
+| Part | Rule |
+|---|---|
+| Title size | Steps down above 44 characters; an `intro` above 220 characters is set at body size |
+| Services fact | Derived, no spec field: the number of distinct AWS services the icons of the nodes (and of a group that carries a service icon, such as an ECS or EKS cluster) stand for, shown with the AWS Cloud icon. Not counted: `group` icons (AWS Cloud, Region, VPC, subnet, account, Auto Scaling group and the like, from the icon index `kind`), generic actors (the `general-icons` category: user, users, server, internet). A `service` icon is its own service; a `res-` resource icon belongs to the service whose name begins its name (an S3 bucket and S3 Vectors are one service, Amazon Simple Storage Service), a VPC feature to Amazon Virtual Private Cloud, else to its first two name words. Each service counts once |
+| Region and zones fact | From `facts` only, shown with the Region group icon (the icon set has no Availability Zone icon). Never infer them from boxes in the drawing, and never guess them: take them from the source documents |
+| No `facts` | Only the services fact shows; with no service icon and no `facts` there is no facts line |
+
+`facts` takes `region` (non-empty string) and `azs` (positive whole number); any other key is an error.
 
 ## flows
 
@@ -168,9 +190,9 @@ An item of a `list`, `steps` or `facts` element in a beside panel may carry `ste
 
 ## Validation
 
-Errors stop the render and exit 1: unreadable or malformed JSON, unknown icon or group type, duplicate id, unknown flow id, a flow id that is not a CSS identifier, a segment that is not horizontal or vertical, a connector without exactly two points, two node hit boxes that overlap, a node past the canvas, an edge `from` or `to` that is not a node or pool id, a spec that still carries `sections`, a panel without a title or elements, a duplicate panel id, an unknown presentation, an unknown element type, an element missing a required text, an unknown element icon, an item `step` that is not an arrow label of the spec or that sits outside a beside panel.
+Errors stop the render and exit 1: unreadable or malformed JSON, unknown icon or group type, duplicate id, unknown flow id, a flow id that is not a CSS identifier, a segment that is not horizontal or vertical, a connector without exactly two points, two node hit boxes that overlap, a node past the canvas, an edge `from` or `to` that is not a node or pool id, a spec that still carries `sections`, a `title`, `intro` or `subintro` that is not a string, a `facts` that is not an object, a `facts` region that is empty or not a string, a `facts` azs that is not a positive whole number, an unknown `facts` key, a panel without a title or elements, a duplicate panel id, an unknown presentation, an unknown element type, an element missing a required text, an unknown element icon, an item `step` that is not an arrow label of the spec or that sits outside a beside panel.
 
-Warnings print and the page is still written: a flow without a caption, no panels, no panel titled `Architecture explained`, a group title and subtitle wider than the group (7 units per title character, 6.5 per subtitle character, plus the icon offset; the layout checks use the measured 6.4 and 5.6), a label wider than 7 units per character at the node width, a subline wider than 6.2 units per character, an icon wider than its node, a pool line wider than the pool, an edge end more than 8 units from every node, pool and group edge, a clickable box without a three-part `detail`, an en or em dash in any text; and layout warnings: a straight arrow that cannot sit centred at both ends, an end that misses the icon, two arrows side by side less than 8 apart, an arrow through a group title, a label over a node's icon or text, a label on a group border or over a group title, a label on the line of any arrow, a badge more than 2 units off its own arrow, a hub that joins three or more nodes but sits more than 80 units off their middle.
+Warnings print and the page is still written: a `subintro` with no `intro`, a flow without a caption, no panels, no panel titled `Architecture explained`, a group title and subtitle wider than the group (7 units per title character, 6.5 per subtitle character, plus the icon offset; the layout checks use the measured 6.4 and 5.6), a label wider than 7 units per character at the node width, a subline wider than 6.2 units per character, an icon wider than its node, a pool line wider than the pool, an edge end more than 8 units from every node, pool and group edge, a clickable box without a three-part `detail`, an en or em dash in any text; and layout warnings: a straight arrow that cannot sit centred at both ends, an end that misses the icon, two arrows side by side less than 8 apart, an arrow through a group title, a label over a node's icon or text, a label on a group border or over a group title, a label on the line of any arrow, a badge more than 2 units off its own arrow, a hub that joins three or more nodes but sits more than 80 units off their middle.
 
 Each flow label and badge belongs to the nearest segment of its flow in the spec points, and moves across with that segment when the renderer shifts the arrow onto a port: up or down for a horizontal segment, left or right for a vertical one. Hovering a node keeps the labels and badges of its arrows, and a highlighted arrow shows its label in a box.
 

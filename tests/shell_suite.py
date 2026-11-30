@@ -1362,18 +1362,99 @@ def head_state(pg):
       return {ht:h.top,hb:h.bottom,ct:c.top,y:scrollY,max:document.documentElement.scrollHeight-innerHeight,cls:document.body.className}}""")
 
 
+def head_state(pg):
+    return ev(pg, """()=>{const h=document.querySelector('header').getBoundingClientRect(),c=document.querySelector('#chipbar').getBoundingClientRect();
+      return {ht:h.top,hb:h.bottom,ct:c.top,y:scrollY,max:document.documentElement.scrollHeight-innerHeight,cls:document.body.className}}""")
+
+
+# computed border widths and colours of the four sides of an element: a box has no edge on one side only
+SIDES = "s=>{const c=getComputedStyle(document.querySelector(s));return ['Top','Right','Bottom','Left'].map(k=>[c['border'+k+'Width'],c['border'+k+'Color']])}"
+
+
+def no_one_sided(pg, sels, tag):
+    for sel in sels:
+        if not count(pg, sel):
+            continue
+        sides = ev(pg, SIDES, sel)
+        widths = {x[0] for x in sides}
+        check(widths == {"0px"} or (len(widths) == 1 and len({x[1] for x in sides}) == 1), f"{tag}: {sel} has a one-sided edge: {sides}")
+
+
+def no_upper(pg, root, tag):
+    bad = ev(pg, "r=>[...document.querySelector(r).querySelectorAll('*')].concat([document.querySelector(r)]).filter(x=>getComputedStyle(x).textTransform!=='none').map(x=>x.tagName+'.'+x.className)", root)
+    check(not bad, f"{tag}: upper-cased or transformed text in {root}: {bad[:3]}")
+
+
+def render_mut(e, mutate, tag):
+    """Render the spec with a change into .temp/suite/<spec>/<tag>.html and return its path."""
+    spec = spec_json(e)
+    mutate(spec)
+    d = SUITE / e.spec["name"]
+    d.mkdir(parents=True, exist_ok=True)
+    j, h = d / f"{tag}.json", d / f"{tag}.html"
+    j.write_text(json.dumps(spec), encoding="utf-8")
+    r = subprocess.run(["uv", "run", str(RENDER), str(j), "-o", str(h)], capture_output=True, text=True, encoding="utf-8", errors="replace")
+    check(r.returncode == 0, f"render of the {tag} variant failed: {r.stderr[:300]!r}")
+    return h
+
+
 def sc_header(e):
-    want = norm(json.loads(e.spec["json"].read_text(encoding="utf-8")).get("intro", ""))
+    spec = spec_json(e)
+    want = norm(spec.get("intro", ""))
+    want_sub = norm(spec.get("subintro", ""))
     for w, h in ((1440, 900), (390, 800)):
         tag = f"{e.spec['name']} {w}x{h}"
         pg = e.open(w, h)
-        check(want and norm(txt(pg, "#intro")) == want, f"{tag}: the intro is not in the header under the title: {norm(txt(pg, '#intro'))[:60]!r}")
-        check(ev(pg, "document.querySelector('#intro').parentElement.tagName") == "HEADER", f"{tag}: #intro is not in the header")
-        r1, ri = rect(pg, "header h1"), rect(pg, "#intro")
-        check(ri["t"] >= r1["b"] - 0.5 and ri["l"] >= 0 and ri["r"] <= w + 0.5, f"{tag}: the intro is not under the title: {r1} {ri}")
+        check(want and norm(txt(pg, "#intro")) == want, f"{tag}: the main description is not the spec intro: {norm(txt(pg, '#intro'))[:60]!r}")
+        check(norm(txt(pg, "#subintro")) == want_sub, f"{tag}: the sub description is not the spec subintro: {norm(txt(pg, '#subintro'))[:60]!r}")
+        check(ev(pg, "document.querySelector('#intro').closest('header')!==null&&document.querySelector('#subintro').closest('header')!==null"), f"{tag}: a description is not in the header")
+        r1, ri, rl, rr = rect(pg, "header h1"), rect(pg, "#intro"), rect(pg, ".hd-l"), rect(pg, ".hd-r")
+        if w >= 1100:
+            # open columns: the title is left, the description right, a wide gap between and no element in it
+            check(r1["r"] <= ri["l"] - 40 and abs(r1["t"] - ri["t"]) < 40, f"{tag}: the title is not left of the description: {r1} {ri}")
+            gx, gy = (rl["r"] + rr["l"]) / 2, ri["t"] + 6
+            check(rr["l"] - rl["r"] >= 40, f"{tag}: the gap between the columns is under 40px: {rl} {rr}")
+            between = ev(pg, "([x,y])=>document.elementsFromPoint(x,y).map(e=>e.tagName)", [gx, gy])
+            check(set(between) <= {"HEADER", "MAIN", "BODY", "HTML"}, f"{tag}: an element sits between title and description: {between}")
+            plain = ev(pg, "()=>['header','.hd-l','.hd-r'].map(s=>{const c=getComputedStyle(document.querySelector(s));return [c.borderTopWidth,c.borderLeftWidth,c.boxShadow,c.backgroundColor,c.backgroundImage]})")
+            check(all(x[0] == "0px" and x[1] == "0px" and x[2] == "none" and x[4] == "none" for x in plain), f"{tag}: the header or a column has a border, shadow or image: {plain}")
+        else:
+            check(ri["t"] >= r1["b"] - 0.5 and ri["l"] >= 0 and ri["r"] <= w + 0.5, f"{tag}: the description is not under the title: {r1} {ri}")
+            if count(pg, ".hd-f"):
+                check(rect(pg, ".hd-f")["t"] >= rr["b"] - 0.5, f"{tag}: the facts are not under the description: {rr} {rect(pg, '.hd-f')}")
         check(want[:40] not in norm(txt(pg, "#cap")) and ev(pg, "document.querySelector('#bar').contains(document.querySelector('#intro'))") is False, f"{tag}: the intro is in the player")
         check(norm(txt(pg, "#cap")) == "All flows", f"{tag}: the player with no step holds {norm(txt(pg, '#cap'))!r}")
         no_hscroll(pg, f"{tag} header")
+        # the caption has no coloured bar and no room kept for one, with and without a pressed flow; no box of the header or the player has a one-sided edge
+        cap = ev(pg, "()=>{const c=getComputedStyle(document.querySelector('#cap'));return [c.borderLeftWidth,c.paddingLeft]}")
+        check(cap == ["0px", "0px"], f"{tag}: the caption keeps a left bar or padding: {cap}")
+        fid = flow_ids(pg)[0]
+        press_chip(pg, fid)
+        cap = ev(pg, "()=>{const c=getComputedStyle(document.querySelector('#cap'));return [c.borderLeftWidth,c.paddingLeft]}")
+        check(cap == ["0px", "0px"], f"{tag}: the caption of a pressed flow keeps a left bar or padding: {cap}")
+        no_one_sided(pg, ["#cap", "#bar", "header", ".hd-f li", ".hd-f .ic", ".hd-r", ".hd-l"], tag)
+        no_upper(pg, "header", tag)
+        press_chip(pg, "")
+        if w < 700:
+            hh = rect(pg, "header")["h"]
+            check(hh <= 0.30 * h, f"{tag}: the header is {hh:.0f}px, over 30 percent of {h}")
+            # a description that is cut at its lines is a button that opens and closes; one that fits is plain text
+            for sel in ("#intro", "#subintro"):
+                if not norm(txt(pg, sel)):
+                    continue
+                cut = ev(pg, "s=>{const x=document.querySelector(s);return x.scrollHeight>x.clientHeight+1}", sel)
+                role = attr(pg, sel, "role")
+                check((role == "button") == cut, f"{tag}: {sel} is cut={cut} but role={role}")
+                if cut:
+                    pg.locator(sel).click()
+                    check(attr(pg, sel, "aria-expanded") == "true" and ev(pg, "s=>{const x=document.querySelector(s);return x.scrollHeight<=x.clientHeight+1}", sel), f"{tag}: a tap does not open {sel}")
+                    pg.locator(sel).focus()
+                    pg.keyboard.press("Enter")
+                    check(attr(pg, sel, "aria-expanded") == "false", f"{tag}: Enter does not close {sel}")
+                    pg.locator(sel).focus()
+                    pg.keyboard.press(" ")
+                    check(attr(pg, sel, "aria-expanded") == "true", f"{tag}: Space does not open {sel}")
+                    pg.locator(sel).click()
         s0 = head_state(pg)
         check(s0["ht"] >= -0.5 and s0["hb"] > 0 and "hh" not in s0["cls"].split(), f"{tag}: header not shown at the top: {s0}")
         if s0["max"] < 400:
@@ -1393,11 +1474,121 @@ def sc_header(e):
             pg.mouse.wheel(0, -5000)
             s3 = until(lambda: head_state(pg), lambda v: v["y"] == 0 and v["ht"] > -1, f"{tag}: back at the top")
             check(s3["hb"] > 20 and "hh" not in s3["cls"].split(), f"{tag}: header not shown at the top again: {s3}")
-            check(ev(pg, "(()=>{const i=document.querySelector('#intro');return i.scrollHeight<=i.clientHeight+1&&getComputedStyle(i).webkitLineClamp==='none'})()"), f"{tag}: the intro is cut at the top of the page")
-        # Fit: the header and so the intro are not shown
+            check(abs(ev(pg, "parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hh'))") - rect(pg, "header")["h"]) < 1, f"{tag}: --hh is not the header height")
+            if w >= 700:
+                check(ev(pg, "(()=>{const i=document.querySelector('#intro');return i.scrollHeight<=i.clientHeight+1&&getComputedStyle(i).webkitLineClamp==='none'})()"), f"{tag}: the intro is cut at the top of the page")
+        # Fit: the header is not displayed
         pg.locator("#fitbtn").click()
         check(ev(pg, "getComputedStyle(document.querySelector('header')).display") == "none", f"{tag}: header shown in Fit")
         pg.context.close()
+
+
+def sc_title(e):
+    """The header's title and facts: step-down of a long title, the derived services count, the facts from the spec, Night icons, narrow screens."""
+    sys.path.insert(0, str(RENDER.parent))
+    import render as rr
+    spec = spec_json(e)
+    index = rr.load_index()
+    n_services = rr.service_count(spec, index)
+    facts = spec.get("facts") or {}
+    if e.spec["name"] == "ecommerce":
+        check(n_services == 28, f"the e-commerce drawing should count 28 services, the renderer counted {n_services}")
+    long_title = "Order, payment and fulfilment platform for a regional e-commerce marketplace on AWS."
+    check(len(long_title) == 84, "the injected title is not 84 characters")
+    both = {"region": "ap-southeast-1", "azs": 2}
+
+    def facts_state(pg):
+        return ev(pg, """()=>[...document.querySelectorAll('.hd-f li')].map(li=>{const u=li.querySelector('use'),sym=u&&document.querySelector(u.getAttribute('href')),r=li.querySelector('.ic').getBoundingClientRect(),cs=getComputedStyle(li.querySelector('.ic'));
+          return {text:li.innerText.replace(/\\s+/g,' ').trim(),bold:[...li.querySelectorAll('b')].map(b=>b.textContent),sym:!!sym&&sym.childElementCount>0,w:r.width,bg:cs.backgroundColor,pad:cs.paddingLeft,label:li.textContent}})""")
+
+    def facts_ok(pg, tag, want_services, want_facts):
+        st = facts_state(pg)
+        exp = (1 if want_services else 0) + (1 if want_facts.get("region") or want_facts.get("azs") else 0)
+        check(len(st) == exp, f"{tag}: {len(st)} fact(s) shown, expected {exp}: {st}")
+        check(count(pg, ".hd-f") == (1 if exp else 0), f"{tag}: the facts line is {'missing' if exp else 'shown with nothing to show'}")
+        k = 0
+        if want_services:
+            check(st[0]["bold"] == [str(want_services)] and "AWS service" in st[0]["text"], f"{tag}: the services fact reads {st[0]['text']!r}, expected {want_services}")
+            check(ev(pg, "document.querySelectorAll('.hd-f li')[0].querySelector('use').getAttribute('href')") == "#h-group-aws-cloud", f"{tag}: the services fact has no AWS Cloud icon")
+            k = 1
+        if want_facts.get("region") or want_facts.get("azs"):
+            f = st[k]
+            check(ev(pg, "document.querySelectorAll('.hd-f li')[%d].querySelector('use').getAttribute('href')" % k) == "#h-group-region", f"{tag}: the region fact has no Region icon")
+            if want_facts.get("region"):
+                check(want_facts["region"] in f["bold"], f"{tag}: the region is not shown: {f}")
+            if want_facts.get("azs"):
+                check(str(want_facts["azs"]) in f["bold"] and "Availability Zone" in f["label"], f"{tag}: the AZ count is not shown: {f}")
+        for f in st:
+            check(f["sym"] and f["w"] >= 17, f"{tag}: a fact icon is missing or tiny: {f}")
+
+    # default page: the derived count, and region and zones only where the spec gives them
+    pg = e.open(1440, 900)
+    facts_ok(pg, f"{e.spec['name']} default", n_services, facts)
+    short_size = ev(pg, "parseFloat(getComputedStyle(document.querySelector('header h1')).fontSize)")
+    check(ev(pg, "document.querySelector('header').dataset.len") == ("long" if len(spec.get("title", "")) > 44 else "short"), "data-len does not follow the title length")
+    no_upper(pg, "header", "title")
+    # Night: every fact icon sits on a white tile, so the dark AWS Cloud tile reads on the dark page
+    if count(pg, ".hd-f"):
+        light_bg = {f["bg"] for f in facts_state(pg)}
+        check("rgb(255, 255, 255)" not in light_bg, f"the light page already shows the white tile: {light_bg}")
+        pg.locator("#neon").click()
+        pg.wait_for_timeout(200)
+        night = facts_state(pg)
+        check(all(f["bg"] == "rgb(255, 255, 255)" and f["pad"] != "0px" for f in night), f"a Night fact icon is not on a white tile: {night}")
+        text_rgb = ev(pg, "getComputedStyle(document.querySelector('.hd-f b')).color")
+        check(text_rgb != "rgb(22, 32, 43)", f"the Night facts keep the light-page ink: {text_rgb}")
+    pg.context.close()
+
+    # a long title (84 characters) with the region and zones: smaller type, no overflow, no overlap with the description
+    url = render_mut(e, lambda s: s.update(title=long_title, facts=both), "long").as_uri()
+    for w, h in ((1440, 900), (1100, 800), (390, 800), (320, 700)):
+        tag = f"{e.spec['name']} long {w}x{h}"
+        pg = e.open(w, h, url=url)
+        check(ev(pg, "document.querySelector('header').dataset.len") == "long", f"{tag}: the long title is not marked long")
+        size = ev(pg, "parseFloat(getComputedStyle(document.querySelector('header h1')).fontSize)")
+        if w >= 1100:
+            check(size < short_size, f"{tag}: the long title ({size}px) does not step down from the short one ({short_size}px)")
+        h1, hd, ri = rect(pg, "header h1"), rect(pg, "header"), rect(pg, "#intro")
+        check(ev(pg, "(()=>{const t=document.querySelector('header h1');return t.scrollWidth<=t.clientWidth+1})()"), f"{tag}: the title overflows its box")
+        check(h1["l"] >= -0.5 and h1["r"] <= w + 0.5 and h1["r"] <= hd["r"] + 0.5, f"{tag}: the title leaves the screen: {h1}")
+        if w >= 1100 and norm(txt(pg, "#intro")):
+            check(h1["r"] <= ri["l"] - 40, f"{tag}: the title runs into the description: {h1} {ri}")
+        no_hscroll(pg, tag)
+        facts_ok(pg, tag, n_services, both)
+        if w == 390:
+            print(f"  {tag}: header {hd['h']:.0f}px = {hd['h'] / h * 100:.1f}% of {h}", flush=True)
+            check(hd["h"] <= 0.33 * h, f"{tag}: the long-title header with facts is {hd['h']:.0f}px, over 33 percent")
+        pg.context.close()
+
+    # one fact only: services without facts, then nothing to show at all
+    url = render_mut(e, lambda s: s.pop("facts", None), "nofacts").as_uri()
+    pg = e.open(1440, 900, url=url)
+    facts_ok(pg, f"{e.spec['name']} no facts", n_services, {})
+    pg.context.close()
+
+    def bare(s):
+        s.pop("facts", None)
+        for n in s.get("nodes", []):
+            n["icon"] = "res-users"
+        for g in s.get("groups", []):
+            g.pop("icon", None)
+            if g.get("type") in ("eks", "ecs"):
+                g["type"] = "services"
+    url = render_mut(e, bare, "bare").as_uri()
+    for w, h in ((1440, 900), (390, 800)):
+        pg = e.open(w, h, url=url)
+        check(count(pg, ".hd-f") == 0 and count(pg, ".hd-f li") == 0, f"{e.spec['name']} bare {w}: a facts line shows although there is nothing to show")
+        no_hscroll(pg, f"bare {w}")
+        pg.context.close()
+    url = render_mut(e, lambda s: (bare(s), s.update(facts={"azs": 3})), "azsonly").as_uri()
+    pg = e.open(1440, 900, url=url)
+    facts_ok(pg, f"{e.spec['name']} azs only", 0, {"azs": 3})
+    pg.context.close()
+
+    # 320 wide: no sideways scroll with the default page
+    pg = e.open(320, 700)
+    no_hscroll(pg, f"{e.spec['name']} 320")
+    pg.context.close()
 
 
 def sc_keys(e):
@@ -1767,7 +1958,7 @@ def neutral_state(pg):
     return ev(pg, """()=>{const q=s=>[...document.querySelectorAll(s)];
       return {arrows:q('path.flow').map(p=>getComputedStyle(p).stroke),badges:q('.badge .bg').map(c=>getComputedStyle(c).fill),labels:q('.flabel').map(t=>getComputedStyle(t).fill),
         marks:q('marker path[class]').map(m=>getComputedStyle(m).fill),
-        chips:q('.chip[data-f]').map(c=>getComputedStyle(c).borderTopColor),ticks:q('#ticks .tk').map(t=>getComputedStyle(t).backgroundColor),cap:getComputedStyle(document.querySelector('#cap')).borderLeftColor}}""")
+        chips:q('.chip[data-f]').map(c=>getComputedStyle(c).borderTopColor),ticks:q('#ticks .tk').map(t=>getComputedStyle(t).backgroundColor)}}""")
 
 
 def sc_neutral(e):
@@ -1793,7 +1984,7 @@ def sc_neutral(e):
         tag = "night" if night else "light"
         for k in ("arrows", "badges", "labels", "marks"):
             check(on[k] and all(c == grey for c in on[k]), f"{tag}: Neutral left a {k[:-1]} coloured: {sorted(set(on[k]))}")
-        for k in ("chips", "ticks", "cap"):
+        for k in ("chips", "ticks"):
             check(on[k] == off[k], f"{tag}: Neutral changed the {k}: {on[k]} vs {off[k]}")
         # a download taken with Neutral on is neutral
         name, data = export(pg, "svg")
@@ -1983,6 +2174,18 @@ def sc_check(e):
     check(rc == 1 and "type must be one of" in err, f"unknown element type not refused: {rc} {err[:200]!r}")
     rc, err = run_check(e, lambda s: s.__setitem__("panels", [{"title": "A", "elements": [{"type": "list", "items": [{"text": "x", "icon": "no-such-icon"}]}]}]))
     check(rc == 1 and "unknown icon" in err, f"unknown icon not refused: {rc} {err[:200]!r}")
+    # the header's optional fields: facts is an object with a non-empty region and a positive whole azs and no other key; intro and subintro are strings
+    for bad, word in (({"region": ""}, "region"), ({"region": 5}, "region"), ({"azs": 0}, "azs"), ({"azs": 2.5}, "azs"), ({"azs": True}, "azs"), ({"azs": "2"}, "azs"),
+                      ({"region": "ap-southeast-1", "zone": 1}, "unknown key"), ("ap-southeast-1", "object"), ([], "object")):
+        rc, err = run_check(e, lambda s, b=bad: s.__setitem__("facts", b))
+        check(rc == 1 and word in err, f"--check did not reject facts {bad!r}: {rc} {err[:200]!r}")
+    for good in ({"region": "ap-southeast-1", "azs": 2}, {"azs": 3}, {"region": "eu-west-1"}, {}):
+        rc, err = run_check(e, lambda s, g=good: s.__setitem__("facts", g))
+        check(rc == 0, f"--check refused facts {good!r}: {rc} {err[:200]!r}")
+    rc, err = run_check(e, lambda s: s.__setitem__("subintro", 5))
+    check(rc == 1 and "subintro" in err, f"--check did not reject a numeric subintro: {rc} {err[:200]!r}")
+    rc, err = run_check(e, lambda s: (s.pop("intro", None), s.__setitem__("subintro", "Only a sub description.")))
+    check(rc == 0 and "subintro without intro" in err, f"a subintro without intro is not warned about: {rc} {err[:200]!r}")
     rc, err = run_check(e, lambda s: None)
     check(rc == 0, f"the unchanged spec fails --check: {rc} {err[:200]!r}")
 
@@ -2384,7 +2587,7 @@ def sc_footer(e):
 SCENARIOS = [
     ("chips", sc_chips), ("labels", sc_labels), ("walk", sc_walk), ("hover", sc_hover), ("card", sc_card), ("pause", sc_pause),
     ("night", sc_night), ("neutral", sc_neutral), ("download", sc_download), ("icons", sc_icons), ("fit", sc_fit), ("plain", sc_plain), ("phone", sc_phone), ("phonelist", sc_phonelist),
-    ("width", sc_width), ("counter", sc_counter), ("ticks", sc_ticks), ("header", sc_header), ("keys", sc_keys),
+    ("width", sc_width), ("counter", sc_counter), ("ticks", sc_ticks), ("header", sc_header), ("title", sc_title), ("keys", sc_keys),
     ("errors", sc_errors),
     ("panels", sc_panels), ("captions", sc_captions), ("check", sc_check), ("phonepanels", sc_phonepanels),
     ("beside", sc_beside), ("phonebeside", sc_phonebeside), ("records", sc_records), ("footer", sc_footer),

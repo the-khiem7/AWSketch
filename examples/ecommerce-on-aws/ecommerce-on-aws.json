@@ -1,6 +1,8 @@
 {
  "title": "E-commerce platform on AWS",
- "intro": "Customers reach a Fargate-based commerce platform through Route 53, CloudFront and an Application Load Balancer; payments arrive by webhook, data flows to Aurora and an analytics lake, and a Bedrock agent answers assistant questions.",
+ "intro": "Customers reach a Fargate-based commerce platform through Route 53, CloudFront and an Application Load Balancer.",
+ "subintro": "Payments arrive by webhook, data flows to Aurora and an analytics lake, and a Bedrock agent answers assistant questions.",
+ "facts": {"azs": 2},
  "canvas": {
   "w": 1620,
   "h": 1290

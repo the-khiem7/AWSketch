@@ -223,9 +223,63 @@ def route(spec):
     return paths, warns
 
 
+# Keys of the optional `facts` object; both describe the deployment and are never read off the drawing.
+FACT_KEYS = ("region", "azs")
+# A title longer than this many characters gets the smaller heading size (the shell reads data-len).
+LONG_TITLE = 44
+# A main description longer than this many characters is set at body size instead of the large size.
+LONG_INTRO = 220
+# Icon of the services fact and of the region fact: the AWS Cloud group icon and the Region group icon (the icon set has no Availability Zone icon).
+SERVICES_ICON, REGION_ICON = "group-aws-cloud", "group-region"
+# Resource icons whose names do not start with their service's name in the icon index (the VPC features are named "Amazon VPC ..." while the service is "Amazon Virtual Private Cloud").
+SERVICE_ALIAS = {"Amazon VPC": "Amazon Virtual Private Cloud"}
+
+
+def service_key(icon, index):
+    """Name of the AWS service an icon stands for, or None for an icon that is no service.
+
+    A `group` icon is a boundary (AWS Cloud, Region, VPC, subnet, account, Auto Scaling group ...) and an icon of the `general-icons` category is a generic actor (user, server, internet): neither counts. A `service` icon is its own service. A `resource` icon belongs to the longest service whose name begins its name (an S3 bucket and S3 Vectors are both Amazon Simple Storage Service), else to the alias of its first two words, else to its first two words."""
+    e = index.get(icon)
+    if not e or e["kind"] == "group" or e["category"] == "general-icons":
+        return None
+    if e["kind"] == "service":
+        return e["name"]
+    names = [v["name"] for v in index.values() if v["kind"] == "service" and e["name"].startswith(v["name"] + " ")]
+    if names:
+        return max(names, key=len)
+    head = " ".join(e["name"].split()[:2])
+    return SERVICE_ALIAS.get(head, head)
+
+
+def service_count(spec, index):
+    """Number of distinct AWS services the drawing's icons stand for: the icons of the nodes and of the groups that carry a service icon (an ECS or EKS cluster box), each service once however many icons or nodes show it."""
+    icons = [n.get("icon") for n in spec.get("nodes", [])]
+    icons += [g.get("icon", GROUP_STYLES[g["type"]][4]) for g in spec.get("groups", []) if g.get("type") in GROUP_STYLES]
+    return len({k for k in (service_key(i, index) for i in icons if i) if k})
+
+
+def validate_facts(facts):
+    """Errors of the `facts` object: region a non-empty string, azs a positive integer, no other key."""
+    if not isinstance(facts, dict):
+        return ["facts: must be an object such as {\"region\": \"ap-southeast-1\", \"azs\": 2}"]
+    errs = [f"facts: unknown key {k!r}; the keys are {', '.join(FACT_KEYS)}" for k in facts if k not in FACT_KEYS]
+    if "region" in facts and (not isinstance(facts["region"], str) or not facts["region"].strip()):
+        errs.append("facts: 'region' must be a non-empty string such as 'ap-southeast-1'")
+    if "azs" in facts and (isinstance(facts["azs"], bool) or not isinstance(facts["azs"], int) or facts["azs"] < 1):
+        errs.append("facts: 'azs' must be a positive whole number")
+    return errs
+
+
 def validate(spec, index):
     errors, warns = [], []
     canvas = spec["canvas"]
+    for key in ("title", "intro", "subintro"):
+        if key in spec and not isinstance(spec[key], str):
+            errors.append(f"{key}: must be a string")
+    if "facts" in spec:
+        errors += validate_facts(spec["facts"])
+    if spec.get("subintro") and not spec.get("intro"):
+        warns.append("subintro without intro: the muted sub description would stand alone; write the intro first")
     flows = {}
     for f in spec.get("flows", []):
         if not FLOW_ID.match(f.get("id", "")):
@@ -318,7 +372,8 @@ def validate(spec, index):
     panel_errors, panel_warns = validate_panels(spec, index)
     errors += panel_errors
     warns += panel_warns
-    texts = [spec.get("title", ""), spec.get("intro", ""), spec.get("hint", "")]
+    texts = [spec.get("title", ""), spec.get("intro", ""), spec.get("subintro", ""), spec.get("hint", "")]
+    texts += [spec["facts"]["region"]] if isinstance(spec.get("facts"), dict) and isinstance(spec["facts"].get("region"), str) else []
     texts += [t for e in spec.get("nodes", []) + spec.get("pools", []) for t in e.get("detail", [])]
     texts += [n.get("label", "") for n in spec.get("nodes", [])] + [t["text"] for t in spec.get("labels", []) + spec.get("texts", [])]
     texts += [f.get(k, "") for f in spec.get("flows", []) for k in ("label", "lead", "caption")]
@@ -871,6 +926,30 @@ def flow_caption(f):
     return escape(lead_text({"lead": f.get("lead", ""), "text": f.get("caption", "")}), quote=True)
 
 
+def build_facts(spec, index):
+    """The facts line under the title as HTML, with the hidden sprite of its icons; empty when there is nothing to show.
+
+    Services come from the drawing (service_count); region and Availability Zones come only from the spec's `facts`. Each fact is an icon, a numeral or name in bold, and a label."""
+    facts = spec.get("facts") or {}
+    items = []
+    n = service_count(spec, index)
+    if n and SERVICES_ICON in index:
+        items.append((SERVICES_ICON, f"<b>{n}</b> AWS {'service' if n == 1 else 'services'}"))
+    parts = []
+    if facts.get("region"):
+        parts.append(f"<b>{escape(facts['region'].strip())}</b>")
+    if facts.get("azs"):
+        # the phone shows the short label so the two facts stay on one row; the full words stay in the page for a screen reader
+        parts.append(f'<b>{facts["azs"]}</b> <span class="az-l">Availability {"Zone" if facts["azs"] == 1 else "Zones"}</span><span class="az-s" aria-hidden="true">{"AZ" if facts["azs"] == 1 else "AZs"}</span>')
+    if parts and REGION_ICON in index:
+        items.append((REGION_ICON, ", ".join(parts)))
+    if not items:
+        return ""
+    lis = "".join(f'<li><svg class="ic" aria-hidden="true"><use href="#h-{icon}"/></svg><span>{text}</span></li>' for icon, text in items)
+    sprite = '<svg aria-hidden="true" style="display:none"><defs>' + "".join(symbol_for(icon, index, "h") for icon, _ in items) + "</defs></svg>"
+    return f'<ul class="hd-f" aria-label="Facts">{lis}</ul>{sprite}'
+
+
 def render(spec, index):
     flow_vars, flow_rules = flow_css(spec)
     detail = {e["id"]: e["detail"] for e in spec.get("pools", []) + spec.get("nodes", []) if e.get("detail") and e.get("clickable", True)}
@@ -882,6 +961,11 @@ def render(spec, index):
     slots = {
         "title": escape(spec.get("title", "AWS diagram")),
         "intro": escape(spec.get("intro", "")),
+        "subintro": escape(spec.get("subintro", "")),
+        "headlen": "long" if len(spec.get("title", "AWS diagram")) > LONG_TITLE else "short",
+        "introlen": "long" if len(spec.get("intro", "")) > LONG_INTRO else "short",
+        "headsolo":"" if spec.get("intro") or spec.get("subintro") else " solo",
+        "facts": build_facts(spec, index),
         "flow_vars": flow_vars,
         "flow_rules": flow_rules,
         "chips": chips,

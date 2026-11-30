@@ -166,11 +166,38 @@ body.fit .stage.has-bs{display:contents}
 /* the underline draws from the left on hover and focus: a one-pixel gradient whose width grows */
 .sf-ul{background:linear-gradient(currentColor,currentColor) 0 100%/0 1px no-repeat;transition:background-size .25s ease}
 .sf-gh:hover .sf-ul,.sf-gh:focus-visible .sf-ul{background-size:100% 1px}
-/* == Header == title and overview intro. The header is sticky and the script hides it while the page scrolls down (body.hh) and shows it again only when the page is back at its top. It has no fixed descendants, so its transform cannot become a containing block for anything; it must stay that way. --hh is its height as the script reports it (0 in Fit, where it is not displayed), and the chip bar sticks below it. */
-header{position:sticky;top:0;z-index:26;margin-inline:-16px;padding:10px 16px 8px;background:var(--bg);transition:transform .2s ease}
-header h1{font-size:24px;margin:0;font-weight:700;letter-spacing:-.01em;text-wrap:balance;text-align:center}
-.intro{max-width:min(100%,960px);margin:6px auto 0;font-size:14px;line-height:1.45;color:var(--muted);text-align:center;text-wrap:pretty}
-.intro:empty{display:none}
+/* == Header == open columns: the title (and the facts line) at the left, the main description and the muted sub description at the right, with only a wide gap between them - no rule, panel or card. The title steps down in size above 44 characters (data-len, set by the renderer). The header is sticky and the script hides it while the page scrolls down (body.hh) and shows it again only when the page is back at its top. It has no fixed descendants, so its transform cannot become a containing block for anything; it must stay that way. --hh is its height as the script reports it (0 in Fit, where it is not displayed), and the chip bar sticks below it. Below 900px the header is one column in the order title, description, facts; the phone block at the end of the file compacts it. */
+header{position:sticky;top:0;z-index:26;margin-inline:-16px;padding:22px 16px 10px;background:var(--bg);transition:transform .2s ease}
+header.hd{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:0 72px;align-items:start}
+.hd-l{display:grid;gap:16px;align-content:start;min-width:0}
+.hd h1{font-size:46px;line-height:1.05;letter-spacing:-.035em;font-weight:700;margin:0;text-align:left;text-wrap:balance;overflow-wrap:anywhere}
+.hd[data-len="long"] h1{font-size:30px;line-height:1.14;letter-spacing:-.022em;font-weight:600}
+.hd-r{display:grid;gap:10px;padding-top:6px;max-width:64ch;min-width:0}
+.intro{margin:0;font-size:20px;line-height:1.42;font-weight:500;letter-spacing:-.005em;text-wrap:pretty}
+/* a main description of a paragraph or more (the renderer sets data-intro above 220 characters) steps down to body size, so a long one does not turn the header into a page of its own */
+.hd[data-intro="long"] .intro{font-size:15px;line-height:1.55;font-weight:400;letter-spacing:0}
+.subintro{margin:0;font-size:15px;line-height:1.55;color:var(--muted);text-wrap:pretty}
+.intro:empty,.subintro:empty{display:none}
+header.hd.solo{grid-template-columns:minmax(0,1fr)}
+.hd.solo .hd-r{display:none}
+/* the facts line: icon, numeral and label in plain text; the icons are the AWS group icons, which are dark or teal tiles, so a thin ring keeps the dark one apart from the page */
+.hd-f{display:flex;flex-wrap:wrap;gap:6px 22px;list-style:none;margin:0;padding:0;font-size:14px;color:var(--muted)}
+.hd-f li{display:flex;align-items:center;gap:8px;min-width:0;white-space:nowrap}
+.hd-f .ic{width:22px;height:22px;flex:0 0 auto;border-radius:4px;box-shadow:0 0 0 1px color-mix(in srgb,var(--fg) 22%,transparent)}
+.hd-f b{font:500 15px var(--mono);color:var(--fg)}
+.az-s{display:none}
+/* on a dark page the AWS Cloud tile (dark slate) would sink into the background, so each icon sits on a white tile like the panel icons in Night; the ring is dropped because the tile is the edge */
+:root[data-theme="dark"] .hd-f .ic{background:#fff;padding:2px;box-sizing:border-box;box-shadow:none}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .hd-f .ic{background:#fff;padding:2px;box-sizing:border-box;box-shadow:none}}
+@media (max-width:900px){
+  header.hd{grid-template-columns:minmax(0,1fr);gap:14px}
+  /* the left column dissolves so the title, the description and the facts line become rows of one grid, in that order */
+  .hd-l{display:contents}
+  .hd-r{order:2;padding-top:0;max-width:none}
+  .hd-f{order:3}
+  .hd h1{font-size:36px}
+  .hd[data-len="long"] h1{font-size:26px}
+}
 body.hh header{transform:translateY(-100%);pointer-events:none}
 body.hh{--hh:0px}
 
@@ -194,7 +221,7 @@ body.hh{--hh:0px}
 .chip[aria-pressed="true"]{background:var(--c);color:#fff}
 #f-all[aria-pressed="true"]{color:var(--bg)}
 /* == Player: caption, transport buttons, scrubber, control icons (.ic) == .tool and .media are shared with the chip bar tools; .tools .tool (0,2,0) overrides .tool by specificity, the phone .media tie needs the later position. */
-#cap{margin:0;min-width:0;font-size:14px;line-height:1.35;border-left:4px solid var(--c,var(--line));padding:2px 0 2px 10px}
+#cap{margin:0;min-width:0;font-size:14px;line-height:1.35;padding:2px 0}
 .stepl{display:flex}
 .tool{min-height:32px;min-width:32px;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:var(--r-s);padding:0 12px;
   font:500 14px var(--sans);cursor:pointer;flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;gap:6px}
@@ -396,7 +423,25 @@ body.fit .sheet>svg{min-width:0;max-width:none}
 /* phone: the player floats at the bottom (caption row, then Back / scrubber / Next), the chip row is one flow button with its list under it, service card floating above the player */
 @media (max-width:700px){
   .wrap{padding-inline:12px;gap:12px;padding-bottom:calc(var(--dh,200px) + 28px)}
-  header{margin-inline:-12px;padding-inline:12px}
+  /* header: compact column of title, description and facts; the description shows four lines and the sub description two, each opening on a tap (the script marks one as a button only when it is cut), so the header stays within 30 percent of an 800px screen */
+  header{margin-inline:-12px;padding:10px 12px 8px}
+  header.hd{gap:8px}
+  .hd h1{font-size:28px;line-height:1.1;letter-spacing:-.025em}
+  .hd[data-len="long"] h1{font-size:21px;line-height:1.15}
+  .hd .intro,.hd[data-intro="long"] .intro{font-size:15px;line-height:1.4;font-weight:500}
+  .intro,.subintro{display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden}
+  .intro{-webkit-line-clamp:4}
+  .subintro{font-size:13px;line-height:1.45;-webkit-line-clamp:2}
+  .intro.open,.subintro.open{display:block;overflow:visible}
+  .intro[role="button"],.subintro[role="button"]{cursor:pointer}
+  .intro:focus-visible,.subintro:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+  .hd-f{font-size:13px;gap:4px 16px}
+  .hd-f li{white-space:normal;gap:6px}
+  .hd-f b{font-size:13.5px}
+  .hd-f .ic{width:18px;height:18px}
+  /* the short label shows and the full one stays for a screen reader (the clip pattern of .sr) */
+  .az-s{display:inline}
+  .az-l{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
   /* the steps wrapper stays display:contents so the caption, Back and Next are cells of this grid */
   #bar{left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));width:auto;margin:0;z-index:30;grid-template-columns:36px minmax(0,1fr) 36px;align-items:center;gap:6px;padding:8px;
     background:color-mix(in srgb,var(--card) 94%,transparent)}
@@ -503,9 +548,15 @@ SOFTWARE.
 <symbol id="i-download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></symbol>
 <symbol id="i-droplet-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18.715 13.186C18.29 11.858 17.384 10.607 16 9.5c-2-1.6-3.5-4-4-6.5a10.7 10.7 0 0 1-.884 2.586"/><path d="m2 2 20 20"/><path d="M8.795 8.797A11 11 0 0 1 8 9.5C6 11.1 5 13 5 15a7 7 0 0 0 13.222 3.208"/></symbol></svg>
 <main class="wrap">
-  <header>
-    <h1>E-commerce platform on AWS</h1>
-    <p class="intro" id="intro">Customers reach a Fargate-based commerce platform through Route 53, CloudFront and an Application Load Balancer; payments arrive by webhook, data flows to Aurora and an analytics lake, and a Bedrock agent answers assistant questions.</p>
+  <header class="hd" data-len="short" data-intro="short">
+    <div class="hd-l">
+      <h1>E-commerce platform on AWS</h1>
+      <ul class="hd-f" aria-label="Facts"><li><svg class="ic" aria-hidden="true"><use href="#h-group-aws-cloud"/></svg><span><b>28</b> AWS services</span></li><li><svg class="ic" aria-hidden="true"><use href="#h-group-region"/></svg><span><b>2</b> <span class="az-l">Availability Zones</span><span class="az-s" aria-hidden="true">AZs</span></span></li></ul><svg aria-hidden="true" style="display:none"><defs><symbol id="h-group-aws-cloud" viewBox="0 0 40 40"><g stroke="none" stroke-width="1" fill="none" fill-rule="evenodd"><rect fill="#242F3E" x="0" y="0" width="40" height="40"></rect><path d="M28.993,27.9952689 L11.487,27.9762689 C9.121,27.9742689 7.154,26.1292689 7.012,23.7752689 C7.004,23.6522689 7,23.5262689 7,23.3972689 C7,20.2992689 9.091,19.2872689 10.337,18.9592689 C10.577,18.8962689 10.735,18.6662689 10.707,18.4192689 C10.676,18.1492689 10.659,17.8752689 10.659,17.5962689 C10.659,15.1322689 12.308,12.4822689 14.415,11.5632689 C15.359,11.1502689 16.232,10.9862689 17.023,10.9862689 C19.276,10.9862689 20.867,12.3152689 21.561,13.0332689 C22.329,13.8262689 22.927,14.8382689 23.34,16.0422689 C23.4,16.2192689 23.555,16.3472689 23.74,16.3742689 C23.918,16.4012689 24.109,16.3232689 24.219,16.1712689 C24.807,15.3502689 25.766,14.9822689 26.659,15.2392689 C27.782,15.5602689 28.516,16.7272689 28.62,18.3072689 C28.578,18.5762689 28.759,18.8292689 29.027,18.8772689 C30.222,19.0892689 33,19.9572689 33,23.4402689 C33,27.5892689 29.114,27.9822689 28.993,27.9952689 M29.594,17.9742689 C29.379,16.0672689 28.4,14.6962689 26.934,14.2782689 C25.899,13.9822689 24.811,14.2452689 23.989,14.9502689 C23.553,13.9362689 22.979,13.0602689 22.28,12.3382689 C20.023,10.0052689 16.933,9.37226889 14.014,10.6462689 C11.531,11.7302689 9.659,14.7182689 9.659,17.5962689 C9.659,17.7702689 9.665,17.9432689 9.676,18.1142689 C8.319,18.5732689 6,19.8752689 6,23.3972689 C6,23.5492689 6.004,23.6962689 6.014,23.8382689 C6.188,26.7162689 8.593,28.9732689 11.486,28.9762689 L29.034,28.9932689 C29.084,28.9892689 34,28.5192689 34,23.4402689 C34,19.5022689 31.003,18.3142689 29.594,17.9742689" fill="#FFFFFF"></path></g></symbol><symbol id="h-group-region" viewBox="0 0 40 40"><g stroke="none" stroke-width="1" fill="none" fill-rule="evenodd"><rect fill="#00A4A6" x="0" y="0" width="40" height="40"></rect><path d="M14,20.026 L14,11.026 L29.293,11.026 L25.146,15.172 C24.951,15.368 24.951,15.684 25.146,15.88 L29.293,20.026 L14,20.026 Z M26.207,15.526 L30.854,10.88 C30.996,10.736 31.039,10.522 30.962,10.335 C30.885,10.148 30.702,10.026 30.5,10.026 L14,10.026 L14,8.97 C14.596,8.76 15.026,8.198 15.026,7.531 C15.026,6.687 14.34,6 13.495,6 C12.65,6 11.963,6.687 11.963,7.531 C11.963,8.201 12.398,8.766 13,8.973 L13,33.026 L10,33.026 L10,34.026 L17,34.026 L17,33.026 L14,33.026 L14,21.026 L30.5,21.026 C30.702,21.026 30.885,20.904 30.962,20.717 C31.039,20.53 30.996,20.316 30.854,20.172 L26.207,15.526 Z" fill="#FFFFFF"></path></g></symbol></defs></svg>
+    </div>
+    <div class="hd-r">
+      <p class="intro" id="intro">Customers reach a Fargate-based commerce platform through Route 53, CloudFront and an Application Load Balancer.</p>
+      <p class="subintro" id="subintro">Payments arrive by webhook, data flows to Aurora and an analytics lake, and a Bedrock agent answers assistant questions.</p>
+    </div>
   </header>
 
   <!-- chip bar: flow chips and page tools -->
@@ -1238,7 +1289,7 @@ const D = {
 
   // == Flow selection ==
   // reads: .chip data-f, FLOWS, FIDS, EDGES, phone
-  // writes: flow, walking/hops/h declarations, .chip aria-pressed, body[data-flow], .flow.on, .node.lit, #cap text and --c, #cap aria-expanded; calls overview
+  // writes: flow, walking/hops/h declarations, .chip aria-pressed, body[data-flow], .flow.on, .node.lit, #cap text, #cap aria-expanded; calls overview
   // flow selection and spotlight
   let flow='',walking=false,hops=[],h=0;
   function spot(){
@@ -1254,11 +1305,9 @@ const D = {
     // only the phone caption is a button with aria-expanded
     if(phone.matches)cap.setAttribute('aria-expanded','false');
     if(flow){
-      cap.style.setProperty('--c',`var(--${flow})`);
       cap.innerHTML=FLOWS[FIDS.indexOf(flow)]||''
     }else{
       // the overview intro lives under the page title; with no flow the player names the view and has no step caption
-      cap.style.setProperty('--c','var(--line)');
       cap.textContent='All flows'
     }
   }
@@ -1522,12 +1571,51 @@ const D = {
   phone.addEventListener('change',fit);
 
   // == Header ==
-  // reads: window scroll, header height
-  // writes: --hh on the root element, body.hh (header hidden); calls refit
+  // reads: window scroll, header height, #intro and #subintro (text, clamped height), matchMedia max-width 700px
+  // writes: --hh on the root element, body.hh (header hidden), role, tabindex, aria-expanded and .open of #intro and #subintro; calls refit
   // the header hides while the page scrolls down and returns only at the top of the page, never on a scroll up; the chip bar sticks below it through --hh
-  const head=$('header');
+  const head=$('header'),texts=[$('#intro'),$('#subintro')];
   let lastY=scrollY;
-  new ResizeObserver(()=>document.documentElement.style.setProperty('--hh',head.offsetHeight+'px')).observe(head);
+  // on a phone the descriptions show a few lines; a text that is longer becomes a button that opens the rest, otherwise it is plain text
+  const clip=el=>{
+    // an opened text stays a button so it can close again
+    if(el.classList.contains('open')&&phone.matches)return;
+    const cut=phone.matches&&el.scrollHeight>el.clientHeight+1;
+    if(!cut){
+      el.classList.remove('open');
+      el.removeAttribute('role');
+      el.removeAttribute('tabindex');
+      el.removeAttribute('aria-expanded');
+      return
+    }
+    el.setAttribute('role','button');
+    el.tabIndex=0;
+    el.setAttribute('aria-expanded','false')
+  };
+  const flip=el=>{
+    const open=el.classList.toggle('open');
+    el.setAttribute('aria-expanded',String(open));
+    // closing re-measures: the text may fit after a resize
+    if(!open)clip(el)
+  };
+  const clipAll=()=>texts.forEach(clip);
+  texts.forEach(el=>{
+    el.addEventListener('click',()=>{
+      // only a text that is a button reacts
+      if(el.getAttribute('role')==='button')flip(el)
+    });
+    el.addEventListener('keydown',e=>{
+      // Enter and Space press the button, nothing else
+      if(el.getAttribute('role')!=='button'||(e.key!=='Enter'&&e.key!==' '))return;
+      e.preventDefault();
+      flip(el)
+    })
+  });
+  new ResizeObserver(()=>{
+    document.documentElement.style.setProperty('--hh',head.offsetHeight+'px');
+    clipAll()
+  }).observe(head);
+  phone.addEventListener('change',clipAll);
   window.addEventListener('scroll',()=>{
     const y=scrollY,d=y-lastY;
     // the top of the page always shows the header in full
