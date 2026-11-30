@@ -1595,8 +1595,8 @@ const D = {{detail_map}};
   // writes: .act and aria-pressed on the items and chips, #bs-ttl and #bs-cnt text, #bs-in scroll, the stage --bsw, the divider aria values, body.bs-open and body.bs-drag, #bs-open aria-expanded, storage; sets h and calls paint (through showStep), presses the arrow's flow chip when the arrow is in another flow
   // an item that names a step drives the walk the player owns (flow, hops, h, paint), and paint marks the matching item back, so the list and the player cannot disagree; an item without a step does nothing to the diagram
   const BS=$('#bs');
-  // fromList: the walk was moved by a tap in the list, which is already on screen and needs no scroll; selfT: until this time a scroll of the list is ours, not the viewer's
-  let fromList=false,selfT=0;
+  // fromList: the walk was moved by a tap in the list, which is already on screen and needs no scroll; handT: when the viewer last put a hand on the list (wheel, touch, press, key)
+  let fromList=false,handT=-1e9;
   const stage=$('.stage'),inn=$('#bs-in'),dv=$('#bs-div'),opn=$('#bs-open'),bsx=$('#bs-x'),KEY='awsk-bsw:'+location.pathname,MINW=220;
   // the list sticks 64px from the top, but until the page has scrolled that far it sits where the stage starts (under the header); --bt is where its top is, so its height always ends above the player
   function fitBs(){
@@ -1612,7 +1612,8 @@ const D = {{detail_map}};
     // a hidden list (Fit, a closed phone sheet) has no box to scroll to
     if(!c.height)return;
     if(r.top<c.top||r.bottom>c.bottom){
-      selfT=performance.now()+500;
+      // the scroll that follows is ours, even when a press on a step chip in the list started it
+      handT=-1e9;
       inn.scrollTo({top:inn.scrollTop+r.top-c.top-(c.height-r.height)/2,behavior:'smooth'})
     }
   }
@@ -1673,10 +1674,14 @@ const D = {{detail_map}};
       e.target.click()
     });
     // scrolling the list: when the movement stops, the last item that has passed a line a little below the top of the list is the one being read; the diagram follows it
-    let spyT=0;
+    // viewer: the scroll in progress began within a second of the viewer's hand on the list. Any other scroll of the list (an item brought into view, smooth scrolling that outlasts any fixed window, the list resized under its scroll position when the player or the header changes height) is not the viewer reading on, and following it would press another flow's chip by itself
+    let spyT=0,viewer=false;
+    ['wheel','touchstart','touchmove','pointerdown','keydown'].forEach(n=>inn.addEventListener(n,()=>{
+      handT=performance.now()
+    },{passive:true}));
     function spy(){
-      // a scroll we made ourselves (an item brought into view) is not the viewer reading on
-      if(performance.now()<selfT)return;
+      if(!viewer)return;
+      viewer=false;
       const items=$$('#bs .has-step'),c=inn.getBoundingClientRect(),line=c.top+c.height*.3;
       let k=-1;
       items.forEach((it,i)=>{
@@ -1691,6 +1696,7 @@ const D = {{detail_map}};
       fromList=false
     }
     inn.addEventListener('scroll',()=>{
+      if(performance.now()-handT<1000)viewer=true;
       clearTimeout(spyT);
       spyT=setTimeout(spy,120)
     },{passive:true});

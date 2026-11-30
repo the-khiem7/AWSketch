@@ -2771,17 +2771,22 @@ def sc_beside(e):
     pg.add_style_tag(content=".bs .has-step{padding-top:60px!important;padding-bottom:60px!important}")
     check(ev(pg, "(()=>{const i=document.querySelector('#bs-in');return i.scrollHeight>i.clientHeight+50})()"), "the list does not scroll")
     pg.wait_for_timeout(600)
-    ev(pg, "(()=>{const i=document.querySelector('#bs-in');i.scrollTop=i.scrollHeight})()")
+    # a viewer's scroll starts with a hand on the list; the wheel event stands for it, then the scroll position is set exactly
+    HAND = "document.querySelector('#bs-in').dispatchEvent(new WheelEvent('wheel',{bubbles:true}))"
+    ev(pg, f"(()=>{{{HAND};const i=document.querySelector('#bs-in');i.scrollTop=i.scrollHeight}})()")
     last = steps[-1]
     until(lambda: bs_state(pg), lambda s: s["now"] == last and s["act"] == [last], f"the end of the list to show {last}")
     pg.wait_for_timeout(600)
     mid = steps[len(steps) // 2 - 1] if len(steps) > 3 else steps[0]
-    ev(pg, "s=>{const i=document.querySelector('#bs-in'),it=document.querySelector('.has-step[data-step=\"'+s+'\"]');i.scrollTop+=it.getBoundingClientRect().top-i.getBoundingClientRect().top-10}", mid)
+    ev(pg, "s=>{" + HAND + ";const i=document.querySelector('#bs-in'),it=document.querySelector('.has-step[data-step=\"'+s+'\"]');i.scrollTop+=it.getBoundingClientRect().top-i.getBoundingClientRect().top-10}", mid)
     until(lambda: bs_state(pg), lambda s: s["now"] == mid and s["act"] == [mid], f"a scroll to {mid} to show it")
-    # walking the player brings the marked item into view in the list
-    pg.wait_for_timeout(600)
+    # a scroll of the list with no hand on it (the list resized under its position, a smooth scroll of ours that runs long) never moves the walk: following it pressed another flow's chip by itself
+    pg.wait_for_timeout(1200)
     ev(pg, "document.querySelector('#bs-in').scrollTop=0")
     pg.wait_for_timeout(600)
+    s = bs_state(pg)
+    check(s["now"] == mid and s["act"] == [mid], f"a scroll with no hand on the list moved the walk: {s}")
+    # walking the player brings the marked item into view in the list
     ev(pg, "v=>{const r=document.querySelector('#scrub');r.value=v;r.oninput()}", order.index(last) + 1)
     until(lambda: ev(pg, "(()=>{const r=document.querySelector('.has-step.act').getBoundingClientRect(),c=document.querySelector('#bs-in').getBoundingClientRect();return r.top>=c.top-1&&r.bottom<=c.bottom+1})()"), lambda v: v, "the marked item to scroll into view")
     # Night keeps the cards dark
