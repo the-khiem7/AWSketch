@@ -235,19 +235,20 @@ body.fit::before{display:none}
 .tool[aria-pressed="true"]{border-color:var(--fg);box-shadow:inset 0 0 0 1px var(--fg)}
 .tool:disabled{opacity:.4;cursor:default}
 .chip:focus-visible,#flowbtn:focus-visible,.tool:focus-visible,#scrub:focus-visible,#cap:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-/* the dots sit over the scrubber in a layer that takes no pointer events and adds no height; --tw is the thumb width the dot offsets are computed from */
+/* the track is a layer of flow segments under the range input; the layer takes no pointer events and adds no height; --tw is the thumb width the segment offsets are computed from */
 .scrubw{grid-column:1/-1;position:relative;height:14px;--tw:16px}
-/* the thumb is drawn here, not by the browser, so its width is known and the dots can sit under its centre; --q is the thumb position as a fraction of the range */
-#scrub{display:block;width:100%;margin:0;height:14px;-webkit-appearance:none;appearance:none;background:transparent;cursor:pointer;--fill:calc(var(--tw)/2 + var(--q,0)*(100% - var(--tw)))}
-#scrub::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(to right,var(--c,var(--muted)) var(--fill),var(--line) var(--fill))}
+/* the thumb is drawn here, not by the browser, so its width is known and the segments can end under its centre; --q is the thumb position as a fraction of the range. The native track is transparent: the segments are the track. The input sits above the layer so the thumb covers the segments and the input takes every pointer event */
+#scrub{display:block;position:relative;z-index:1;width:100%;margin:0;height:14px;-webkit-appearance:none;appearance:none;background:transparent;cursor:pointer}
+#scrub::-webkit-slider-runnable-track{height:4px;background:transparent}
 #scrub::-webkit-slider-thumb{-webkit-appearance:none;box-sizing:border-box;width:var(--tw);height:var(--tw);margin-top:-6px;border-radius:50%;border:2px solid var(--card);background:var(--c,var(--muted))}
-#scrub::-moz-range-track{height:4px;border-radius:2px;background:var(--line)}
-#scrub::-moz-range-progress{height:4px;border-radius:2px;background:var(--c,var(--muted))}
+#scrub::-moz-range-track,#scrub::-moz-range-progress{height:4px;background:transparent}
 #scrub::-moz-range-thumb{box-sizing:border-box;width:var(--tw);height:var(--tw);border-radius:50%;border:2px solid var(--card);background:var(--c,var(--muted))}
-#ticks{position:absolute;inset:0;pointer-events:none}
-/* a milestone: a 6px dot on the 4px track (the track is centred in the 14px box, so its centre is 7px down); the card-coloured ring keeps it visible on the filled part of the track, which has the same colour */
-.tk{position:absolute;top:4px;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:var(--c);box-shadow:0 0 0 1.5px var(--card);left:calc(var(--tw)/2 + var(--p)*(100% - var(--tw)))}
-/* the step tip: shown above the thumb while the pointer is over the scrubber, it has keyboard focus or it is dragged; it widens for a longer step name such as AB12 of 12, so the clamp keeps 40px, more than half of the widest tip, between its centre and each end of the player */
+#segs{position:absolute;inset:0;z-index:0;pointer-events:none}
+/* a segment is one flow: 4px thin and 4px thick (8px) when it holds the thumb; the part up to the thumb is the full flow colour and the rest a tint of it (--fr is where the thumb is inside the segment). The track is centred in the 14px box, so its centre is 7px down */
+.sg{position:absolute;top:5px;height:4px;border-radius:2px;background:linear-gradient(to right,var(--c) var(--fr),color-mix(in srgb,var(--c) 45%,var(--line)) var(--fr));transition:top .15s,height .15s,border-radius .15s}
+.sg.cur{top:3px;height:8px;border-radius:4px}
+/* a step mark: a 4px dot in the card colour, punched out of the thick segment, centred on it */
+.pd{position:absolute;top:5px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:var(--card);opacity:.9}/* the step tip: shown above the thumb while the pointer is over the scrubber, it has keyboard focus or it is dragged; it widens for a longer step name such as AB12 of 12, so the clamp keeps 40px, more than half of the widest tip, between its centre and each end of the player */
 #stip{position:absolute;bottom:calc(100% + 2px);left:clamp(40px,calc(var(--tw)/2 + var(--q,0)*(100% - var(--tw))),calc(100% - 40px));min-width:52px;transform:translateX(-50%);z-index:3;pointer-events:none;
   background:var(--fg);color:var(--bg);font:500 12px/1.35 var(--sans);font-variant-numeric:tabular-nums;text-align:center;padding:3px 6px;border-radius:var(--r-s);white-space:nowrap;opacity:0;visibility:hidden;transition:opacity .12s}
 #scrub:hover~#stip,#scrub:focus-visible~#stip,#scrub:active~#stip{opacity:1;visibility:visible}
@@ -366,7 +367,7 @@ body.night .flow{filter:drop-shadow(0 0 3px currentColor) drop-shadow(0 0 8px cu
 body.night .flabel{stroke:#070B16}
 body.night .poolbox{fill:transparent}
 
-/* == Neutral == flow arrows, their badges and labels, markers and packets in the plain-arrow grey. After the flow colour rules and the Night rules it overrides: the Night text fill is !important, so the label rule is too and is more specific; the arrow colour (glow) is set inline by the script, so it needs !important. Chips, ticks and the caption are outside the diagram and keep their colours. */
+/* == Neutral == flow arrows, their badges and labels, markers and packets in the plain-arrow grey. After the flow colour rules and the Night rules it overrides: the Night text fill is !important, so the label rule is too and is more specific; the arrow colour (glow) is set inline by the script, so it needs !important. Chips, the scrubber segments and the caption are outside the diagram and keep their colours. */
 body.neutral .flow{color:var(--plain)!important}
 body.neutral path.flow{stroke:var(--plain)}
 body.neutral .pkt,body.neutral marker path,body.neutral .badge .bg{fill:var(--plain)}
@@ -451,6 +452,8 @@ body.fit .sheet>svg{min-width:0;max-width:none}
   #cap.open{display:block;max-height:40vh;overflow:auto}
   .stepl{grid-column:1;grid-row:2}
   .scrubw{grid-column:2;grid-row:2}
+  /* the track is a 44px tap target: the input is taller than its 14px cell and centred on it (the negative margins give the height back), and the segments stay centred in the cell */
+  #scrub{height:44px;margin:-15px 0}
   #nx{grid-column:3;grid-row:2}
   .media{width:36px;height:36px;min-width:36px;min-height:36px}
   .tool .ic{width:18px;height:18px}
@@ -607,7 +610,7 @@ SOFTWARE.
     <div class="scrubw">
       <input id="scrub" type="range" min="0" max="1" value="0" aria-label="Arrow" title="Drag to walk the arrows; far left shows them all">
       <span id="stip" aria-hidden="true">0 / 0</span>
-      <div id="ticks" aria-hidden="true"></div>
+      <div id="segs" aria-hidden="true"></div>
     </div>
     <span id="hop" class="sr" aria-live="polite"></span>
   </div>
@@ -976,7 +979,7 @@ SOFTWARE.
 </main>
 
 <script>
-// Sections, in order: setup, packets, flow selection, flow list, label boxes, neighbourhood hover, timeline, step tip and dots, player width, header, arrow keys, pause, card, phone caption, Night, Neutral, download menu, export picture, export fonts, Fit and zoom, panels, beside panels, Escape and start-up.
+// Sections, in order: setup, packets, flow selection, flow list, label boxes, neighbourhood hover, timeline, step tip and track, player width, header, arrow keys, pause, card, phone caption, Night, Neutral, download menu, export picture, export fonts, Fit and zoom, panels, beside panels, Escape and start-up.
 const D = {
   "customer": [
     "Customer",
@@ -1422,7 +1425,7 @@ const D = {
 
   // == Timeline ==
   // reads: flow, EDGES, hops, h, phone, body.fit, #bar, #bs (open on a phone), #chipbar and .sheet geometry, area (the free area of the sheet)
-  // writes: walking, hops, h, .sheet.walk, .past/.now/.seen/.off, #scrub max/value/--c/aria-valuetext, #pv and #nx disabled, #hop text, packets, page and sheet scroll; calls drawDots, showCount, markStep and fit
+  // writes: walking, hops, h, .sheet.walk, .past/.now/.seen/.off, #scrub max/value/--c/aria-valuetext, #pv and #nx disabled, #hop text, packets, page and sheet scroll; calls showCount (which draws the track), markStep and fit
   // timeline: step 0 is the overview, steps 1..N walk the arrows of the pressed flow (or all of them)
   function overview(){
     walking=false;
@@ -1437,7 +1440,6 @@ const D = {
     pv.disabled=true;
     nx.disabled=!hops.length;
     traffic(EDGES.filter(e=>e.f===flow));
-    drawDots();
     showCount();
     // the caption and the walk length are both settled here; this runs on load, a flow press, All and Escape
     fit()
@@ -1513,26 +1515,54 @@ const D = {
     paint()
   };
 
-  // == Step tip and dots ==
-  // reads: walking, h, hops, #scrub value and max
-  // writes: #stip text, .scrubw --q, #ticks children (one .tk dot per step, --c and --p)
+  // == Step tip and track ==
+  // reads: walking, h, hops, flow, #scrub value, max and width, .scrubw --tw
+  // writes: #stip text, .scrubw --q, #segs children (one .sg segment per flow run with --c and --fr, .cur on the one holding the thumb, and .pd step marks inside a current segment)
   // the live region #hop announces each step and #scrub carries aria-valuetext, so the tip is aria-hidden and is not read twice; it takes no space until the pointer, focus or a drag is on the scrubber
-  const stip=$('#stip'),ticks=$('#ticks');
+  const stip=$('#stip'),segs=$('#segs');
   function showCount(){
     stip.textContent=walking?stepName(hops[h]):'Overview';
     // --q is set on the wrapper because the tip and the scrubber both read it
-    rg.parentElement.style.setProperty('--q',+rg.max?rg.value/rg.max:0)
+    rg.parentElement.style.setProperty('--q',+rg.max?rg.value/rg.max:0);
+    drawSegs()
   }
-  function drawDots(){
-    ticks.replaceChildren();
+  // the track is one segment per flow, as long as the flow's arrows; step v sits at tw/2 + v*p from the left of the input, p being the width of one step. A segment runs from half a step before its first arrow to half a step after its last (the first starts at step 0, the last ends at the last step), so every arrow sits inside its segment and a 3px gap parts neighbours. With a flow pressed the one segment is current and carries a mark per arrow; under All flows only the segment holding the thumb is current, and it shows marks only when a step has 9px or more
+  function drawSegs(){
+    segs.replaceChildren();
+    const N=hops.length,W=rg.clientWidth;
+    // an input with no width (not laid out yet) has nothing to draw against
+    if(!N||!W)return;
+    const tw=parseFloat(getComputedStyle(rg.parentElement).getPropertyValue('--tw'))||16,
+      p=(W-tw)/N,v=+rg.value,gap=3,x=s=>tw/2+s*p,runs=[];
     hops.forEach((e,i)=>{
-      const t=document.createElement('i');
-      t.className='tk';
-      t.style.setProperty('--c',`var(--${e.f})`);
-      t.style.setProperty('--p',(i+1)/hops.length);
-      ticks.append(t)
+      const last=runs[runs.length-1];
+      if(last&&last.f===e.f)last.end=i;
+      else runs.push({f:e.f,start:i,end:i})
+    });
+    runs.forEach((r,k)=>{
+      const a=r.start+1,b=r.end+1,first=k===0,end=k===runs.length-1,
+        xl=x(first?0:a-.5)+(first?0:gap/2),
+        xr=x(end?N:b+.5)-(end?0:gap/2),
+        cur=!!flow||(v>=a&&v<=b),
+        el=document.createElement('i');
+      el.className=cur?'sg cur':'sg';
+      el.dataset.f=r.f;
+      el.style.left=xl+'px';
+      el.style.width=(xr-xl)+'px';
+      el.style.setProperty('--c',`var(--${r.f})`);
+      el.style.setProperty('--fr',Math.max(0,Math.min(1,(x(v)-xl)/(xr-xl)))*100+'%');
+      segs.append(el);
+      if(!cur||!(flow||p>=9))return;
+      for(let i=r.start;i<=r.end;i++){
+        const d=document.createElement('i');
+        d.className='pd';
+        d.style.left=x(i+1)+'px';
+        segs.append(d)
+      }
     })
   }
+  // the input is as wide as the player allows, so a resize, a phone turn or Fit changes the step width and the marks come or go
+  new ResizeObserver(drawSegs).observe(rg);
 
   // == Player width ==
   // reads: cap content, #bar, #pv, #nx and #cap box metrics, phone, window resize, document.fonts
@@ -1779,7 +1809,7 @@ const D = {
   // == Neutral ==
   // reads: body.neutral
   // writes: body.neutral, #neutral aria-pressed
-  // Neutral: the flow arrows, badges and labels of the drawing take the plain-arrow grey; chips, ticks and the caption keep their colours. Not stored: every load starts with it off
+  // Neutral: the flow arrows, badges and labels of the drawing take the plain-arrow grey; chips, the scrubber segments and the caption keep their colours. Not stored: every load starts with it off
   const nu=$('#neutral');
   nu.onclick=()=>{
     const on=!document.body.classList.contains('neutral');

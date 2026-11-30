@@ -1000,7 +1000,8 @@ def sc_phone(e):
     check(pv_["r"] <= sw["l"] + 0.5 and sw["r"] <= nx_["l"] + 0.5, f"row order is not Back, scrubber, Next: {pv_} {sw} {nx_}")
     check(sw["r"] > nx_["l"] - 12 and sw["l"] < pv_["r"] + 12, f"the scrubber does not fill the row between Back and Next: {pv_} {sw} {nx_}")
     check(abs((pv_["t"] + pv_["b"]) / 2 - (nx_["t"] + nx_["b"]) / 2) < 1 and abs((sw["t"] + sw["b"]) / 2 - (pv_["t"] + pv_["b"]) / 2) < 2, "Back, scrubber and Next are not on one row")
-    check(count(pg, "#ticks .tk") >= 1, "dots missing on phone")
+    check(count(pg, "#segs .sg") >= 1, "track segments missing on phone")
+    check(abs(rect(pg, "#scrub")["h"] - 44) < 0.5 and abs(sw["h"] - 14) < 0.5, f"the phone track is not a 44px tap target in a 14px cell: {rect(pg, '#scrub')} {sw}")
     # the --dh space under the page matches the player height
     check(abs(ev(pg, "parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--dh'))") - b["h"]) < 1, "--dh differs from the player height")
     fid = flow_ids(pg)[0]
@@ -1313,48 +1314,151 @@ def sc_counter(e):
     pg.mouse.move(box["l"] + box["w"] * 0.5, box["t"] + box["h"] / 2)
     s = until(lambda: tip_state(pg), lambda v: v["vis"], "phone tip on hover")
     check(s["l"] >= 0 and s["r"] <= 390, f"phone tip outside the viewport: {s}")
-    no_hscroll(pg, "390x800 step tip and dots")
-    check(count(pg, "#ticks .tk") == int(attr(pg, "#scrub", "max")), "phone dots missing")
+    no_hscroll(pg, "390x800 step tip and track")
+    check(count(pg, "#segs .sg") == 1 and count(pg, "#segs .pd") == int(attr(pg, "#scrub", "max")), "phone: a pressed flow is not one segment with a mark per arrow")
 
-def sc_ticks(e):
+
+GAP = 3
+
+
+def segs_state(pg):
+    """The track as drawn: the thumb geometry, every segment (box, thickness, flow, fill) and every step mark."""
+    return ev(pg, """()=>{const s=document.querySelector('#scrub'),b=s.getBoundingClientRect(),w=document.querySelector('.scrubw'),
+      tw=parseFloat(getComputedStyle(w).getPropertyValue('--tw')),max=+s.max,v=+s.value,L=document.querySelector('#segs'),
+      box=e=>{const r=e.getBoundingClientRect();return {l:r.left,r:r.right,t:r.top,b:r.bottom,w:r.width,h:r.height}};
+      return {tw,max,v,l:b.left,w:b.width,h:b.height,wh:w.getBoundingClientRect().height,pe:getComputedStyle(L).pointerEvents,
+        segs:[...L.querySelectorAll('.sg')].map(e=>({...box(e),cur:e.classList.contains('cur'),f:e.dataset.f,fr:e.style.getPropertyValue('--fr'),bg:getComputedStyle(e).backgroundImage,pe:getComputedStyle(e).pointerEvents})),
+        marks:[...L.querySelectorAll('.pd')].map(e=>({...box(e),pe:getComputedStyle(e).pointerEvents}))}}""")
+
+
+def hop_flows(pg):
+    """The flow id of every step of the current walk, in walk order."""
+    return ev(pg, """()=>{const f=document.body.dataset.flow,all=[...document.querySelectorAll('path.flow')].filter(p=>[...p.classList].some(c=>c.startsWith('f-')));
+      return (f?all.filter(p=>p.classList.contains('f-'+f)):all).map(p=>[...p.classList].find(c=>c.startsWith('f-')).slice(2))}""")
+
+
+def runs_of(flows):
+    out = []
+    for i, f in enumerate(flows):
+        if out and out[-1]["f"] == f:
+            out[-1]["n"] += 1
+        else:
+            out.append({"f": f, "s": i, "n": 1})
+    return out
+
+
+def check_segs(pg, tag):
+    """The track against the model: one segment per flow run, laid out in step units, the thick one holding the thumb, marks by the 9px rule."""
+    st = segs_state(pg)
+    flows = hop_flows(pg)
+    runs = runs_of(flows)
+    N = st["max"]
+    check(N == len(flows) and st["w"] > 0, f"{tag}: scrubber max {N}, {len(flows)} arrows, width {st['w']}")
+    check(st["pe"] == "none" and all(s["pe"] == "none" for s in st["segs"]) and all(m["pe"] == "none" for m in st["marks"]), f"{tag}: the track layer takes pointer events")
+    check(len(st["segs"]) == len(runs), f"{tag}: {len(st['segs'])} segments for {len(runs)} flow runs")
+    check([s["f"] for s in st["segs"]] == [r["f"] for r in runs], f"{tag}: segments are not in flow order")
+    p = (st["w"] - st["tw"]) / N
+    for k, (s, r) in enumerate(zip(st["segs"], runs)):
+        first, end = k == 0, k == len(runs) - 1
+        lo, hi = (0 if first else r["s"] + 1 - .5), (N if end else r["s"] + r["n"] + .5)
+        left = st["l"] + st["tw"] / 2 + lo * p + (0 if first else GAP / 2)
+        width = (hi - lo) * p - (0 if first else GAP / 2) - (0 if end else GAP / 2)
+        check(abs(s["l"] - left) < 1 and abs(s["w"] - width) < 1, f"{tag}: segment {r['f']} at {s['l']:.1f} wide {s['w']:.1f}, want {left:.1f} wide {width:.1f}")
+        if 0 < k < len(runs) - 1:
+            # a flow inside the track is exactly as long as its arrows, less the two half gaps
+            check(abs(s["w"] + GAP - r["n"] * p) < 1, f"{tag}: segment {r['f']} is {s['w']:.1f} wide, not {r['n']} steps of {p:.2f}px")
+    gaps = [b["l"] - a["r"] for a, b in zip(st["segs"], st["segs"][1:])]
+    check(all(abs(g - GAP) < 0.5 for g in gaps), f"{tag}: segments are not parted by {GAP}px: {gaps}")
+    pressed_flow = ev(pg, "!!document.body.dataset.flow")
+    cur = [i for i, s in enumerate(st["segs"]) if s["cur"]]
+    if pressed_flow:
+        check(cur == [0], f"{tag}: the pressed flow is not the one thick segment")
+    else:
+        want = [i for i, r in enumerate(runs) if r["s"] + 1 <= st["v"] <= r["s"] + r["n"]]
+        check(cur == want, f"{tag}: thick segments {cur} at step {st['v']}, want {want}")
+    check(all(abs(s["h"] - (8 if s["cur"] else 4)) < 0.5 for s in st["segs"]), f"{tag}: thick segments are not 8px and thin ones not 4px: {[s['h'] for s in st['segs']]}")
+    thumb = st["l"] + st["tw"] / 2 + st["v"] * p
+    for s in st["segs"]:
+        if s["cur"]:
+            check(s["l"] - 1 <= thumb <= s["r"] + 1, f"{tag}: the thumb at {thumb:.1f} is outside the thick segment {s['l']:.1f}-{s['r']:.1f}")
+            check(abs(float(s["fr"].rstrip("%")) / 100 * s["w"] - (min(max(thumb, s["l"]), s["r"]) - s["l"])) < 1, f"{tag}: the full-colour part does not end at the thumb")
+    # step marks: all of a pressed flow; under All only inside the thick segment, and only with 9px or more a step
+    inside = [m for m in st["marks"] for s in st["segs"] if s["cur"] and s["l"] - 1 <= (m["l"] + m["r"]) / 2 <= s["r"] + 1]
+    check(len(inside) == len(st["marks"]), f"{tag}: a step mark lies outside the thick segment")
+    if pressed_flow:
+        want = N
+    elif cur and p >= 9:
+        want = runs[cur[0]]["n"]
+    else:
+        want = 0
+    check(len(st["marks"]) == want, f"{tag}: {len(st['marks'])} step marks, want {want} (p={p:.2f})")
+    if st["marks"]:
+        first_step = 1 if pressed_flow else runs[cur[0]]["s"] + 1
+        for i, m in enumerate(st["marks"]):
+            x = st["l"] + st["tw"] / 2 + (first_step + i) * p
+            check(abs((m["l"] + m["r"]) / 2 - x) < 1.5 and abs(m["w"] - 4) < 0.5 and abs(m["h"] - 4) < 0.5, f"{tag}: mark {i + 1} is not a 4px dot at step {first_step + i}")
+    return st, runs, p
+
+
+def sc_segs(e):
     pg = e.open(1440, 900)
-    check(ev(pg, "getComputedStyle(document.querySelector('#ticks')).pointerEvents") == "none", "ticks layer takes pointer events")
     fids = flow_ids(pg)
-    h0 = rect(pg, "#scrub")["h"]
-    for f in [fids[0], fids[-1], ""]:
+    # All flows: at the overview no segment holds the thumb, and every arrow of every flow is on the track
+    st, runs, p = check_segs(pg, "All overview")
+    check(len(runs) == len(fids) and len(runs) > 1, f"All flows: {len(runs)} segments for {len(fids)} flows")
+    check(abs(st["h"] - 14) < 0.01 and abs(st["wh"] - 14) < 0.01, f"the track changed the scrubber height: {st}")
+    check(not any(s["cur"] for s in st["segs"]) and not st["marks"], "All overview: a segment is thick or a mark shows before the walk starts")
+    # Next advances exactly one arrow, through every flow in order, and the thick segment moves when it crosses a flow boundary
+    N = st["max"]
+    seen = []
+    for k in range(1, N + 1):
+        pg.locator("#nx").click()
+        check(ev(pg, "+document.querySelector('#scrub').value") == k, f"Next did not advance exactly one arrow to step {k}")
+        st, runs, p = check_segs(pg, f"All step {k}")
+        seen.append([i for i, s in enumerate(st["segs"]) if s["cur"]][0])
+    want = [i for i, r in enumerate(runs) for _ in range(r["n"])]
+    check(seen == want, f"the thick segment does not follow the walk through the flows: {seen}")
+    check(len({*seen}) == len(runs), "Next did not reach every flow")
+    # Back across a boundary moves it back; Escape returns to the overview with no thick segment
+    b = runs[1]["s"] + 1
+    pg.locator("#scrub").fill(str(b))
+    st, runs, p = check_segs(pg, "All first arrow of the second flow")
+    pg.locator("#pv").click()
+    st, runs, p = check_segs(pg, "All Back over the boundary")
+    check([i for i, s in enumerate(st["segs"]) if s["cur"]] == [0], "Back over the boundary did not return the thick segment to the first flow")
+    pg.keyboard.press("Escape")
+    st, runs, p = check_segs(pg, "All after Escape")
+    check(not any(s["cur"] for s in st["segs"]), "Escape left a thick segment")
+    # a pressed flow is the track alone: one thick segment with a mark per arrow, at the overview and on a step
+    for f in [fids[0], fids[1], fids[-1]]:
         press_chip(pg, f)
-        n = int(attr(pg, "#scrub", "max"))
-        cols = steps_info(pg)
-        ticks = ev(pg, "[...document.querySelectorAll('#ticks .tk')].map(t=>{const r=t.getBoundingClientRect();return {c:getComputedStyle(t).backgroundColor,x:r.left+r.width/2,pe:getComputedStyle(t).pointerEvents}})")
-        check(len(ticks) == n == len(cols), f"flow {f!r}: {len(ticks)} ticks, {n} steps, {len(cols)} arrows")
-        check(all(t["pe"] == "none" for t in ticks), "a dot takes pointer events")
-        dots = ev(pg, """()=>{const s=document.querySelector('#scrub').getBoundingClientRect(),tw=parseFloat(getComputedStyle(document.querySelector('.scrubw')).getPropertyValue('--tw'));
-          return {tw,dots:[...document.querySelectorAll('#ticks .tk')].map(t=>{const r=t.getBoundingClientRect(),c=getComputedStyle(t);return {w:r.width,h:r.height,round:parseFloat(c.borderTopLeftRadius)>=r.width/2-0.01,cy:r.top+r.height/2-s.top}})}}""")
-        check(all(abs(d["w"] - 6) < 0.5 and abs(d["h"] - 6) < 0.5 and d["round"] and d["w"] < dots["tw"] / 2 for d in dots["dots"]), f"flow {f!r}: dots are not round 6px dots smaller than the thumb: {dots}")
-        check(all(abs(d["cy"] - 7) < 1 for d in dots["dots"]), f"flow {f!r}: dots not centred on the track: {dots}")
-        if not f:
-            check(len(set(cols)) > 1, "All flows: the dots are not coloured per arrow")
-        check([t["c"] for t in ticks] == cols, f"flow {f!r}: tick colours differ from the arrow colours")
-        check(abs(rect(pg, "#scrub")["h"] - h0) < 0.01 and abs(rect(pg, ".scrubw")["h"] - h0) < 0.01, "ticks changed the scrubber height")
-        # an independent range input of the same box, with a continuous value: a click at a tick's x gives the value of that step
-        r = rect(pg, "#scrub")
-        ev(pg, """([l,w,n])=>{const i=document.createElement('input');i.type='range';i.id='probe';i.min=0;i.max=n;i.step='any';i.value=0;
-          i.style.cssText=`position:fixed;left:${l}px;top:20px;width:${w}px;height:14px;margin:0;z-index:99`;document.body.append(i);
-          const st=document.createElement('style');st.id='probe-css';
-          // the shell's own #scrub rules, applied to the probe so it has the same thumb
-          st.textContent=[...document.styleSheets].filter(s=>s.ownerNode.tagName==='STYLE').flatMap(s=>[...s.cssRules]).filter(r=>r.selectorText&&r.selectorText.startsWith('#scrub')).map(r=>r.cssText.replace(/#scrub/g,'#probe')).join(' ');
-          document.head.append(st);i.style.setProperty('--tw',getComputedStyle(document.querySelector('.scrubw')).getPropertyValue('--tw'))}""", [r["l"], r["w"], n])
-        tw = ev(pg, "parseFloat(getComputedStyle(document.querySelector('.scrubw')).getPropertyValue('--tw'))")
-        for k, t in enumerate(ticks, 1):
-            pg.mouse.click(t["x"], 27)
-            v = ev(pg, "+document.querySelector('#probe').value")
-            tol = 2 / (r["w"] - tw) * n + 1e-3
-            check(abs(v - k) <= tol, f"flow {f!r}: tick {k} at x={t['x']:.1f} is not under the thumb of step {k} (probe value {v:.3f}, tolerance {tol:.3f})")
-        ev(pg, "document.querySelector('#probe').remove();document.querySelector('#probe-css').remove()")
-        # first and last tick against the thumb ends: centre is half a thumb in from the edge
-        check(abs(ticks[0]["x"] - (r["l"] + tw / 2 + (r["w"] - tw) / n)) < 2, "first tick x")
-        check(abs(ticks[-1]["x"] - (r["l"] + r["w"] - tw / 2)) < 2, "last tick x")
-        pg.mouse.move(1439, 899)
+        st, runs, p = check_segs(pg, f"flow {f} overview")
+        check(len(st["segs"]) == 1 and len(st["marks"]) == st["max"], f"flow {f}: {len(st['segs'])} segments, {len(st['marks'])} marks for {st['max']} arrows")
+        check(abs(st["segs"][0]["w"] - (st["w"] - st["tw"])) < 1 and abs(st["segs"][0]["l"] - (st["l"] + st["tw"] / 2)) < 1, f"flow {f}: the segment does not span the track")
+        for k in (1, max(1, st["max"] // 2), st["max"]):
+            pg.locator("#scrub").fill(str(k))
+            check_segs(pg, f"flow {f} step {k}")
+    # a click at the x of a step on the track gives that step (the native mapping is untouched)
+    press_chip(pg, "")
+    st = segs_state(pg)
+    p = (st["w"] - st["tw"]) / st["max"]
+    for k in sorted({1, st["max"] // 2, st["max"]}):
+        pg.mouse.click(st["l"] + st["tw"] / 2 + k * p, rect(pg, "#scrub")["t"] + 7)
+        check(ev(pg, "+document.querySelector('#scrub').value") == k, f"a click at the x of step {k} gave another step")
+    pg.mouse.move(1439, 899)
+    pg.context.close()
+    # a phone: the same model at 390 wide; marks follow the 9px rule, a pressed flow shows them all, the track is a 44px tap target
+    pg = e.open(390, 800)
+    st, runs, p = check_segs(pg, "phone All overview")
+    check(abs(st["h"] - 44) < 0.5 and abs(st["wh"] - 14) < 0.5, f"phone: the track is not a 44px tap target in a 14px cell: {st['h']} {st['wh']}")
+    pg.locator("#nx").click()
+    check_segs(pg, "phone All step 1")
+    press_chip(pg, fids[0])
+    st, runs, p = check_segs(pg, "phone flow overview")
+    check(len(st["marks"]) == st["max"], "phone: a pressed flow does not show a mark per arrow")
+    press_chip(pg, "")
+    st = segs_state(pg)
+    print(f"      px per step at 390 wide: {(st['w'] - st['tw']) / st['max']:.2f} ({st['max']} steps over a usable {st['w'] - st['tw']:.0f}px)")
 
 
 def head_state(pg):
@@ -1989,7 +2093,7 @@ def neutral_state(pg):
     return ev(pg, """()=>{const q=s=>[...document.querySelectorAll(s)];
       return {arrows:q('path.flow').map(p=>getComputedStyle(p).stroke),badges:q('.badge .bg').map(c=>getComputedStyle(c).fill),labels:q('.flabel').map(t=>getComputedStyle(t).fill),
         marks:q('marker path[class]').map(m=>getComputedStyle(m).fill),
-        chips:q('.chip[data-f]').map(c=>getComputedStyle(c).borderTopColor),ticks:q('#ticks .tk').map(t=>getComputedStyle(t).backgroundColor)}}""")
+        chips:q('.chip[data-f]').map(c=>getComputedStyle(c).borderTopColor),segs:q('#segs .sg').map(t=>getComputedStyle(t).backgroundImage)}}""")
 
 
 def sc_neutral(e):
@@ -2015,7 +2119,7 @@ def sc_neutral(e):
         tag = "night" if night else "light"
         for k in ("arrows", "badges", "labels", "marks"):
             check(on[k] and all(c == grey for c in on[k]), f"{tag}: Neutral left a {k[:-1]} coloured: {sorted(set(on[k]))}")
-        for k in ("chips", "ticks"):
+        for k in ("chips", "segs"):
             check(on[k] == off[k], f"{tag}: Neutral changed the {k}: {on[k]} vs {off[k]}")
         # a download taken with Neutral on is neutral
         name, data = export(pg, "svg")
@@ -2631,7 +2735,7 @@ def sc_footer(e):
 SCENARIOS = [
     ("chips", sc_chips), ("labels", sc_labels), ("walk", sc_walk), ("hover", sc_hover), ("card", sc_card), ("pause", sc_pause),
     ("night", sc_night), ("neutral", sc_neutral), ("download", sc_download), ("icons", sc_icons), ("fit", sc_fit), ("plain", sc_plain), ("phone", sc_phone), ("phonelist", sc_phonelist),
-    ("width", sc_width), ("counter", sc_counter), ("ticks", sc_ticks), ("header", sc_header), ("title", sc_title), ("keys", sc_keys),
+    ("width", sc_width), ("counter", sc_counter), ("segs", sc_segs), ("header", sc_header), ("title", sc_title), ("keys", sc_keys),
     ("errors", sc_errors),
     ("panels", sc_panels), ("captions", sc_captions), ("check", sc_check), ("phonepanels", sc_phonepanels),
     ("beside", sc_beside), ("phonebeside", sc_phonebeside), ("records", sc_records), ("footer", sc_footer),
