@@ -41,14 +41,16 @@ code_ref: "eb8e6d9"
 | AK-P27 | Step numbers per arrow | AK-P26 | complete |
 | AK-P28 | Diagram title and description design | AK-P26 | complete |
 | AK-P29 | Page footer with logo and repository link | AK-P26 | complete |
-| AK-P30 | Scrubber as one coloured segment per flow | AK-P28 | planned |
-| AK-P25 | UI animations and transitions | AK-P24, AK-P27, AK-P28, AK-P29, AK-P30 | planned |
+| AK-P33 | Header scrolls with the page, column split, hint removed | AK-P28 | planned |
+| AK-P34 | Header AZ icon and panels round 3 on the board, then the build | AK-P24, AK-P28 | planned |
+| AK-P30 | Scrubber as one coloured segment per flow | AK-P28, AK-P33 | planned |
+| AK-P25 | UI animations and transitions | AK-P24, AK-P27, AK-P28, AK-P29, AK-P30, AK-P34 | planned |
 | AK-P31 | Examples and README refresh | AK-P25 | planned |
 | AK-P32 | Independent review of the shell rework branch | AK-P31 | planned |
 
 ## Next action
 
-The header fix is complete (AK-D63, code `e455bb0`). The owner answered the panels questions on 2026-11-29 (AK-D64 to AK-D71); the research of article kinds that sit beside a diagram is in `.temp/panels-research/article-kinds.md` (local, untracked). Next: the coordinator briefs the orchestration plan for AK-P24, AK-P27, AK-P28 and AK-P29 to the owner and dispatches workers only after the owner approves it (AK-D71); the owner approved the plan and settled flow letters (AK-D72) and the board rules (AK-D73); wave 1 is done: step numbers per arrow are built (AK-P27, code `eeb759a`) and the panels round 2 (3 variants), title (5) and footer (5) board pages are published; the owner picked panels variant B (AK-D74), title layout C (AK-D75, presentation open in AK-Q16) and footer C (AK-D76), and named the AI-made tells to avoid (AK-D77); wave 2 is approved; the panels are built in all three presentations (AK-P24) and the footer is built (AK-P29, code `bf3d6da`); the owner picked title round 2 variant A, open columns, with an optional spec `facts` field for region and AZs (AK-D78, closes AK-Q16); the title is built (AK-P28, code `91edbca`) with the player caption bar removed (AK-D79); a `facts.services` override of the derived count is built (AK-D80, code `eb8e6d9`); the owner picked flow segments for the scrubber (AK-D81, closes AK-Q17), built next as AK-P30; then the animations (AK-P25), the examples and README refresh (AK-P31) and an independent review of the branch (AK-P32); then the animations; AK-P25 runs after them; the first-visit hint is taken up after the remaining phases (AK-D62). Unused Lucide symbols for later phases are in `.temp/lucide/sprite.svg`. Work runs through Orca workers on branch `rework/shell` with an annotated `awsk/*` tag at each checkpoint. Still open from before: the `README.md` screenshots and their alt text still show the AK-P9 bar with Play and the phone drawer; the two sample specs carry layout warnings from AK-D28 (warnings for crowded or covered drawing) and could be re-laid; the AWS icon terms text is still unverified (AK-D7, public repo with redistributed icons).
+The header fix is complete (AK-D63, code `e455bb0`). The owner answered the panels questions on 2026-11-29 (AK-D64 to AK-D71); the research of article kinds that sit beside a diagram is in `.temp/panels-research/article-kinds.md` (local, untracked). Next: the coordinator briefs the orchestration plan for AK-P24, AK-P27, AK-P28 and AK-P29 to the owner and dispatches workers only after the owner approves it (AK-D71); the owner approved the plan and settled flow letters (AK-D72) and the board rules (AK-D73); wave 1 is done: step numbers per arrow are built (AK-P27, code `eeb759a`) and the panels round 2 (3 variants), title (5) and footer (5) board pages are published; the owner picked panels variant B (AK-D74), title layout C (AK-D75, presentation open in AK-Q16) and footer C (AK-D76), and named the AI-made tells to avoid (AK-D77); wave 2 is approved; the panels are built in all three presentations (AK-P24) and the footer is built (AK-P29, code `bf3d6da`); the owner picked title round 2 variant A, open columns, with an optional spec `facts` field for region and AZs (AK-D78, closes AK-Q16); the title is built (AK-P28, code `91edbca`) with the player caption bar removed (AK-D79); a `facts.services` override of the derived count is built (AK-D80, code `eb8e6d9`); the owner picked flow segments for the scrubber (AK-D81, closes AK-Q17) with Next stepping by arrow under All flows (AK-D88); the owner's feedback of 2026-11-30 on the Atlantic page added AK-P33 (header scrolls with the page, AK-D82; column split, AK-D83; hint removed, AK-D84) and AK-P34 (header AZ icon and panels round 3 on the board, AK-D86, with element icons from Lucide, AK-D85); the owner approved the order on 2026-11-30: AK-P33 and the AK-P34 board run in parallel, the owner picks, the AK-P34 build, then the scrubber (AK-P30), the animations (AK-P25, 3 variants, AK-D87), the examples and README refresh (AK-P31) and an independent review of the branch (AK-P32), stopping only at the board picks, the animation pick and the review report; the first-visit hint is taken up after the remaining phases (AK-D62). Unused Lucide symbols for later phases are in `.temp/lucide/sprite.svg`. Work runs through Orca workers on branch `rework/shell` with an annotated `awsk/*` tag at each checkpoint. Still open from before: the `README.md` screenshots and their alt text still show the AK-P9 bar with Play and the phone drawer; the two sample specs carry layout warnings from AK-D28 (warnings for crowded or covered drawing) and could be re-laid; the AWS icon terms text is still unverified (AK-D7, public repo with redistributed icons).
 
 ## AK-P1: Phase 1 - Repo scaffold
 
@@ -289,8 +291,20 @@ The header fix is complete (AK-D63, code `e455bb0`). The owner answered the pane
 
 ## AK-P30: Phase 30 - Scrubber as one coloured segment per flow
 
-- Deliver: the scrubber of AK-D81 in the shell: one segment per flow in flow order, as long as its arrow count; the segment holding the thumb thick, full colour up to the thumb and tinted after it; per-arrow step marks in a pressed flow, and under All flows only inside the current segment when each step has 9px or more; Back, Next, the arrow keys, the tip and the 44px phone tap target kept.
+- Deliver: the scrubber of AK-D81 in the shell: one segment per flow in flow order, as long as its arrow count; the segment holding the thumb thick, full colour up to the thumb and tinted after it; per-arrow step marks in a pressed flow, and under All flows only inside the current segment when each step has 9px or more; Back, Next, the arrow keys, the tip and the 44px phone tap target kept; under All flows each step is one arrow (AK-D88).
 - Acceptance: the suite passes with the dot scenarios rewritten for segments; the baseline differs only in the player track; at 390 wide no sideways scroll.
+- Status: planned.
+
+## AK-P33: Phase 33 - Header scrolls with the page, column split, hint removed
+
+- Deliver: the header as a plain part of the page with only the chip bar stuck at the top (AK-D82), the hide-and-return script and `--hh` removed; the 50/50 and 40/60 column split with a full-width description (AK-D83); the hint line and spec field removed with a `--check` warning for an old `hint` (AK-D84); `spec-format.md`, `layout-rules.md`, `SKILL.md` and the suite follow.
+- Acceptance: at 1440x900, 1100x800 and 390x800 the header scrolls away with the page and the chip bar stays at the top with no gap and no drawing showing above it; no page error and no sideways scroll; the suite passes.
+- Status: planned.
+
+## AK-P34: Phase 34 - Header AZ icon and panels round 3
+
+- Deliver: on the frontdoor board a header round with 3 Availability Zone icon variants and panels round 3 with 3 variants for the 2026-11-30 panels feedback, in tabs, story and beside and on the phone (AK-D86); then the owner's picks in the shell and renderer, with element icons fetched from Lucide at render time (AK-D85).
+- Acceptance: the owner picks from the board before code; an offline render completes and warns on each missing icon; the suite passes.
 - Status: planned.
 
 ## AK-P25: Phase 25 - Light UI animations

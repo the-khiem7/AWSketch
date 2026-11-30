@@ -4,7 +4,7 @@ pack: "awsketch"
 document: "hallucination"
 status: "active"
 updated: "2026-11-30"
-code_ref: "90b4b42"
+code_ref: "5173015"
 ---
 
 # awsketch - Decisions and Open Questions
@@ -69,9 +69,9 @@ code_ref: "90b4b42"
 | AK-D58 | Neutral switch greys the drawing only, not remembered | decided | AK-Q13, AK-D47 |
 | AK-D59 | Shell script written one statement per line | decided | AK-Q14, AK-D51 |
 | AK-D60 | Panels board: 5 variants, panel shape and four panel kinds | decided; all 5 variants and the fixed panel kinds rejected by AK-D64 | AK-D49, AK-D64 |
-| AK-D61 | Edge-free Fit layout, mouse-sized controls, step tip, dot milestones, intro under the title | decided; amends AK-D38, AK-D43, AK-D44, AK-D46 and AK-D54 where it differs; header return on a scroll up and the phone 2-line intro cut reversed by AK-D63 | AK-D38, AK-D39, AK-D43, AK-D44, AK-D46, AK-D54, AK-D55, AK-D63 |
+| AK-D61 | Edge-free Fit layout, mouse-sized controls, step tip, dot milestones, intro under the title | decided; amends AK-D38, AK-D43, AK-D44, AK-D46 and AK-D54 where it differs; header return on a scroll up and the phone 2-line intro cut reversed by AK-D63; sticky header reversed by AK-D82 | AK-D38, AK-D39, AK-D43, AK-D44, AK-D46, AK-D54, AK-D55, AK-D63, AK-D82 |
 | AK-D62 | First-visit hint deferred until the remaining phases are done | decided; amends the hint line of AK-D44 | AK-D44 |
-| AK-D63 | Sticky header returns only at the top of the page | decided; reverses the scroll-up return and the phone 2-line intro cut of AK-D61 | AK-D61, AK-D39 |
+| AK-D63 | Sticky header returns only at the top of the page | reversed by AK-D82; had reversed the scroll-up return and the phone 2-line intro cut of AK-D61 | AK-D61, AK-D39, AK-D82 |
 | AK-D64 | Panels composed freely from an element template | decided; rejects the round-1 panel variants and fixed kinds of AK-D60 | AK-D60, AK-D65 |
 | AK-D65 | Three panel presentations and phone-first design | decided; amends AK-D49 | AK-D49, AK-D64 |
 | AK-D66 | No backward compatibility with `sections` | decided | AK-D64 |
@@ -81,7 +81,7 @@ code_ref: "90b4b42"
 | AK-D70 | Design decks for the diagram title and description and for a footer | decided | AK-D64 |
 | AK-D71 | Claude Sonnet 5.5 medium workers; plan briefed before dispatch | decided | - |
 | AK-D72 | Flows take letters and arrows take letter-number steps | decided | AK-Q15, AK-D68 |
-| AK-D73 | Animation variants as pages to open; boards use the e-commerce sample; panels round 2 has 3 variants | decided | AK-D69, AK-D70 |
+| AK-D73 | Animation variants as pages to open; boards use the e-commerce sample; panels round 2 has 3 variants | decided; animation count in AK-D87 | AK-D69, AK-D70, AK-D87 |
 | AK-D74 | Panels round 2 pick: light cards with AWS icons | decided | AK-D64, AK-D65, AK-D77 |
 | AK-D75 | Title pick: title left, main and sub description right | decided; presentation refined in AK-D78 | AK-D70, AK-D77, AK-D78 |
 | AK-D76 | Footer pick: centred typographic signature linking the owner's repository | decided | AK-D70, AK-D77 |
@@ -89,7 +89,14 @@ code_ref: "90b4b42"
 | AK-D78 | Title round 2 pick: open columns, optional facts field | decided | AK-D75, AK-D77, AK-Q16 |
 | AK-D79 | Player caption carries no flow colour bar | decided | AK-D61, AK-D77, AK-Q17 |
 | AK-D80 | Services count derived, with an optional facts.services override | decided | AK-D78 |
-| AK-D81 | Scrubber pick: one coloured segment per flow | decided | AK-D61, AK-D79, AK-Q17 |
+| AK-D81 | Scrubber pick: one coloured segment per flow | decided; All flows stepping settled by AK-D88 | AK-D61, AK-D79, AK-Q17, AK-D88 |
+| AK-D82 | Header scrolls with the page; only the chip bar stays on screen | decided; reverses AK-D63 | AK-D61, AK-D63 |
+| AK-D83 | Header column split and full-width description | decided | AK-D78, AK-D82 |
+| AK-D84 | Hint line and spec `hint` field removed | decided | AK-D44, AK-D66 |
+| AK-D85 | Panel element icons fetched from Lucide at render time with an offline fallback | decided | AK-D42, AK-D64, AK-D86 |
+| AK-D86 | Board rounds for the header AZ icon and panels round 3 | decided | AK-D65, AK-D74, AK-D77, AK-D85 |
+| AK-D87 | Animation board variant count | decided | AK-D69, AK-D73 |
+| AK-D88 | All flows stepping by arrow | decided | AK-D81 |
 
 ## Closed decisions
 
@@ -670,5 +677,56 @@ Closes AK-Q15.
 - Breaks if ignored: the crowded dots return, or the player loses its only flow colour cue.
 - Rejected: B, thinning dots - a thinned dot no longer means one arrow, and the picture changes on resize or press, which reads as a glitch [agent]; C, colour ribbon - no mark to aim at on the track at any width, and a pressed flow loses its step count [agent]; a scrubber that steps by flow, as its own variant - set aside before the round, with the by-arrow and by-flow stepping compared by a switch on each variant page [user]; keeping one dot per arrow [user].
 - Known limits [agent]: at 390 wide a step gets 6.4px at 40 steps and 3.2px at 80, so a finger cannot pick one step on the track (Back, Next, the arrow keys and dragging with the tip do); a flow of 2 arrows is a short stub; the unwalked tints are pale in the dark theme. The board renders used the e-commerce sample and a labelled 80-step stand-in, never a private spec.
+
+### AK-D82: The header scrolls with the page; only the chip bar stays on screen
+
+- Decision: the header (title, facts, main and sub description) is a normal part of the page that scrolls away with it, on every width; it is not sticky, never hides and never returns; the flow chip bar is the only element kept on screen while scrolling, stuck at the top edge. Fit is unchanged. Owner, 2026-11-30.
+- Why: the owner meant a header fixed into the page, not one that returns at the top; only the workflow bar is meant to stay on screen [user]. The sticky header slid out with a transform while the chip bar followed `--hh`, so mid-transition the drawing showed between them and a blank band sat above the chip bar (owner's screenshots of the Atlantic page) [agent].
+- Breaks if ignored: the header keeps covering the drawing or leaving a blank band while the page scrolls.
+- Rejected: a sticky header that returns only at the top of the page (AK-D63) [user]; a sticky header that returns on a scroll up (AK-D61 point 6) [user].
+- Amends: AK-D61 point (6), the sticky header part; reverses AK-D63.
+
+### AK-D83: The header columns split 50/50, or 40/60 for a long description, and the description fills its column
+
+- Decision: on a wide screen the title column and the description column split 50/50; when the main description is long (over 220 characters, the same switch that already steps its font down) they split 40/60; the description fills its whole column with no character-width cap. The phone keeps one column. Owner, 2026-11-30.
+- Why: a long description capped at 64 characters per line left an empty band on the right and made the header lopsided [user]; one switch for "long" keeps the font step and the split from disagreeing [agent].
+- Breaks if ignored: a long description stays a narrow tall block beside a short title.
+- Rejected: counting the main and sub description together against the threshold - a second "long" rule beside the font step [user].
+
+### AK-D84: The hint line under the diagram is removed, with its spec field
+
+- Decision: the hint line under the drawing (`p.hint`), the spec field `hint`, its default text and its row in the spec reference are removed; `render.py --check` warns that a spec still carrying `hint` is no longer read. Owner, 2026-11-30.
+- Why: the owner asked for the line to go [user]; an old spec should learn the field is dead rather than fail or be silently ignored, and no compatibility path is kept, as with `sections` (AK-D66) [agent].
+- Breaks if ignored: the line returns through the default text on every page.
+- Rejected: dropping only the default and keeping an author-written hint [user].
+
+### AK-D85: Panel element icons are Lucide icons fetched at render time, with an offline fallback
+
+- Decision: a panel element may name a Lucide icon; `render.py` fetches it from a public CDN at render time and inlines it in the page, so the rendered page itself needs no network; when the machine is offline the render still completes. Owner, 2026-11-30.
+- Fallback and safety [agent]: a fetched icon is cached per user outside the repository and the cache is used first; offline with no cached copy, the element renders without its icon and the render prints a warning naming each missing icon; the CDN URL pins an exact Lucide version; an icon name must match `[a-z0-9-]+`; a fetched file is parsed and only plain shape elements and their geometry attributes are inlined, so a changed or compromised CDN file cannot put script or links into a page.
+- Why: titles of panel elements read as bare text without icons [user]; the client machine must not have to clone an icon package [user]; fetching keeps the skill folder free of a large icon set [user].
+- Breaks if ignored: an offline render fails or produces a page that loads icons from the network, or unchecked SVG from a CDN lands in a page.
+- Rejected: bundling the whole Lucide set in the skill folder (agent's recommendation) [user]; bundling a curated subset of about 150 icons [user]; only the AWS icons already shipped - no fitting icon for titles like "Why it has this shape" [user].
+
+### AK-D86: The header AZ icon and panels round 3 are designed on the board, 3 variants each, in all three presentations
+
+- Decision: the board gets a header page round with 3 variants of an icon for the Availability Zones fact, and panels round 3 with 3 variants that fix the panels feedback of 2026-11-30: content filling only the left side, a main paragraph that does not lead, block titles sunk in the content, and element titles with no icon (AK-D85); panels round 3 covers the tabs, story and beside presentations and the phone. Owner, 2026-11-30.
+- Why: every new design question goes onto the board before code [user]; three presentations each have their own reading scenario (AK-D65) and the phone is a first concern [user]. The left-side-only content comes from `.pn-body` being CSS columns, which fill the left column first and leave the right empty when content is short [agent]; the AWS icon set has no Availability Zone icon, an AZ is drawn as a dashed box [agent].
+- Breaks if ignored: the panels are rebuilt from the agent's guess, or fixed for tabs only and left broken in story and beside.
+- Rejected: 5 variants [user]; tabs only [user].
+
+### AK-D87: The animation board shows 3 variants
+
+- Decision: the animation round of AK-P25 shows 3 full motion styles as openable pages (AK-D73). Owner, 2026-11-30.
+- Why: the owner took the recommended count [user]; three styles (fast and tight, soft with stagger, expressive with a deeper Fit move) span the range without repeating one idea [agent].
+- Breaks if ignored: the round is built with a count the owner did not pick.
+- Rejected: 5 variants [user].
+
+### AK-D88: Under All flows, Next steps one arrow at a time
+
+- Decision: with no flow pressed, Back, Next and the arrow keys move one arrow at a time through every flow in order, as before the segmented scrubber (AK-D81). Owner, 2026-11-30.
+- Why: the owner chose stepping by arrow [user]; the segments already show where one flow ends, so a by-flow step adds no information [agent].
+- Breaks if ignored: the scrubber build changes the step size the owner kept.
+- Rejected: Next moving one whole flow at a time under All flows [user].
 
 ## Open questions
