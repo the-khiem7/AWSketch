@@ -89,7 +89,7 @@ code_ref: "90b4b42"
 | AK-D78 | Title round 2 pick: open columns, optional facts field | decided | AK-D75, AK-D77, AK-Q16 |
 | AK-D79 | Player caption carries no flow colour bar | decided | AK-D61, AK-D77, AK-Q17 |
 | AK-D80 | Services count derived, with an optional facts.services override | decided | AK-D78 |
-| AK-Q17 | Scrubber dots crowd when every arrow of every flow is one dot | open | AK-D61, AK-D79 |
+| AK-D81 | Scrubber pick: one coloured segment per flow | decided | AK-D61, AK-D79, AK-Q17 |
 
 ## Closed decisions
 
@@ -663,11 +663,12 @@ Closes AK-Q15.
 - Breaks if ignored: a wrong services figure shows in every page header with no way to correct it, or an override silently drifts from the drawing.
 - Rejected: the derived count alone, with no override [user]; dropping the services count and keeping only region and AZs [user].
 
+### AK-D81: The scrubber track is one coloured segment per flow
+
+- Decision: the scrubber follows variant A of scrubber round 1 on the board, flow segments: the track is one segment per flow in flow order, as long as its arrow count; the segment holding the thumb is thick, full colour up to the thumb and tinted after it; per-arrow step marks show in a pressed flow, and under All flows only inside the current segment when each step has 9px or more. Owner, 2026-11-30. Closes AK-Q17.
+- Why: one dot per arrow of every flow crowds the track, 31 dots on the e-commerce page in a 256px phone track and 80 or more on larger specs [user]; segments keep the flow colour cue, which the scrubber alone carries since AK-D79, without a dot per arrow [agent].
+- Breaks if ignored: the crowded dots return, or the player loses its only flow colour cue.
+- Rejected: B, thinning dots - a thinned dot no longer means one arrow, and the picture changes on resize or press, which reads as a glitch [agent]; C, colour ribbon - no mark to aim at on the track at any width, and a pressed flow loses its step count [agent]; a scrubber that steps by flow, as its own variant - set aside before the round, with the by-arrow and by-flow stepping compared by a switch on each variant page [user]; keeping one dot per arrow [user].
+- Known limits [agent]: at 390 wide a step gets 6.4px at 40 steps and 3.2px at 80, so a finger cannot pick one step on the track (Back, Next, the arrow keys and dragging with the tip do); a flow of 2 arrows is a short stub; the unwalked tints are pale in the dark theme. The board renders used the e-commerce sample and a labelled 80-step stand-in, never a private spec.
+
 ## Open questions
-
-### AK-Q17: How should the scrubber show steps when there are too many dots?
-
-- Context: the scrubber shows one 6px dot per arrow in its flow colour (AK-D61); with All flows and no flow pressed every arrow of every flow is a dot, about 40 on the e-commerce page in a 390-wide phone player, more on larger specs, and the owner sees that density as bad UI and UX (2026-11-30). The dots are now the only flow colour cue in the player (AK-D79).
-- Options: a round on the frontdoor board, for example one coloured segment per flow on the track with per-arrow dots only for the pressed flow; dots that thin or merge past a density limit; a scrubber that steps by flow under All flows; or keep the dots.
-- Recommendation: a board round with 3 variants, desktop and phone, on the e-commerce and the largest spec, before code [agent].
-- Status: the owner chose a board round of 3 variants on 2026-11-30: flow segments, thinning dots, colour ribbon [user]; a separate step-by-flow variant was set aside, and the by-arrow versus by-flow stepping is compared with a switch on each variant page instead [user]; the board renders use the e-commerce sample and a labelled 80-step stand-in, never a private spec [agent].
