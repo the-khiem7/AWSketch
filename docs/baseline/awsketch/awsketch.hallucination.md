@@ -88,6 +88,7 @@ code_ref: "90b4b42"
 | AK-D77 | Visual tells that read as AI-made are not used | decided | AK-D74, AK-D75, AK-D76 |
 | AK-D78 | Title round 2 pick: open columns, optional facts field | decided | AK-D75, AK-D77, AK-Q16 |
 | AK-D79 | Player caption carries no flow colour bar | decided | AK-D61, AK-D77, AK-Q17 |
+| AK-D80 | Services count derived, with an optional facts.services override | decided | AK-D78 |
 | AK-Q17 | Scrubber dots crowd when every arrow of every flow is one dot | open | AK-D61, AK-D79 |
 
 ## Closed decisions
@@ -654,6 +655,13 @@ Closes AK-Q15.
 - Why: a one-sided bar is one of the tells AK-D77 bans [user]; the scrubber dots already show the flow colour [user].
 - Breaks if ignored: the player keeps the one-sided bar the owner rejected on every page.
 - Rejected: a flow-coloured dot before the caption text, like the chip dot (agent's recommendation) - the scrubber dots already carry the colour [user]; keeping the bar because it sits in the player rather than a content box [user].
+
+### AK-D80: The services count is derived from the drawing, and the spec may override it
+
+- Decision: the header facts line counts distinct AWS services from the drawing's icons (group and general icons left out, resource icons merged into their service by name), and an optional spec field `facts.services`, a positive whole number, replaces that count when given; `render.py --check` warns when the given number differs from the derived one. Owner, 2026-11-30.
+- Why: the derived count stays current with the drawing without author effort [agent]; an icon named unlike its service, or a service the drawing does not show, makes the derived count wrong, and the author needs a way to state the true figure [user].
+- Breaks if ignored: a wrong services figure shows in every page header with no way to correct it, or an override silently drifts from the drawing.
+- Rejected: the derived count alone, with no override [user]; dropping the services count and keeping only region and AZs [user].
 
 ## Open questions
 
