@@ -1585,6 +1585,18 @@ def sc_title(e):
     facts_ok(pg, f"{e.spec['name']} azs only", 0, {"azs": 3})
     pg.context.close()
 
+    # facts.services replaces the derived count, with and without the other facts
+    over = n_services + 5
+    url = render_mut(e, lambda s: s.update(facts={"services": over, **both}), "override").as_uri()
+    pg = e.open(1440, 900, url=url)
+    facts_ok(pg, f"{e.spec['name']} services override", over, both)
+    pg.context.close()
+    url = render_mut(e, lambda s: s.update(facts={"services": 1}), "override1").as_uri()
+    pg = e.open(1440, 900, url=url)
+    check("1 AWS service" in norm(txt(pg, ".hd-f")) and "services" not in norm(txt(pg, ".hd-f")), f"{e.spec['name']}: an override of 1 does not read '1 AWS service'")
+    facts_ok(pg, f"{e.spec['name']} services override only", 1, {})
+    pg.context.close()
+
     # 320 wide: no sideways scroll with the default page
     pg = e.open(320, 700)
     no_hscroll(pg, f"{e.spec['name']} 320")
@@ -2176,12 +2188,21 @@ def sc_check(e):
     check(rc == 1 and "unknown icon" in err, f"unknown icon not refused: {rc} {err[:200]!r}")
     # the header's optional fields: facts is an object with a non-empty region and a positive whole azs and no other key; intro and subintro are strings
     for bad, word in (({"region": ""}, "region"), ({"region": 5}, "region"), ({"azs": 0}, "azs"), ({"azs": 2.5}, "azs"), ({"azs": True}, "azs"), ({"azs": "2"}, "azs"),
+                      ({"services": 0}, "services"), ({"services": 2.5}, "services"), ({"services": True}, "services"), ({"services": "9"}, "services"),
                       ({"region": "ap-southeast-1", "zone": 1}, "unknown key"), ("ap-southeast-1", "object"), ([], "object")):
         rc, err = run_check(e, lambda s, b=bad: s.__setitem__("facts", b))
         check(rc == 1 and word in err, f"--check did not reject facts {bad!r}: {rc} {err[:200]!r}")
     for good in ({"region": "ap-southeast-1", "azs": 2}, {"azs": 3}, {"region": "eu-west-1"}, {}):
         rc, err = run_check(e, lambda s, g=good: s.__setitem__("facts", g))
         check(rc == 0, f"--check refused facts {good!r}: {rc} {err[:200]!r}")
+    # facts.services overrides the derived count; --check warns when it differs, naming both numbers, and stays quiet when it matches
+    sys.path.insert(0, str(RENDER.parent))
+    import render as rr
+    derived = rr.service_count(spec_json(e), rr.load_index())
+    rc, err = run_check(e, lambda s: s.__setitem__("facts", {"services": derived + 3}))
+    check(rc == 0 and "facts.services" in err and str(derived + 3) in err and str(derived) in err, f"a mismatching facts.services is not warned about with both numbers: {rc} {err[:200]!r}")
+    rc, err = run_check(e, lambda s: s.__setitem__("facts", {"services": derived}))
+    check(rc == 0 and "facts.services" not in err, f"a matching facts.services is warned about: {rc} {err[:200]!r}")
     rc, err = run_check(e, lambda s: s.__setitem__("subintro", 5))
     check(rc == 1 and "subintro" in err, f"--check did not reject a numeric subintro: {rc} {err[:200]!r}")
     rc, err = run_check(e, lambda s: (s.pop("intro", None), s.__setitem__("subintro", "Only a sub description.")))

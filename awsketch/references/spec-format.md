@@ -9,7 +9,7 @@ A spec is one JSON object. Coordinates are SVG user units on the canvas; `x`, `y
 | `title` | string | `AWS diagram` | Page title and heading |
 | `intro` | string | empty | Main description, at the right of the title (see Header) |
 | `subintro` | string | empty | Muted sub description under the main one; without it the right column holds `intro` alone. Write the two as separate texts; the renderer never splits `intro` |
-| `facts` | object | none | `{"region": "ap-southeast-1", "azs": 2}`: the region name and the number of Availability Zones for the facts line (see Header) |
+| `facts` | object | none | `{"region": "ap-southeast-1", "azs": 2}`: the region name and the number of Availability Zones for the facts line, and an optional `services` count that replaces the derived one (see Header) |
 | `canvas` | `{w, h}` | `{1480, 830}` | Size of the drawing |
 | `hint` | string | tap hint | Line under the drawing |
 | `flows` | list | empty | As many as the picture needs; order gives the chip and badge letters (A, B, C, ... AA) |
@@ -40,11 +40,11 @@ The page opens with the title at the left, the `intro` (larger) and the `subintr
 | Part | Rule |
 |---|---|
 | Title size | Steps down above 44 characters; an `intro` above 220 characters is set at body size |
-| Services fact | Derived, no spec field: the number of distinct AWS services the icons of the nodes (and of a group that carries a service icon, such as an ECS or EKS cluster) stand for, shown with the AWS Cloud icon. Not counted: `group` icons (AWS Cloud, Region, VPC, subnet, account, Auto Scaling group and the like, from the icon index `kind`), generic actors (the `general-icons` category: user, users, server, internet). A `service` icon is its own service; a `res-` resource icon belongs to the service whose name begins its name (an S3 bucket and S3 Vectors are one service, Amazon Simple Storage Service), a VPC feature to Amazon Virtual Private Cloud, else to its first two name words. Each service counts once |
+| Services fact | Derived unless `facts.services` is given: the number of distinct AWS services the icons of the nodes (and of a group that carries a service icon, such as an ECS or EKS cluster) stand for, shown with the AWS Cloud icon. Not counted: `group` icons (AWS Cloud, Region, VPC, subnet, account, Auto Scaling group and the like, from the icon index `kind`), generic actors (the `general-icons` category: user, users, server, internet). A `service` icon is its own service; a `res-` resource icon belongs to the service whose name begins its name (an S3 bucket and S3 Vectors are one service, Amazon Simple Storage Service), a VPC feature to Amazon Virtual Private Cloud, else to its first two name words. Each service counts once |
 | Region and zones fact | From `facts` only, shown with the Region group icon (the icon set has no Availability Zone icon). Never infer them from boxes in the drawing, and never guess them: take them from the source documents |
 | No `facts` | Only the services fact shows; with no service icon and no `facts` there is no facts line |
 
-`facts` takes `region` (non-empty string) and `azs` (positive whole number); any other key is an error.
+`facts` takes `region` (non-empty string), `azs` (positive whole number) and `services` (positive whole number, optional); any other key is an error. `services` replaces the derived services count, for a drawing whose icons count wrong (an icon named unlike its service, or a service the drawing does not show); take it from the source documents, never infer it. `--check` warns when it differs from the derived count, naming both numbers, so the override is confirmed as intended.
 
 ## flows
 

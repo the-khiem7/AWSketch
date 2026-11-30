@@ -223,8 +223,8 @@ def route(spec):
     return paths, warns
 
 
-# Keys of the optional `facts` object; both describe the deployment and are never read off the drawing.
-FACT_KEYS = ("region", "azs")
+# Keys of the optional `facts` object; they describe the deployment and are never inferred (services only replaces the derived count).
+FACT_KEYS = ("region", "azs", "services")
 # A title longer than this many characters gets the smaller heading size (the shell reads data-len).
 LONG_TITLE = 44
 # A main description longer than this many characters is set at body size instead of the large size.
@@ -265,8 +265,9 @@ def validate_facts(facts):
     errs = [f"facts: unknown key {k!r}; the keys are {', '.join(FACT_KEYS)}" for k in facts if k not in FACT_KEYS]
     if "region" in facts and (not isinstance(facts["region"], str) or not facts["region"].strip()):
         errs.append("facts: 'region' must be a non-empty string such as 'ap-southeast-1'")
-    if "azs" in facts and (isinstance(facts["azs"], bool) or not isinstance(facts["azs"], int) or facts["azs"] < 1):
-        errs.append("facts: 'azs' must be a positive whole number")
+    for key in ("azs", "services"):
+        if key in facts and (isinstance(facts[key], bool) or not isinstance(facts[key], int) or facts[key] < 1):
+            errs.append(f"facts: '{key}' must be a positive whole number")
     return errs
 
 
@@ -277,7 +278,13 @@ def validate(spec, index):
         if key in spec and not isinstance(spec[key], str):
             errors.append(f"{key}: must be a string")
     if "facts" in spec:
-        errors += validate_facts(spec["facts"])
+        fact_errors = validate_facts(spec["facts"])
+        errors += fact_errors
+        given = spec["facts"].get("services") if isinstance(spec["facts"], dict) else None
+        if given is not None and not fact_errors:
+            derived = service_count(spec, index)
+            if given != derived:
+                warns.append(f"facts.services is {given} but the drawing's icons count {derived} AWS services; the page shows {given}, so confirm the override is intended")
     if spec.get("subintro") and not spec.get("intro"):
         warns.append("subintro without intro: the muted sub description would stand alone; write the intro first")
     flows = {}
@@ -929,10 +936,10 @@ def flow_caption(f):
 def build_facts(spec, index):
     """The facts line under the title as HTML, with the hidden sprite of its icons; empty when there is nothing to show.
 
-    Services come from the drawing (service_count); region and Availability Zones come only from the spec's `facts`. Each fact is an icon, a numeral or name in bold, and a label."""
+    Services come from the drawing (service_count) unless the spec's `facts.services` overrides the count; region and Availability Zones come only from the spec's `facts`. Each fact is an icon, a numeral or name in bold, and a label."""
     facts = spec.get("facts") or {}
     items = []
-    n = service_count(spec, index)
+    n = facts.get("services") or service_count(spec, index)
     if n and SERVICES_ICON in index:
         items.append((SERVICES_ICON, f"<b>{n}</b> AWS {'service' if n == 1 else 'services'}"))
     parts = []
