@@ -3,8 +3,8 @@ baseline_schema: "3.0"
 pack: "awsketch"
 document: "hallucination"
 status: "active"
-updated: "2026-11-30"
-code_ref: "e86a749"
+updated: "2026-12-01"
+code_ref: "9ba542f"
 ---
 
 # awsketch - Decisions and Open Questions
@@ -101,7 +101,8 @@ code_ref: "e86a749"
 | AK-D90 | Header descriptions keep two text levels at any length | decided | AK-D78, AK-D83 |
 | AK-D91 | AZ fact uses the AWS VPC group icon | decided | AK-D80, AK-D86 |
 | AK-D92 | Panels follow rules; the agent picks a balanced grid or a title rail per panel | decided | AK-D74, AK-D77, AK-D85, AK-D86 |
-| AK-Q18 | Moving a later first paragraph to the top as the lead | open | AK-D92 |
+| AK-D93 | A panel lead only when its paragraph is written first | decided; built | AK-D92, AK-Q18 |
+| AK-D94 | The beside list followed scrolls the viewer did not make and pressed another flow | lesson | AK-D65, AK-D88 |
 
 ## Closed decisions
 
@@ -763,10 +764,21 @@ Closes AK-Q15.
 - Breaks if ignored: every panel is forced into one shape that suits some content and not other content, or a panel repeats the faults the owner already flagged.
 - Rejected: one fixed layout for all panels [user]; variant A, reading column [user].
 
+### AK-D93: A panel's lead is its paragraph only when the author wrote it first
+
+Closes AK-Q18.
+
+- Decision: a panel shows a lead only when its first element is a `paragraph`; elements keep the order the author wrote, and `render.py --check` warns when a panel holds a paragraph that is not its first element. Owner, 2026-12-01.
+- Why: the page must not silently reorder content, and arranging the panel is the authoring agent's job (AK-D92) [user]; a paragraph written last is often a conclusion that would read wrong at the top [agent].
+- Breaks if ignored: the page order differs from the spec and a closing paragraph opens the panel.
+- Rejected: always moving the first paragraph to the top as the lead (an agent choice in the AK-P34 build) [user].
+
+### AK-D94: The beside list followed scrolls the viewer did not make and pressed another flow
+
+- Lesson: on the e-commerce page at 1440x900, 1280x600 and 1100x800, a chip press followed by Next and Back sometimes ended with flow `web` pressed instead of the chip pressed (the suite's `errors` scenario failed on a disabled Next). A logger caught an untrusted click on `#f-web` about 75ms after Next: the beside list's scroll spy had run `showStep` for the item at its reading line, and `showStep` presses the item's flow chip when the arrow is in another flow. The spy treated every scroll of the list as the viewer reading on, except during a 500ms window after a scroll of its own.
+- Why it looked fine: the 500ms window covered a smooth scroll that brings an item into view on a quiet machine, and a direct test of one chip press never failed; the list also scrolls when it is resized under its position (player or header height changes) and when a smooth scroll outlasts the window, and neither had a test.
+- Fix: the spy follows a scroll only when it starts within one second of the viewer's hand on the list (wheel, touch, press including the scrollbar, key); bringing an item into view clears that mark, so a press on a step chip in the list is not taken for reading on. The suite marks its scripted list scrolls with a wheel event and checks that a scroll with no hand leaves the walk alone. Three replays of the failing sequence after the fix pressed the right flow every time, against one to five wrong presses per replay before.
+- Breaks if ignored: any scroll of the list the viewer did not make (a resize, a long smooth scroll) can move the walk and press another flow by itself [agent].
+- Rejected: a longer fixed window after our own scroll (a resize scroll has no start of ours to time from) [agent]; skipping the spy while the list sits where we scrolled it (a mid-scroll stall still runs it) [agent].
+
 ## Open questions
-
-### AK-Q18: Should a panel's first paragraph move to the top as the lead when the author wrote it later?
-
-- Context: the panels build shows the first `paragraph` element of a panel as the lead and moves it to the top even when other elements come before it in the spec (an agent choice in AK-P34) [agent].
-- Options: (a) lead only when the paragraph is written first, otherwise keep the author's order and show no lead - keeps the arrangement in the author's hands, as AK-D92 asks; (b) always move the first paragraph to the top - every panel with a paragraph opens with a lead, but the page order differs from the spec.
-- Recommendation: (a), with a `--check` warning when a panel has a paragraph that is not first [agent].
