@@ -589,8 +589,8 @@ def fit_wide(e, w, h):
     pg.wait_for_timeout(300)
     st = fit_state(pg)
     check(st["fit"] and st["pressed"] == "true" and not st["zoomHidden"], f"{tag}: Fit did not turn on: {st}")
-    vis = ev(pg, "['header','.hint','.panels'].map(s=>[...document.querySelectorAll(s)].filter(e=>getComputedStyle(e).display!=='none').length)")
-    check(vis == [0, 0, 0], f"{tag}: title, hint or panels still shown in Fit: {vis}")
+    vis = ev(pg, "['header','.panels'].map(s=>[...document.querySelectorAll(s)].filter(e=>getComputedStyle(e).display!=='none').length)")
+    check(vis == [0, 0], f"{tag}: title or panels still shown in Fit: {vis}")
     check(max(st["sx"], st["sy"], st["px"], st["py"]) <= 1, f"{tag}: scroll in Fit at the whole-diagram scale: {st}")
     v, svg_r = view_rect(pg), rect(pg, ".sheet>svg")
     check(within(svg_r, v), f"{tag}: the whole diagram is not inside the diagram area: {svg_r} in {v}")
@@ -761,8 +761,8 @@ def fit_wide(e, w, h):
     pg.wait_for_timeout(300)
     st = fit_state(pg)
     check(st["zoomHidden"] and ev(pg, "document.querySelector('.sheet>svg').style.width") == "", f"{tag}: zoom group or svg size left behind after Fit: {st}")
-    vis = ev(pg, "['header','.hint','.panels'].map(s=>[...document.querySelectorAll(s)].filter(e=>getComputedStyle(e).display==='none').length)")
-    check(vis == [0, 0, 0], f"{tag}: title, hint or panels still hidden after Fit: {vis}")
+    vis = ev(pg, "['header','.panels'].map(s=>[...document.querySelectorAll(s)].filter(e=>getComputedStyle(e).display==='none').length)")
+    check(vis == [0, 0], f"{tag}: title or panels still hidden after Fit: {vis}")
     for i in chips:
         a, b = rect(pg, "#" + i), slim[i]
         check(abs(a["l"] - b["l"]) < 1.5 and abs(a["t"] - b["t"]) < 1.5 and abs(a["w"] - b["w"]) < 1.5, f"{tag}: {i} not back at its slim position: {a} vs {b}")
@@ -786,8 +786,8 @@ def fit_phone(e):
     st = fit_state(pg)
     check(st["fit"] and st["pressed"] == "true" and not st["zoomHidden"], f"{tag}: Fit did not turn on: {st}")
     no_hscroll(pg, f"{tag} Fit")
-    vis = ev(pg, "['header','.hint','.panels'].map(s=>[...document.querySelectorAll(s)].filter(e=>getComputedStyle(e).display!=='none').length)")
-    check(vis == [0, 0, 0], f"{tag}: title, hint or panels still shown in Fit: {vis}")
+    vis = ev(pg, "['header','.panels'].map(s=>[...document.querySelectorAll(s)].filter(e=>getComputedStyle(e).display!=='none').length)")
+    check(vis == [0, 0], f"{tag}: title or panels still shown in Fit: {vis}")
     cw = ev(pg, "(()=>{const s=document.querySelector('.sheet');return s.clientWidth})()")
     check(abs(st["w"] - cw) < 1.5, f"{tag}: diagram {st['w']} not as wide as the sheet area {cw}")
     check(st["sx"] <= 1, f"{tag}: sheet scrolls sideways at the whole-diagram scale: {st}")
@@ -1358,13 +1358,10 @@ def sc_ticks(e):
 
 
 def head_state(pg):
+    """Header and chip bar positions, the scroll offset, and whether the drawing sheet is the element 4px above the chip bar's top edge at its horizontal centre."""
     return ev(pg, """()=>{const h=document.querySelector('header').getBoundingClientRect(),c=document.querySelector('#chipbar').getBoundingClientRect();
-      return {ht:h.top,hb:h.bottom,ct:c.top,y:scrollY,max:document.documentElement.scrollHeight-innerHeight,cls:document.body.className}}""")
-
-
-def head_state(pg):
-    return ev(pg, """()=>{const h=document.querySelector('header').getBoundingClientRect(),c=document.querySelector('#chipbar').getBoundingClientRect();
-      return {ht:h.top,hb:h.bottom,ct:c.top,y:scrollY,max:document.documentElement.scrollHeight-innerHeight,cls:document.body.className}}""")
+      const el=document.elementFromPoint(c.left+c.width/2,c.top-4);
+      return {ht:h.top,hb:h.bottom,ct:c.top,y:scrollY,max:document.documentElement.scrollHeight-innerHeight,sheetAbove:!!el&&!!el.closest('.sheet'),pos:getComputedStyle(document.querySelector('header')).position}}""")
 
 
 # computed border widths and colours of the four sides of an element: a box has no edge on one side only
@@ -1456,25 +1453,22 @@ def sc_header(e):
                     check(attr(pg, sel, "aria-expanded") == "true", f"{tag}: Space does not open {sel}")
                     pg.locator(sel).click()
         s0 = head_state(pg)
-        check(s0["ht"] >= -0.5 and s0["hb"] > 0 and "hh" not in s0["cls"].split(), f"{tag}: header not shown at the top: {s0}")
-        if s0["max"] < 400:
-            print(f"  {tag}: page too short to scroll, scroll part skipped", flush=True)
+        check(s0["ht"] >= -0.5 and s0["hb"] > 0 and s0["pos"] == "static", f"{tag}: header not in place at the top, or not a plain block: {s0}")
+        if s0["max"] < 700:
+            print(f"  {tag}: page too short to scroll 600px, scroll part skipped", flush=True)
         else:
+            # the header is plain page content: after 600px it is wholly above the viewport, the chip bar is stuck at its offset and no drawing shows above it; at the top again the header is in place
             pg.mouse.move(w // 2, h // 2)
-            pg.mouse.wheel(0, 900)
-            s1 = until(lambda: head_state(pg), lambda v: v["y"] > 300 and v["hb"] <= 0.5, f"{tag}: header hides after a scroll down")
-            check("hh" in s1["cls"].split(), f"{tag}: body.hh not set after a scroll down: {s1}")
-            check(s1["ct"] < 40, f"{tag}: chip bar did not move up under the hidden header: {s1}")
-            pg.mouse.wheel(0, -300)
-            s2 = until(lambda: head_state(pg), lambda v: v["y"] < s1["y"] - 200, f"{tag}: page scrolls up")
-            pg.wait_for_timeout(300)
-            s2 = head_state(pg)
-            check(s2["y"] > 0 and s2["hb"] <= 0.5 and "hh" in s2["cls"].split(), f"{tag}: header came back on a scroll up of 300px: {s2}")
-            check(s2["ct"] < 40, f"{tag}: chip bar not stuck at the top under the hidden header: {s2}")
-            pg.mouse.wheel(0, -5000)
-            s3 = until(lambda: head_state(pg), lambda v: v["y"] == 0 and v["ht"] > -1, f"{tag}: back at the top")
-            check(s3["hb"] > 20 and "hh" not in s3["cls"].split(), f"{tag}: header not shown at the top again: {s3}")
-            check(abs(ev(pg, "parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hh'))") - rect(pg, "header")["h"]) < 1, f"{tag}: --hh is not the header height")
+            pg.evaluate("window.scrollTo(0, 600)")
+            s1 = until(lambda: head_state(pg), lambda v: v["y"] == 600, f"{tag}: page scrolls down 600px")
+            stuck = ev(pg, "parseFloat(getComputedStyle(document.querySelector('#chipbar')).top)")
+            check(s1["hb"] < 0, f"{tag}: the header's bottom is not above the viewport top after 600px: {s1}")
+            check(abs(s1["ct"] - stuck) <= 1, f"{tag}: the chip bar is at {s1['ct']}, not at its sticky offset {stuck}: {s1}")
+            check(not s1["sheetAbove"], f"{tag}: the drawing sheet shows above the chip bar: {s1}")
+            check(not ev(pg, "document.body.classList.contains('hh')") and ev(pg, "document.documentElement.style.getPropertyValue('--hh')") == "", f"{tag}: a header hide state is left on the page")
+            pg.evaluate("window.scrollTo(0, 0)")
+            s3 = until(lambda: head_state(pg), lambda v: v["y"] == 0, f"{tag}: back at the top")
+            check(s3["ht"] >= -0.5 and s3["hb"] > 20, f"{tag}: header not in place at the top again: {s3}")
             if w >= 700:
                 check(ev(pg, "(()=>{const i=document.querySelector('#intro');return i.scrollHeight<=i.clientHeight+1&&getComputedStyle(i).webkitLineClamp==='none'})()"), f"{tag}: the intro is cut at the top of the page")
         # Fit: the header is not displayed
@@ -1600,6 +1594,31 @@ def sc_title(e):
     # 320 wide: no sideways scroll with the default page
     pg = e.open(320, 700)
     no_hscroll(pg, f"{e.spec['name']} 320")
+    pg.context.close()
+
+    # the column split at 1440: 50/50 for a short intro, 40/60 for a long one; the description spans its column; no description keeps one column
+    def split(pg, tag, want_l, want_r):
+        rl, rr_, hd = rect(pg, ".hd-l"), rect(pg, ".hd-r"), rect(pg, "header")
+        tot = rl["w"] + rr_["w"]
+        check(abs(rl["w"] - tot * want_l) <= 2 and abs(rr_["w"] - tot * want_r) <= 2, f"{tag}: columns are {rl['w']:.1f} and {rr_['w']:.1f}, expected {want_l:.0%}/{want_r:.0%}")
+        cs = ev(pg, "()=>{const c=getComputedStyle(document.querySelector('.hd-r'));return c.maxWidth}")
+        check(cs == "none", f"{tag}: .hd-r has a max-width of {cs}")
+        inner = ev(pg, "()=>[...document.querySelectorAll('#intro,#subintro')].filter(x=>x.textContent.trim()).map(x=>x.getBoundingClientRect().width)")
+        check(all(abs(x - rr_["w"]) <= 1 for x in inner), f"{tag}: a description does not fill its column ({rr_['w']:.1f}): {inner}")
+    short_url = render_mut(e, lambda s: s.update(intro="A short description of the platform."), "introshort").as_uri()
+    long_url = render_mut(e, lambda s: s.update(intro="A long description. " * 20), "introlong").as_uri()
+    for url, name, want in ((short_url, "short", (0.5, 0.5)), (long_url, "long", (0.4, 0.6))):
+        pg = e.open(1440, 900, url=url)
+        check(ev(pg, "document.querySelector('header').dataset.intro") == name, f"{e.spec['name']} {name} intro: data-intro is not {name}")
+        split(pg, f"{e.spec['name']} {name} intro 1440", *want)
+        pg.context.close()
+    url = render_mut(e, lambda s: (s.pop("intro", None), s.pop("subintro", None)), "nointro").as_uri()
+    pg = e.open(1440, 900, url=url)
+    check(ev(pg, "document.querySelector('header').classList.contains('solo')") and len(ev(pg, "getComputedStyle(document.querySelector('header')).gridTemplateColumns").split()) == 1, f"{e.spec['name']} no description: the header does not keep one column")
+    pg.context.close()
+    url = render_mut(e, lambda s: s.update(intro="A long description. " * 20), "introlong").as_uri()
+    pg = e.open(390, 800, url=url)
+    check(len(ev(pg, "getComputedStyle(document.querySelector('header')).gridTemplateColumns").split()) == 1, f"{e.spec['name']} phone long intro: the header is not one column")
     pg.context.close()
 
 
@@ -2207,6 +2226,10 @@ def sc_check(e):
     check(rc == 1 and "subintro" in err, f"--check did not reject a numeric subintro: {rc} {err[:200]!r}")
     rc, err = run_check(e, lambda s: (s.pop("intro", None), s.__setitem__("subintro", "Only a sub description.")))
     check(rc == 0 and "subintro without intro" in err, f"a subintro without intro is not warned about: {rc} {err[:200]!r}")
+    rc, err = run_check(e, lambda s: s.__setitem__("hint", "Tap any box."))
+    check(rc == 0 and "'hint'" in err and "no longer read" in err, f"a spec with hint does not give the warning with exit 0: {rc} {err[:200]!r}")
+    rc, err = run_check(e, lambda s: s.pop("hint", None))
+    check(rc == 0 and "'hint'" not in err, f"a spec without hint is warned about hint: {rc} {err[:200]!r}")
     rc, err = run_check(e, lambda s: None)
     check(rc == 0, f"the unchanged spec fails --check: {rc} {err[:200]!r}")
 

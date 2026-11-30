@@ -19,7 +19,7 @@ SKILL = Path(__file__).resolve().parent.parent
 ICONS = SKILL / "assets" / "icons"
 SHELL = SKILL / "assets" / "shell.html"
 
-SPEC_DEFAULTS = {"canvas": {"w": 1480, "h": 830}, "hint": "Tap any box or icon for what it does. On a phone, swipe the diagram sideways."}
+SPEC_DEFAULTS = {"canvas": {"w": 1480, "h": 830}}
 FLOW_ID = re.compile(r"^[a-z][a-z0-9-]*$")
 ICON_ID = re.compile(r"^[a-z0-9-]+$")
 BAD_DASH = re.compile("[\u2013\u2014]")
@@ -379,12 +379,14 @@ def validate(spec, index):
     panel_errors, panel_warns = validate_panels(spec, index)
     errors += panel_errors
     warns += panel_warns
-    texts = [spec.get("title", ""), spec.get("intro", ""), spec.get("subintro", ""), spec.get("hint", "")]
+    texts = [spec.get("title", ""), spec.get("intro", ""), spec.get("subintro", "")]
     texts += [spec["facts"]["region"]] if isinstance(spec.get("facts"), dict) and isinstance(spec["facts"].get("region"), str) else []
     texts += [t for e in spec.get("nodes", []) + spec.get("pools", []) for t in e.get("detail", [])]
     texts += [n.get("label", "") for n in spec.get("nodes", [])] + [t["text"] for t in spec.get("labels", []) + spec.get("texts", [])]
     texts += [f.get(k, "") for f in spec.get("flows", []) for k in ("label", "lead", "caption")]
     texts += panel_texts(spec.get("panels", []))
+    if "hint" in spec:
+        warns.append("the spec field 'hint' is no longer read and can be deleted")
     if any(BAD_DASH.search(t) for t in texts if isinstance(t, str)):
         warns.append("text contains an en or em dash; use the ASCII hyphen")
     if not errors:
@@ -977,7 +979,6 @@ def render(spec, index):
         "flow_rules": flow_rules,
         "chips": chips,
         "svg": build_svg(spec, index),
-        "hint": escape(spec["hint"]),
         "panels": panels_html,
         "beside": beside_html,
         "stage": " has-bs" if beside_html else "",
