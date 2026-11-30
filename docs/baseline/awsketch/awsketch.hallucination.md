@@ -3,7 +3,7 @@ baseline_schema: "3.0"
 pack: "awsketch"
 document: "hallucination"
 status: "active"
-updated: "2026-11-29"
+updated: "2026-11-30"
 code_ref: "90b4b42"
 ---
 
@@ -83,10 +83,10 @@ code_ref: "90b4b42"
 | AK-D72 | Flows take letters and arrows take letter-number steps | decided | AK-Q15, AK-D68 |
 | AK-D73 | Animation variants as pages to open; boards use the e-commerce sample; panels round 2 has 3 variants | decided | AK-D69, AK-D70 |
 | AK-D74 | Panels round 2 pick: light cards with AWS icons | decided | AK-D64, AK-D65, AK-D77 |
-| AK-D75 | Title pick: title left, main and sub description right | decided; presentation refined on the board (AK-Q16) | AK-D70, AK-D77, AK-Q16 |
+| AK-D75 | Title pick: title left, main and sub description right | decided; presentation refined in AK-D78 | AK-D70, AK-D77, AK-D78 |
 | AK-D76 | Footer pick: centred typographic signature linking the owner's repository | decided | AK-D70, AK-D77 |
 | AK-D77 | Visual tells that read as AI-made are not used | decided | AK-D74, AK-D75, AK-D76 |
-| AK-Q16 | How the chosen title layout presents itself, a long title and the facts it shows | open | AK-D75 |
+| AK-D78 | Title round 2 pick: open columns, optional facts field | decided | AK-D75, AK-D77, AK-Q16 |
 
 ## Closed decisions
 
@@ -639,10 +639,11 @@ Closes AK-Q15.
 - Why: they make the page read as generated rather than designed [user].
 - Breaks if ignored: every new design round repeats the same rejected look.
 
+### AK-D78: The title header uses open columns, and the spec gains an optional facts field
+
+- Decision: the header follows variant A of title round 2 on the board, open columns: a bold title on the left that steps down in size with its length, the main description and a muted sub description on the right with no rule or panel between them, and one plain facts line of icon, numeral and label under the title; the spec gains an optional `facts` object with `region` and `azs`, which the facts line shows when present. Owner, 2026-11-30. Closes AK-Q16.
+- Why: the refinement round drew the long title and the facts line that AK-D75 left open [agent]; A is the lightest and shortest header and its facts line drops cleanly when a spec has no facts [agent]; the AZ count on the board was counted from the drawing as a stand-in and must come from the spec, not be guessed [user].
+- Breaks if ignored: the header is built with a presentation the owner did not pick, or the AZ and region figures are inferred from boxes in the drawing and can be wrong.
+- Rejected: variant B, ledger - three hairlines read as a table and the stat row takes a whole line for two facts [agent]; variant C, tinted aside - the tallest header, and its large light title loses the effect when a long title steps down [agent]; building straight from AK-D75 without a refinement round - the rejected presentation and the long title were never drawn [agent].
+
 ## Open questions
-
-### AK-Q16: How does the chosen title layout present itself, cope with a long title, and which facts does it show?
-
-- Context: the owner chose the title-left, description-right layout (AK-D75) but rejected its presentation and asked what happens with a long title; services and AZ counts were judged worth showing, flow and component counts not.
-- Options: a refinement round of the title page on the board showing the layout with a short and a long title, with and without a services and AZ facts line with real icons; or building it straight from AK-D75.
-- Recommendation: a refinement round of 3 variants, because the presentation is what was rejected and the long-title case was never drawn [agent].
