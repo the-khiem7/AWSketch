@@ -4,7 +4,7 @@ pack: "awsketch"
 document: "hallucination"
 status: "active"
 updated: "2026-11-30"
-code_ref: "5173015"
+code_ref: "e86a749"
 ---
 
 # awsketch - Decisions and Open Questions
@@ -101,6 +101,7 @@ code_ref: "5173015"
 | AK-D90 | Header descriptions keep two text levels at any length | decided | AK-D78, AK-D83 |
 | AK-D91 | AZ fact uses the AWS VPC group icon | decided | AK-D80, AK-D86 |
 | AK-D92 | Panels follow rules; the agent picks a balanced grid or a title rail per panel | decided | AK-D74, AK-D77, AK-D85, AK-D86 |
+| AK-Q18 | Moving a later first paragraph to the top as the lead | open | AK-D92 |
 
 ## Closed decisions
 
@@ -763,3 +764,9 @@ Closes AK-Q15.
 - Rejected: one fixed layout for all panels [user]; variant A, reading column [user].
 
 ## Open questions
+
+### AK-Q18: Should a panel's first paragraph move to the top as the lead when the author wrote it later?
+
+- Context: the panels build shows the first `paragraph` element of a panel as the lead and moves it to the top even when other elements come before it in the spec (an agent choice in AK-P34) [agent].
+- Options: (a) lead only when the paragraph is written first, otherwise keep the author's order and show no lead - keeps the arrangement in the author's hands, as AK-D92 asks; (b) always move the first paragraph to the top - every panel with a paragraph opens with a lead, but the page order differs from the spec.
+- Recommendation: (a), with a `--check` warning when a panel has a paragraph that is not first [agent].
