@@ -144,11 +144,16 @@ A panel is a titled stack of elements the author composes freely; there is no fi
 | `title` | yes | - | Tab label or story heading, in sentence case |
 | `id` | no | slug of the title | Lowercase identifier, `[a-z][a-z0-9-]*`, unique |
 | `presentation` | no | `tabs` | `tabs`: one tab bar below the diagram, for independent content. `story`: a continuous list of sections with a contents row on top, for storytelling or grouped content. `beside`: a vertical list of panels next to the diagram, for content read together with it (see Beside panels) |
-| `elements` | yes | - | Non-empty list of elements, shown in order |
+| `layout` | no | `grid` | `grid`: the lead paragraph across the full width, the other elements in two columns filled row by row. `rail`: each element's title and icon in a narrow column at the left, its content at the right, the lead across the top. Pick per panel (layout-rules.md, Panels). In a `beside` panel and on a phone (700px and below) both layouts stack the title above its content, so the field has no effect there; it is still accepted |
+| `elements` | yes | - | Non-empty list of elements, shown in order; the first `paragraph` is the lead and is shown first |
 
 Tabs appear in the order the panels are listed, so the first tabs panel opens on load. Write the default first panel as the title `Architecture explained`: an architect's explanation of the architecture, written from the source documents the diagram was drawn from. The validator warns when no panel has that title.
 
-Every element takes an optional `title`, a short sentence-case sub-title shown above it.
+Every element takes an optional `title`, a short sentence-case heading shown above it, and, with a `title`, a `title_icon`: the icon shown in a tile in front of the title.
+
+```json
+{"type": "callout", "title": "In one sentence", "title_icon": "lucide:lightbulb", "text": "One container core on ECS."}
+```
 
 | `type` | Fields | Shows |
 |---|---|---|
@@ -160,7 +165,26 @@ Every element takes an optional `title`, a short sentence-case sub-title shown a
 | `compare` | `chosen` and `rejected`: `{title, text}` | The chosen option against the rejected one |
 | `quote` | `text`, `source`, `icon` optional | A short quotation with its source |
 
-`icon` is an id from `--list-icons`, embedded the way the drawing embeds icons (only the icons used are inlined). Text is plain and HTML-escaped. Use icons where they prevent a wall of text, not as decoration.
+Text is plain and HTML-escaped. Use icons where they prevent a wall of text, not as decoration.
+
+### Panel icons
+
+Every place a panel takes an icon (`title_icon`, the `icon` of a list or facts item, the `icon` of a quote) accepts one of two forms:
+
+| Form | Example | Use |
+|---|---|---|
+| AWS icon id from `--list-icons` | `amazon-simple-queue-service` | An AWS service or resource; first choice for AWS. Embedded the way the drawing embeds icons (only the icons used are inlined) |
+| `lucide:<name>`, `<name>` matching `^[a-z0-9]+(-[a-z0-9]+)*$` | `lucide:shield-check` | A concept (a route, a database, an idea). Names are on https://lucide.dev/icons/ |
+
+Lucide icons are fetched when the page is rendered, from `https://cdn.jsdelivr.net/npm/lucide-static@1.73.0/icons/<name>.svg` (5 second timeout), and inlined as symbols, so the finished page needs no network. The fetched file is untrusted: it is parsed as XML and only `path`, `circle`, `rect`, `line`, `polyline`, `polygon` and `ellipse` elements with their geometry attributes (`d`, `cx`, `cy`, `r`, `rx`, `ry`, `x`, `y`, `width`, `height`, `x1`, `y1`, `x2`, `y2`, `points`) are kept; scripts, links, event handlers, styles and foreign objects are dropped, and a file that does not parse is treated as missing. Icons are drawn at stroke width 1.8. A page that inlines a Lucide icon carries the Lucide licence once, in an HTML comment beside the symbols.
+
+| Setting | Meaning |
+|---|---|
+| Cache | Sanitised icons are cached per user, outside the repository, and the cache is read first: `%LOCALAPPDATA%/awsketch/lucide/1.73.0/` on Windows, `${XDG_CACHE_HOME:-~/.cache}/awsketch/lucide/1.73.0/` elsewhere |
+| `AWSKETCH_ICON_CACHE` | Environment variable: use this folder as the cache instead |
+| `AWSKETCH_OFFLINE=1` | Environment variable: never touch the network; only the cache is read |
+
+When an icon is neither cached nor fetchable (offline, HTTP error, timeout, unusable file) the render still ends with exit 0, prints one warning per missing icon name, and that element shows without its icon (no empty tile, no gap). An unknown Lucide name answers 404, which cannot be told from being offline, so it is a warning that names the icon, not an error. `--check` never fetches.
 
 ### Beside panels
 
@@ -190,9 +214,9 @@ An item of a `list`, `steps` or `facts` element in a beside panel may carry `ste
 
 ## Validation
 
-Errors stop the render and exit 1: unreadable or malformed JSON, unknown icon or group type, duplicate id, unknown flow id, a flow id that is not a CSS identifier, a segment that is not horizontal or vertical, a connector without exactly two points, two node hit boxes that overlap, a node past the canvas, an edge `from` or `to` that is not a node or pool id, a spec that still carries `sections`, a `title`, `intro` or `subintro` that is not a string, a `facts` that is not an object, a `facts` region that is empty or not a string, a `facts` azs that is not a positive whole number, an unknown `facts` key, a panel without a title or elements, a duplicate panel id, an unknown presentation, an unknown element type, an element missing a required text, an unknown element icon, an item `step` that is not an arrow label of the spec or that sits outside a beside panel.
+Errors stop the render and exit 1: unreadable or malformed JSON, unknown icon or group type, duplicate id, unknown flow id, a flow id that is not a CSS identifier, a segment that is not horizontal or vertical, a connector without exactly two points, two node hit boxes that overlap, a node past the canvas, an edge `from` or `to` that is not a node or pool id, a spec that still carries `sections`, a `title`, `intro` or `subintro` that is not a string, a `facts` that is not an object, a `facts` region that is empty or not a string, a `facts` azs that is not a positive whole number, an unknown `facts` key, a panel without a title or elements, a duplicate panel id, an unknown presentation, an unknown element type, an element missing a required text, an unknown AWS element icon, a `lucide:` icon whose name does not match `^[a-z0-9]+(-[a-z0-9]+)*$`, a panel `layout` other than `grid` or `rail`, a `title_icon` on an element without a `title`, an item `step` that is not an arrow label of the spec or that sits outside a beside panel.
 
-Warnings print and the page is still written: a `subintro` with no `intro`, a flow without a caption, no panels, no panel titled `Architecture explained`, a group title and subtitle wider than the group (7 units per title character, 6.5 per subtitle character, plus the icon offset; the layout checks use the measured 6.4 and 5.6), a label wider than 7 units per character at the node width, a subline wider than 6.2 units per character, an icon wider than its node, a pool line wider than the pool, an edge end more than 8 units from every node, pool and group edge, a clickable box without a three-part `detail`, an en or em dash in any text, a spec that still carries `hint` (the field is no longer read and can be deleted; exit code stays 0); and layout warnings: a straight arrow that cannot sit centred at both ends, an end that misses the icon, two arrows side by side less than 8 apart, an arrow through a group title, a label over a node's icon or text, a label on a group border or over a group title, a label on the line of any arrow, a badge more than 2 units off its own arrow, a hub that joins three or more nodes but sits more than 80 units off their middle.
+Warnings print and the page is still written: a `subintro` with no `intro`, a flow without a caption, no panels, an element with a `title` but no `title_icon`, a Lucide icon that could not be loaded (one warning per name), no panel titled `Architecture explained`, a group title and subtitle wider than the group (7 units per title character, 6.5 per subtitle character, plus the icon offset; the layout checks use the measured 6.4 and 5.6), a label wider than 7 units per character at the node width, a subline wider than 6.2 units per character, an icon wider than its node, a pool line wider than the pool, an edge end more than 8 units from every node, pool and group edge, a clickable box without a three-part `detail`, an en or em dash in any text, a spec that still carries `hint` (the field is no longer read and can be deleted; exit code stays 0); and layout warnings: a straight arrow that cannot sit centred at both ends, an end that misses the icon, two arrows side by side less than 8 apart, an arrow through a group title, a label over a node's icon or text, a label on a group border or over a group title, a label on the line of any arrow, a badge more than 2 units off its own arrow, a hub that joins three or more nodes but sits more than 80 units off their middle.
 
 Each flow label and badge belongs to the nearest segment of its flow in the spec points, and moves across with that segment when the renderer shifts the arrow onto a port: up or down for a horizontal segment, left or right for a vertical one. Hovering a node keeps the labels and badges of its arrows, and a highlighted arrow shows its label in a box.
 

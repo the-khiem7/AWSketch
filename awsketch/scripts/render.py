@@ -6,12 +6,16 @@ Usage:
   uv run awsketch/scripts/render.py <spec.json> --check
   uv run awsketch/scripts/render.py --list-icons
 
-The spec is validated first; errors stop the render (exit 1), warnings are printed and the page is still written. The page is assets/shell.html with its slots filled; only the icons the spec uses are inlined.
+The spec is validated first; errors stop the render (exit 1), warnings are printed and the page is still written. The page is assets/shell.html with its slots filled; only the icons the spec uses are inlined. A panel icon written lucide:<name> is fetched from the pinned Lucide release (cached per user; AWSKETCH_ICON_CACHE moves the cache, AWSKETCH_OFFLINE=1 never uses the network); an icon that cannot be loaded is left out with a warning.
 """
 import argparse
+import http.client
 import json
+import os
 import re
 import sys
+import urllib.request
+import xml.etree.ElementTree as ET
 from html import escape
 from pathlib import Path
 
@@ -706,6 +710,25 @@ STEP_NAME = re.compile(r"^[A-Z]+[1-9][0-9]*$")
 ELEMENT_TYPES = ("paragraph", "list", "steps", "callout", "facts", "compare", "quote")
 PANEL_ID = re.compile(r"^[a-z][a-z0-9-]*$")
 ARCH_TITLE = "architecture explained"
+# Panel layouts: grid fills two columns row by row under a full-width lead; rail puts each element's title in a left column.
+LAYOUTS = ("grid", "rail")
+# In a grid panel these elements take the full width; any other element takes one column, or both when it would stand alone in its row.
+WIDE_ELEMENTS = ("callout", "compare", "facts")
+
+# Lucide icons, fetched at render time and inlined as symbols so the page needs no network.
+LUCIDE_VERSION = "1.73.0"
+LUCIDE_URL = "https://cdn.jsdelivr.net/npm/lucide-static@" + LUCIDE_VERSION + "/icons/{name}.svg"
+LUCIDE_PREFIX = "lucide:"
+LUCIDE_NAME = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
+LUCIDE_LICENSE = SKILL / "assets" / "lucide-license.txt"
+LUCIDE_TIMEOUT = 5
+# A real Lucide icon is under 2 KB; anything larger is not one.
+LUCIDE_MAX_BYTES = 65536
+# Only these drawing elements and geometry attributes survive the sanitiser; the fetched file is untrusted.
+LUCIDE_TAGS = ("path", "circle", "rect", "line", "polyline", "polygon", "ellipse")
+LUCIDE_ATTRS = ("d", "cx", "cy", "r", "rx", "ry", "x", "y", "width", "height", "x1", "y1", "x2", "y2", "points")
+# Characters path data and coordinates are made of; a value with any other character is dropped.
+LUCIDE_VALUE = re.compile(r"^[0-9A-Za-z\s.,+\-]*$")
 
 
 def slug(text):
@@ -736,7 +759,7 @@ def panel_texts(panels):
 
     def walk(v, key=None):
         if isinstance(v, str):
-            if key not in ("type", "icon", "id", "presentation"):
+            if key not in ("type", "icon", "title_icon", "id", "presentation", "layout"):
                 out.append(v)
         elif isinstance(v, list):
             for x in v:
@@ -771,6 +794,8 @@ def validate_panels(spec, index):
         pres = p.get("presentation", "tabs")
         if pres not in PRESENTATIONS:
             errors.append(f"panel {name!r}: unknown presentation {pres!r}; use one of {', '.join(PRESENTATIONS)}")
+        if p.get("layout", "grid") not in LAYOUTS:
+            errors.append(f"panel {name!r}: unknown layout {p['layout']!r}; use one of {', '.join(LAYOUTS)}")
         els = p.get("elements")
         if not isinstance(els, list) or not els:
             errors.append(f"panel {name!r}: needs a non-empty list of elements")
@@ -780,7 +805,9 @@ def validate_panels(spec, index):
             if not isinstance(e, dict) or e.get("type") not in ELEMENT_TYPES:
                 errors.append(f"{where}: type must be one of {', '.join(ELEMENT_TYPES)}")
                 continue
-            errors += validate_element(e, where, index, steps, pres == BESIDE)
+            errs, ws = validate_element(e, where, index, steps, pres == BESIDE)
+            errors += errs
+            warns += ws
     if panels and not any(str(p.get("title", "")).strip().lower() == ARCH_TITLE for p in panels if isinstance(p, dict)):
         warns.append("no panel titled 'Architecture explained'; write it from the documents the diagram was drawn from")
     if not panels:
@@ -788,17 +815,40 @@ def validate_panels(spec, index):
     return errors, warns
 
 
+def icon_problem(value, index):
+    """What is wrong with a panel icon value, or None: an AWS icon id from the index, or lucide:<name>."""
+    if not isinstance(value, str):
+        return f"unknown icon {value!r}; give an AWS icon id or lucide:<name>"
+    if value.startswith(LUCIDE_PREFIX):
+        name = value[len(LUCIDE_PREFIX):]
+        if not LUCIDE_NAME.match(name):
+            return f"bad Lucide icon name {name!r}; write lucide:<name> with lowercase letters, digits and single hyphens, e.g. lucide:shield-check"
+        return None
+    return None if value in index else f"unknown icon {value!r}"
+
+
 def validate_element(e, where, index, steps=frozenset(), beside=False):
-    t, errs = e["type"], []
+    """Return (errors, warnings) of one element."""
+    t, errs, warns = e["type"], [], []
 
     def need_text(obj, ctx, keys=("text",)):
         for k in keys:
             if not isinstance(obj.get(k), str) or not obj[k].strip():
                 errs.append(f"{ctx}: needs a non-empty {k!r}")
 
-    def icon_ok(obj, ctx):
-        if obj.get("icon") is not None and obj["icon"] not in index:
-            errs.append(f"{ctx}: unknown icon {obj['icon']!r}")
+    def icon_ok(obj, ctx, key="icon"):
+        if obj.get(key) is not None:
+            problem = icon_problem(obj[key], index)
+            if problem:
+                errs.append(f"{ctx}: {problem}")
+
+    titled = isinstance(e.get("title"), str) and bool(e["title"].strip())
+    if e.get("title_icon") is not None:
+        if not titled:
+            errs.append(f"{where}: 'title_icon' needs a 'title'; the icon is shown with the title")
+        icon_ok(e, where, "title_icon")
+    elif titled:
+        warns.append(f"{where}: has a title but no 'title_icon'; add an AWS icon id or lucide:<name> where one fits")
 
     if t in ("paragraph", "callout"):
         need_text(e, where)
@@ -830,7 +880,108 @@ def validate_element(e, where, index, steps=frozenset(), beside=False):
     elif t == "quote":
         need_text(e, where, ("text", "source"))
         icon_ok(e, where)
-    return errs
+    return errs, warns
+
+
+def lucide_names(spec):
+    """Names of the Lucide icons the panels draw, in first-use order: title icons, list and facts item icons, quote icons."""
+    names = []
+
+    def add(value):
+        if isinstance(value, str) and value.startswith(LUCIDE_PREFIX):
+            name = value[len(LUCIDE_PREFIX):]
+            if LUCIDE_NAME.match(name) and name not in names:
+                names.append(name)
+    for p in spec.get("panels", []):
+        for e in p.get("elements", []):
+            add(e.get("title_icon"))
+            if e["type"] == "quote":
+                add(e.get("icon"))
+            elif e["type"] in ("list", "facts"):
+                for it in items_of(e):
+                    add(it.get("icon"))
+    return names
+
+
+def lucide_cache_dir():
+    """Per-user cache folder of sanitised icons, outside the repository; AWSKETCH_ICON_CACHE replaces it."""
+    given = os.environ.get("AWSKETCH_ICON_CACHE")
+    if given:
+        return Path(given)
+    if os.name == "nt":
+        base = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
+    else:
+        base = os.environ.get("XDG_CACHE_HOME") or str(Path.home() / ".cache")
+    return Path(base) / "awsketch" / "lucide" / LUCIDE_VERSION
+
+
+def sanitise_lucide(text):
+    """Return the drawing markup of a Lucide SVG, or None when the file is not a usable icon.
+
+    The file is untrusted: it is parsed as XML and rebuilt from the allowed elements and geometry attributes only, so scripts, links, event handlers, styles and foreign objects never reach the page."""
+    # No Lucide icon has a DOCTYPE; refusing one rules out entity tricks (expansion bombs) in the stdlib parser, which is the only parser allowed here.
+    if len(text) > LUCIDE_MAX_BYTES or "<!DOCTYPE" in text.upper() or "<!ENTITY" in text.upper():
+        return None
+    try:
+        root = ET.fromstring(text)
+    except (ET.ParseError, ValueError):
+        return None
+    if root.tag.rsplit("}", 1)[-1] != "svg":
+        return None
+    out = []
+    for child in root:
+        tag = child.tag.rsplit("}", 1)[-1] if isinstance(child.tag, str) else ""
+        if tag not in LUCIDE_TAGS:
+            continue
+        attrs = "".join(f' {k}="{escape(v, quote=True)}"' for k, v in child.attrib.items() if k in LUCIDE_ATTRS and LUCIDE_VALUE.match(v))
+        out.append(f"<{tag}{attrs}/>")
+    return "".join(out) or None
+
+
+def fetch_lucide(name):
+    """Download one icon from the pinned Lucide release; None on any network or HTTP failure (offline and unknown name look the same)."""
+    req = urllib.request.Request(LUCIDE_URL.format(name=name), headers={"User-Agent": "awsketch-render"})
+    try:
+        with urllib.request.urlopen(req, timeout=LUCIDE_TIMEOUT) as resp:
+            return resp.read(LUCIDE_MAX_BYTES + 1).decode("utf-8")
+    except (OSError, ValueError, http.client.HTTPException):
+        return None
+
+
+def load_lucide(names):
+    """Return ({name: drawing markup}, warnings) for the Lucide icons the page uses.
+
+    The cache is read first and its files are sanitised again on the way in. A missing icon is fetched unless AWSKETCH_OFFLINE=1, sanitised, then cached in its sanitised form. An icon that can be neither read nor fetched gets one warning and is left out; the page still renders."""
+    cache, offline = lucide_cache_dir(), os.environ.get("AWSKETCH_OFFLINE") == "1"
+    found, warns = {}, []
+    for name in names:
+        path, inner = cache / f"{name}.svg", None
+        try:
+            if path.is_file():
+                inner = sanitise_lucide(path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError):
+            inner = None
+        if inner is None and not offline:
+            raw = fetch_lucide(name)
+            inner = sanitise_lucide(raw) if raw else None
+            if inner:
+                try:
+                    cache.mkdir(parents=True, exist_ok=True)
+                    path.write_text(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">{inner}</svg>', encoding="utf-8")
+                except OSError:
+                    pass
+        if inner:
+            found[name] = inner
+        else:
+            why = "AWSKETCH_OFFLINE is set" if offline else "the fetch failed, the name is unknown or the file is unusable"
+            warns.append(f"Lucide icon {name!r} is not in the cache ({cache}) and {why}; its element shows without the icon")
+    return found, warns
+
+
+def lucide_license_comment():
+    """The Lucide licence as an HTML comment, for the page that inlines Lucide symbols."""
+    text = LUCIDE_LICENSE.read_text(encoding="utf-8").strip().replace("-->", "- ->")
+    return f"<!--\nlucide-static {LUCIDE_VERSION} - LICENSE\n\n{text}\n-->"
 
 
 def lead_text(it):
@@ -839,14 +990,35 @@ def lead_text(it):
     return lead + escape(it.get("text", ""))
 
 
-def build_panels(spec, index):
+def wide_blocks(els, lead_i):
+    """Indexes of the elements of a grid panel that take both columns: the wide types, and a one-column element left alone in its row (before a wide element or at the end), so no row holds content on one side only. The lead is not counted; it always spans."""
+    out, pending = set(), None
+    for i, e in enumerate(els):
+        if i == lead_i:
+            continue
+        if e["type"] in WIDE_ELEMENTS:
+            if pending is not None:
+                out.add(pending)
+                pending = None
+            out.add(i)
+        elif pending is None:
+            pending = i
+        else:
+            pending = None
+    if pending is not None:
+        out.add(pending)
+    return out
+
+
+def build_panels(spec, index, lucide=None):
     """Return (panels region, beside region) as HTML.
 
-    The panels region holds one hidden sprite of the icons every element uses, then one group per tabs or story presentation, in the order the presentations first appear; a spec with only beside panels gets the sprite alone there. The beside region is the panel list that sits next to the drawing, its divider and the phone launcher, empty when no panel is beside."""
+    The panels region holds one hidden sprite of the icons every element uses, then one group per tabs or story presentation, in the order the presentations first appear; a spec with only beside panels gets the sprite alone there. The beside region is the panel list that sits next to the drawing, its divider and the phone launcher, empty when no panel is beside. `lucide` maps the name of each Lucide icon that could be loaded to its drawing markup; an icon missing from it is left out and its element shows without it."""
     panels = spec.get("panels", [])
     if not panels:
         return "", ""
-    used = []
+    lucide = lucide or {}
+    used, used_lucide = [], []
     # the flow of each arrow label, so a stepped item takes its flow's colour
     flow_by_step = {lb: spec["edges"][i]["flow"] for i, lb in step_labels(spec).items()}
 
@@ -857,17 +1029,38 @@ def build_panels(spec, index):
             return "", ""
         return f' class="has-step" data-step="{s}" tabindex="0" role="button" aria-pressed="false" style="--c:var(--{flow_by_step[s]})"', f'<span class="bs-st">{s}</span>'
 
-    def icon(it):
-        if not it.get("icon"):
-            return ""
-        if it["icon"] not in used:
-            used.append(it["icon"])
-        return f'<svg class="pn-ic" aria-hidden="true"><use href="#p-{it["icon"]}"/></svg>'
+    def lucide_svg(name, cls):
+        if name not in used_lucide:
+            used_lucide.append(name)
+        return f'<svg class="{cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#l-{name}"/></svg>'
 
-    def element(e):
+    def icon(it):
+        """Icon that leads a list row, a fact or a quote source; empty for no icon or a Lucide icon that could not be loaded."""
+        v = it.get("icon")
+        if not v:
+            return ""
+        if v.startswith(LUCIDE_PREFIX):
+            name = v[len(LUCIDE_PREFIX):]
+            return f'<span class="pn-ic pn-lt">{lucide_svg(name, "pn-lu")}</span>' if name in lucide else ""
+        if v not in used:
+            used.append(v)
+        return f'<svg class="pn-ic" aria-hidden="true"><use href="#p-{v}"/></svg>'
+
+    def title_tile(v):
+        """The tile that carries an element title's icon: white for an AWS icon, soft grey for a Lucide line icon; empty when there is none to show, so no empty tile is left."""
+        if not v:
+            return ""
+        if v.startswith(LUCIDE_PREFIX):
+            name = v[len(LUCIDE_PREFIX):]
+            return f'<span class="pn-ti">{lucide_svg(name, "pn-lu")}</span>' if name in lucide else ""
+        if v not in used:
+            used.append(v)
+        return f'<span class="pn-ti pn-ta"><svg class="pn-tia" aria-hidden="true"><use href="#p-{v}"/></svg></span>'
+
+    def element(e, lead=False, span=False):
         t = e["type"]
         if t == "paragraph":
-            body = f'<p class="pn-el pn-para">{escape(e["text"])}</p>'
+            body = f'<p class="pn-el pn-para{" pn-lead" if lead else ""}">{escape(e["text"])}</p>'
         elif t == "callout":
             body = f'<p class="pn-el pn-callout">{escape(e["text"])}</p>'
         elif t == "list":
@@ -883,11 +1076,20 @@ def build_panels(spec, index):
                     f'<div class="pn-rj"><span class="pn-tg">Rejected</span><b>{escape(rj["title"])}</b><p>{escape(rj["text"])}</p></div></div>')
         else:
             body = f'<figure class="pn-el pn-quote"><blockquote>{escape(e["text"])}</blockquote><figcaption>{icon(e)}<span>{escape(e["source"])}</span></figcaption></figure>'
-        title = f'<p class="pn-bt">{escape(e["title"])}</p>' if e.get("title") else ""
-        return f'<div class="pn-blk">{title}{body}</div>'
+        title = f'<h3 class="pn-bt">{title_tile(e.get("title_icon"))}<span>{escape(e["title"])}</span></h3>' if e.get("title") else ""
+        classes = "pn-blk" + (" pn-t" if title else "") + (" pn-lb" if lead else "") + (" pn-span" if span else "")
+        return f'<div class="{classes}">{title}{body}</div>'
 
-    def body(p):
-        return '<div class="pn-body">' + "".join(element(e) for e in p["elements"]) + "</div>"
+    def body(p, beside=False):
+        """The elements of a panel: the first paragraph first as the lead, then the others in spec order. A beside panel is too narrow for either layout, so it carries none and stacks."""
+        els = p["elements"]
+        lead_i = next((i for i, e in enumerate(els) if e["type"] == "paragraph"), None)
+        layout = p.get("layout", "grid")
+        wide = wide_blocks(els, lead_i) if layout == "grid" and not beside else set()
+        order = ([lead_i] if lead_i is not None else []) + [i for i in range(len(els)) if i != lead_i]
+        blocks = "".join(element(els[i], i == lead_i, i in wide) for i in order)
+        attr = "" if beside else f' data-layout="{layout}"'
+        return f'<div class="pn-body"{attr}>{blocks}</div>'
 
     def tabs(group):
         head = "".join(
@@ -910,7 +1112,7 @@ def build_panels(spec, index):
         marks = [it["step"] for _, p in group for e in p["elements"] for it in items_of(e) if e["type"] in ("list", "steps", "facts") and it.get("step")]
         chips = "".join(f'<button type="button" class="bs-chip" data-step="{s}" aria-pressed="false" style="--c:var(--{flow_by_step[s]})">{s}</button>' for s in marks)
         chips = f'<div class="bs-chips" id="bs-chips" role="group" aria-label="Steps">{chips}</div>' if chips else ""
-        secs = "".join(f'<section class="bs-pn" aria-labelledby="bh-{pid}"><h2 class="bs-pt" id="bh-{pid}">{escape(p["title"])}</h2>{body(p)}</section>' for pid, p in group)
+        secs = "".join(f'<section class="bs-pn" aria-labelledby="bh-{pid}"><h2 class="bs-pt" id="bh-{pid}">{escape(p["title"])}</h2>{body(p, True)}</section>' for pid, p in group)
         top = (f'<div class="bs-top"><div class="bs-hd"><span class="bs-ttl" id="bs-ttl">{escape(group[0][1]["title"])}</span><span class="bs-cnt" id="bs-cnt"></span></div>'
                '<button type="button" class="tool media" id="bs-x" aria-label="Close the panels"><svg class="ic" aria-hidden="true"><use href="#i-chevron-down"/></svg></button></div>')
         return (f'<aside class="bs" id="bs" aria-label="Panels beside the diagram">{top}{chips}<div class="bs-in" id="bs-in" role="region" aria-label="Panels" tabindex="0">{secs}</div></aside>'
@@ -924,7 +1126,10 @@ def build_panels(spec, index):
     beside = groups.pop(BESIDE, [])
     html = "".join(builders[pres](group) for pres, group in groups.items())
     beside_html = side(beside) if beside else ""
-    sprite = '<svg aria-hidden="true" style="display:none"><defs>' + "".join(symbol_for(i, index, "p") for i in used) + "</defs></svg>"
+    symbols = "".join(symbol_for(i, index, "p") for i in used) + "".join(f'<symbol id="l-{n}" viewBox="0 0 24 24">{lucide[n]}</symbol>' for n in used_lucide)
+    # the Lucide licence travels with the Lucide symbols, once
+    notice = lucide_license_comment() if used_lucide else ""
+    sprite = notice + '<svg aria-hidden="true" style="display:none"><defs>' + symbols + "</defs></svg>"
     if not html:
         return sprite, beside_html
     return f'<div class="panels">{sprite}{html}</div>', beside_html
@@ -956,14 +1161,14 @@ def build_facts(spec, index):
     return f'<ul class="hd-f" aria-label="Facts">{lis}</ul>{sprite}'
 
 
-def render(spec, index):
+def render(spec, index, lucide=None):
     flow_vars, flow_rules = flow_css(spec)
     detail = {e["id"]: e["detail"] for e in spec.get("pools", []) + spec.get("nodes", []) if e.get("detail") and e.get("clickable", True)}
     chips = "\n    ".join(
         f'<button class="chip" id="f-{f["id"]}" data-f="{f["id"]}" data-caption="{flow_caption(f)}" aria-pressed="false" aria-label="Flow {flow_letter(i)}: {escape(f["label"], quote=True)}"><i style="background:var(--{f["id"]})"></i><span class="n">{flow_letter(i)}</span><span class="t">{escape(f["label"])}</span></button>'
         for i, f in enumerate(spec.get("flows", []))
     )
-    panels_html, beside_html = build_panels(spec, index)
+    panels_html, beside_html = build_panels(spec, index, lucide)
     slots = {
         "title": escape(spec.get("title", "AWS diagram")),
         "intro": escape(spec.get("intro", "")),
@@ -1023,8 +1228,11 @@ def main():
     if args.check:
         print(f"ok: 0 errors, {len(warns)} warning(s)")
         return 0
-    Path(args.output).write_text(render(spec, index), encoding="utf-8")
-    print(f"wrote {args.output} ({len(warns)} warning(s))")
+    lucide, lucide_warns = load_lucide(lucide_names(spec))
+    for w in lucide_warns:
+        print("warning: " + w, file=sys.stderr)
+    Path(args.output).write_text(render(spec, index, lucide), encoding="utf-8")
+    print(f"wrote {args.output} ({len(warns) + len(lucide_warns)} warning(s))")
     return 0
 
 

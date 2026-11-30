@@ -29,14 +29,32 @@ body{background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:15px
 /* == Panels == tabs and stories built from the element template: every element is its own bordered block, the panels sit centred under the drawing at most 1240px wide, and the phone rules at the end of the file restyle them for a narrow screen. Sub-titles are sentence case. */
 .panels{width:min(100%,1240px);justify-self:center;min-width:0;display:grid;gap:40px}
 .pn-group{min-width:0}
-/* blocks flow down one column and into a second when the width holds two of 440px; a block never splits across columns */
-.pn-body{columns:2 440px;column-gap:20px}
-.pn-blk{min-width:0;break-inside:avoid;margin-bottom:18px}
-.pn-bt{display:flex;align-items:center;gap:8px;margin:0 0 8px 2px;font:600 13px var(--sans);color:var(--muted)}
-.pn-bt::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--accent)}
+/* a panel body is a grid of blocks (title and element): one column by default (beside panels and the phone), two for layout grid, and a title rail beside the content for layout rail. Blocks align to their start, so a short card is never stretched to the height of its row partner. The lead block (the first paragraph) and wide blocks span every column. */
+.pn-body{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;align-items:start}
+.pn-body[data-layout="grid"]{grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 20px}
+.pn-body[data-layout="rail"]{gap:0}
+.pn-lb,.pn-span{grid-column:1/-1}
+.pn-blk{min-width:0}
+/* element title: ink colour, larger and heavier than the body text, led by an icon tile; a title whose icon is missing keeps no tile and no gap */
+.pn-bt{display:flex;align-items:center;gap:10px;margin:0 0 12px;font:700 17px/1.3 var(--sans);letter-spacing:-.005em;color:var(--fg)}
+.pn-ti{display:inline-grid;place-items:center;width:32px;height:32px;box-sizing:border-box;border-radius:10px;background:var(--soft);color:var(--fg);flex:0 0 auto}
+.pn-ta{background:#fff;border:1px solid var(--line)}
+.pn-tia{width:22px;height:22px}
+.pn-lu{width:18px;height:18px;flex:0 0 auto}
 .pn-el{background:var(--card);border:1px solid var(--line);border-radius:var(--r-l);margin:0}
 .pn-ic{width:34px;height:34px;flex:0 0 auto;border-radius:6px}
+.pn-lt{display:grid;place-items:center;border-radius:10px;background:var(--soft);color:var(--fg)}
 .pn-para{padding:18px 20px;font-size:15.5px;line-height:1.6}
+.pn-lead{padding:24px 30px;font-size:20px;line-height:1.55}
+/* layout grid: the lead is a full-width card above the two columns */
+/* layout rail: the lead stands open, then each titled block is a row, the title in a rail at the left and the content filling the rest; a block without a title spans both columns; hairlines separate the rows */
+.pn-body[data-layout="rail"] .pn-lead{padding:0;border:0;background:none;border-radius:0;font-size:23px;line-height:1.5;letter-spacing:-.005em;max-width:920px}
+.pn-body[data-layout="rail"] .pn-lb{padding-bottom:26px}
+.pn-body[data-layout="rail"] .pn-blk:not(.pn-lb){display:grid;grid-template-columns:232px minmax(0,1fr);gap:32px;padding:24px 0;border-top:1px solid var(--line);align-items:start}
+.pn-body[data-layout="rail"] .pn-blk:not(.pn-lb):last-child{border-bottom:1px solid var(--line)}
+.pn-body[data-layout="rail"] .pn-blk:not(.pn-lb):not(.pn-t){grid-template-columns:minmax(0,1fr)}
+.pn-body[data-layout="rail"] .pn-bt{margin:0;align-items:flex-start}
+.pn-body[data-layout="rail"] .pn-ti+span{padding-top:5px}
 .pn-callout{position:relative;padding:14px 18px 14px 52px;font-weight:600;font-size:16px;line-height:1.4;background:color-mix(in srgb,var(--accent) 11%,var(--card));border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
 .pn-callout::before{content:"i";position:absolute;left:18px;top:50%;margin-top:-11px;width:22px;height:22px;border-radius:50%;background:var(--accent);color:#16202B;display:grid;place-items:center;font:700 13px var(--mono)}
 .pn-list,.pn-steps,.pn-facts{list-style:none;margin:0;padding:0}
@@ -93,9 +111,13 @@ body{background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:15px
 .bs,.bs-div,.bs-top,.bs-chips,#bs-open{display:none}
 .bs-pn{background:var(--card);border:1px solid var(--line);border-radius:var(--r-l);padding:16px 14px 6px}
 .bs-pt{margin:0 0 12px 4px;font:700 17px var(--sans);letter-spacing:-.01em}
-.bs .pn-body{columns:1}
 .bs .pn-el{background:none;border:0;border-radius:0}
 .bs .pn-para,.bs .pn-quote{padding:2px 4px 6px}
+.bs .pn-lead{padding:2px 4px 6px;font-size:16px;line-height:1.55}
+.bs .pn-bt{font-size:15px}
+.bs .pn-ti{width:28px;height:28px;border-radius:8px}
+.bs .pn-lu{width:16px;height:16px}
+.bs .pn-tia{width:20px;height:20px}
 .bs .pn-callout{padding:12px 14px 12px 48px;border:1px solid color-mix(in srgb,var(--accent) 45%,var(--line));border-radius:12px;background:color-mix(in srgb,var(--accent) 11%,var(--card))}
 .bs .pn-callout::before{left:14px}
 .bs .pn-list,.bs .pn-steps{padding:0}
@@ -105,7 +127,7 @@ body{background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:15px
 .bs .pn-facts li{border:1px solid var(--line);border-radius:12px}
 .bs .pn-list li,.bs .pn-steps li{padding:10px;border-radius:12px;gap:12px}
 .bs .pn-cmp{grid-template-columns:1fr}
-.bs .pn-bt{margin-left:4px}
+.bs .pn-bt{margin:0 0 8px 4px}
 /* an item that names a step: a rounded row, the step pill in its flow colour, the row tinted and outlined when its arrow is the one shown */
 .bs .has-step{cursor:pointer;margin:2px 0;border:1.5px solid transparent;border-radius:12px;transition:background .15s,border-color .15s}
 .bs .has-step:hover{background:var(--soft)}
@@ -116,6 +138,7 @@ body{background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:15px
 .bs .pn-list .pn-ic,.bs .pn-facts .pn-ic{width:28px;height:28px}
 /* AWS resource icons are dark line art; in Night they sit on a white tile like the icons of the drawing */
 body.night .bs .pn-ic{background:#fff;padding:2px;box-sizing:border-box}
+body.night .bs .pn-lt{background:var(--soft);padding:0}
 .bs-chip{flex:0 0 auto;min-width:44px;height:40px;padding:0 10px;border:2px solid var(--c);border-radius:var(--r-s);background:var(--card);color:var(--fg);font:700 13px var(--mono);cursor:pointer}
 @media (min-width:701px){
   /* the list is a quarter of the width left of the divider until --bsw (set by a drag or the keyboard) takes over; it never goes under 220px or over half the stage */
@@ -480,7 +503,15 @@ body.fit .sheet>svg{min-width:0;max-width:none}
   .panels{gap:28px}
   .pn-tab{min-height:44px;padding:0 14px}
   .pn-toc a{min-height:44px;box-sizing:border-box}
-  .pn-para{font-size:16px}
+  .pn-para{font-size:15.5px}
+  /* both layouts stack: one column, the title above its content */
+  .pn-body[data-layout="grid"]{grid-template-columns:minmax(0,1fr);gap:20px}
+  .pn-body[data-layout="rail"] .pn-blk:not(.pn-lb){grid-template-columns:minmax(0,1fr);gap:10px;padding:18px 0}
+  .pn-body[data-layout="rail"] .pn-bt{align-items:center}
+  .pn-body[data-layout="rail"] .pn-ti+span{padding-top:0}
+  .pn-lead,.pn-body[data-layout="rail"] .pn-lead{font-size:18px;line-height:1.5}
+  .pn-lead{padding:16px 18px}
+  .pn-body[data-layout="rail"] .pn-lead{padding:0}
   .pn-facts,.pn-cmp{grid-template-columns:1fr}
   .pn-sec h2{font-size:20px}
 }

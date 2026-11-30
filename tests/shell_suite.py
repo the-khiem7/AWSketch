@@ -35,6 +35,8 @@ SPECS = [
     ("plain-arrows", ROOT / "tests" / "fixtures" / "plain-arrows.json"),
     ("atlantic", ATLANTIC),
 ]
+FIXTURES = ROOT / "tests" / "fixtures"
+LUCIDE_CACHE = SUITE / "lucide-cache"
 BROWSER_ARGS = ["--disable-gpu", "--disable-gpu-rasterization", "--disable-lcd-text", "--font-render-hinting=none",
                 "--num-raster-threads=1", "--disable-partial-raster", "--disable-skia-runtime-opts", "--force-color-profile=srgb"]
 SIZES = [(1440, 900), (1100, 800), (1280, 600), (390, 800)]
@@ -43,6 +45,22 @@ PLAIN_RGB = "rgb(125, 137, 152)"
 
 
 # ---------------------------------------------------------------- helpers
+
+def lucide_env():
+    """Point the renderer at a fresh copy of the Lucide fixtures and keep it off the network, so no render in the suite needs a connection."""
+    shutil.rmtree(LUCIDE_CACHE, ignore_errors=True)
+    shutil.copytree(FIXTURES / "lucide", LUCIDE_CACHE)
+    os.environ["AWSKETCH_ICON_CACHE"] = str(LUCIDE_CACHE)
+    os.environ["AWSKETCH_OFFLINE"] = "1"
+
+
+def renderer():
+    """The renderer module, for the checks that call its functions."""
+    if str(RENDER.parent) not in sys.path:
+        sys.path.insert(0, str(RENDER.parent))
+    import render as rr
+    return rr
+
 
 def norm(s):
     return " ".join((s or "").split())
@@ -517,7 +535,9 @@ def sc_icons(e):
     for bad in ("&#8645;", "&#10074;", "&#9790;", "&#9998;", "\u21c5", "\u275a", "\u263e", "\u270e", "\u00b7", "\\00B7", "\u00d7"):
         check(bad not in src, f"old control glyph {bad!r} still in the page")
     check(".n::after" not in src, "chip dot rule still in the page")
-    check(src.count("Copyright (c) 2026 Lucide Icons and Contributors") == 1, "Lucide licence text missing or repeated")
+    # the shell's own comment for its control icons, plus one beside the panel symbols when the spec has Lucide panel icons
+    want = 1 + (1 if renderer().lucide_names(spec_json(e)) else 0)
+    check(src.count("Copyright (c) 2026 Lucide Icons and Contributors") == want, f"Lucide licence text: {src.count('Copyright (c) 2026 Lucide Icons and Contributors')} times, want {want}")
 
 
 def apart(a, b, tol=0.5):
@@ -2267,10 +2287,23 @@ def sc_panels(e):
     ev(pg, "document.querySelectorAll('.pn-pane').forEach(p=>p.hidden=false)")
     icons = ev(pg, """[...document.querySelectorAll('.panels use,.bs-in use')].map(u=>{const id=u.getAttribute('href').slice(1),s=document.getElementById(id),r=u.ownerSVGElement.getBoundingClientRect();
       return [id,!!s&&s.children.length>0,document.querySelectorAll('[id="'+id+'"]').length,r.width]})""")
-    n_icons = sum(1 for p in panels for el in p["elements"] for it in (el.get("items") or [el]) if isinstance(it, dict) and it.get("icon"))
+    # every icon the spec names is drawn once (a Lucide icon only when the fixture cache holds it), as title icon, item icon or quote icon
+    have = {p.stem for p in LUCIDE_CACHE.glob("*.svg")}
+
+    def shown(v):
+        return bool(v) and (not v.startswith("lucide:") or v[len("lucide:"):] in have)
+    n_icons = sum(1 for p in panels for el in p["elements"] for it in (el.get("items") or [el]) if isinstance(it, dict) and shown(it.get("icon")))
+    n_icons += sum(1 for p in panels for el in p["elements"] if el.get("title") and shown(el.get("title_icon")))
     check(len(icons) == n_icons, f"icons rendered: {len(icons)}, in the spec: {n_icons}")
     for id_, has, uniq, w in icons:
-        check(has and uniq == 1 and w >= 20, f"icon {id_} does not resolve: content {has}, ids {uniq}, width {w}")
+        check(has and uniq == 1 and w >= (16 if id_.startswith("l-") else 20), f"icon {id_} does not resolve: content {has}, ids {uniq}, width {w}")
+    # the Lucide licence sits once in the page when Lucide symbols are inlined, and not at all otherwise
+    html = e.spec["html"].read_text(encoding="utf-8")
+    used = renderer().lucide_names(spec)
+    check(html.count("lucide-static 1.73.0 - LICENSE") == (1 if used else 0), f"the Lucide licence comment appears {html.count('lucide-static 1.73.0 - LICENSE')} times for {len(used)} Lucide icons")
+    check(not used or (html.index("lucide-static 1.73.0 - LICENSE") < html.index('id="l-') and "ISC License" in html), "the Lucide licence does not stand before the Lucide symbols")
+    check(not ev(pg, "[...document.querySelectorAll('.pn-body')].some(b=>getComputedStyle(b).columnCount!=='auto')"), "a panel body still uses CSS columns")
+    check(not ev(pg, "[...document.querySelectorAll('.pn-ti,.pn-lt')].some(t=>!t.querySelector('use'))"), "an icon tile is empty")
     dup = ev(pg, "(()=>{const c={};document.querySelectorAll('[id]').forEach(x=>c[x.id]=(c[x.id]||0)+1);return Object.keys(c).filter(k=>c[k]>1)})()")
     check(not dup, f"duplicate ids in the page: {dup}")
     # Night keeps the cards dark
@@ -2334,6 +2367,32 @@ def sc_check(e):
     check(rc == 1 and "type must be one of" in err, f"unknown element type not refused: {rc} {err[:200]!r}")
     rc, err = run_check(e, lambda s: s.__setitem__("panels", [{"title": "A", "elements": [{"type": "list", "items": [{"text": "x", "icon": "no-such-icon"}]}]}]))
     check(rc == 1 and "unknown icon" in err, f"unknown icon not refused: {rc} {err[:200]!r}")
+    # panel layout, title icons and Lucide names
+    one = lambda **kw: [{"title": "A", **kw.pop("panel", {}), "elements": [dict({"type": "paragraph", "text": "x"}, **kw)]}]
+    for good in ("grid", "rail"):
+        rc, err = run_check(e, lambda s, g=good: s.__setitem__("panels", one(panel={"layout": g})))
+        check(rc == 0, f"layout {good!r} is refused: {rc} {err[:200]!r}")
+    for bad in ("columns", "", 5, None):
+        rc, err = run_check(e, lambda s, b=bad: s.__setitem__("panels", one(panel={"layout": b})))
+        check(rc == 1 and "unknown layout" in err, f"layout {bad!r} is not refused: {rc} {err[:200]!r}")
+    rc, err = run_check(e, lambda s: s.__setitem__("panels", [{"title": "A", "presentation": "beside", "layout": "rail", "elements": [{"type": "paragraph", "text": "x"}]}]))
+    check(rc == 0 and "layout" not in err, f"a layout on a beside panel is refused or warned about: {rc} {err[:200]!r}")
+    rc, err = run_check(e, lambda s: s.__setitem__("panels", one(title_icon="lucide:route")))
+    check(rc == 1 and "title_icon" in err and "needs a 'title'" in err, f"a title_icon without a title is not an error: {rc} {err[:200]!r}")
+    rc, err = run_check(e, lambda s: s.__setitem__("panels", one(title="T")))
+    check(rc == 0 and "no 'title_icon'" in err, f"a title without a title_icon is not warned about with exit 0: {rc} {err[:200]!r}")
+    for good in ("lucide:route", "lucide:shield-check", "lucide:x", "lucide:a-arrow-down", "amazon-simple-queue-service"):
+        rc, err = run_check(e, lambda s, g=good: s.__setitem__("panels", one(title="T", title_icon=g)))
+        check(rc == 0 and "no 'title_icon'" not in err, f"title_icon {good!r} is refused or warned about: {rc} {err[:200]!r}")
+    for bad in ("lucide:", "lucide:Route", "lucide:two_words", "lucide:two--hyphens", "lucide:-lead", "lucide:trail-", "lucide:a b", "lucide:../x", "lucide:x.svg"):
+        rc, err = run_check(e, lambda s, b=bad: s.__setitem__("panels", one(title="T", title_icon=b)))
+        check(rc == 1 and "Lucide icon name" in err, f"title_icon {bad!r} is not refused as a bad Lucide name: {rc} {err[:200]!r}")
+        rc, err = run_check(e, lambda s, b=bad: s.__setitem__("panels", [{"title": "A", "elements": [{"type": "list", "items": [{"text": "x", "icon": b}]}]}]))
+        check(rc == 1 and "Lucide icon name" in err, f"an item icon {bad!r} is not refused as a bad Lucide name: {rc} {err[:200]!r}")
+    rc, err = run_check(e, lambda s: s.__setitem__("panels", one(title="T", title_icon="no-such-icon")))
+    check(rc == 1 and "unknown icon" in err, f"an unknown AWS id as title_icon is not an error: {rc} {err[:200]!r}")
+    rc, err = run_check(e, lambda s: s.__setitem__("panels", [{"title": "A", "elements": [{"type": "quote", "text": "x", "source": "y", "icon": "lucide:Bad"}]}]))
+    check(rc == 1 and "Lucide icon name" in err, f"a quote icon with a bad Lucide name is not refused: {rc} {err[:200]!r}")
     # the header's optional fields: facts is an object with a non-empty region and a positive whole azs and no other key; intro and subintro are strings
     for bad, word in (({"region": ""}, "region"), ({"region": 5}, "region"), ({"azs": 0}, "azs"), ({"azs": 2.5}, "azs"), ({"azs": True}, "azs"), ({"azs": "2"}, "azs"),
                       ({"services": 0}, "services"), ({"services": 2.5}, "services"), ({"services": True}, "services"), ({"services": "9"}, "services"),
@@ -2361,6 +2420,152 @@ def sc_check(e):
     check(rc == 0 and "'hint'" not in err, f"a spec without hint is warned about hint: {rc} {err[:200]!r}")
     rc, err = run_check(e, lambda s: None)
     check(rc == 0, f"the unchanged spec fails --check: {rc} {err[:200]!r}")
+
+
+def layout_panels():
+    """Two tabs panels with the same content, one per layout: a lead, a short list beside a long steps block, then two more lists."""
+    def panel(title, layout):
+        return {"title": title, "presentation": "tabs", "layout": layout, "elements": [
+            {"type": "paragraph", "text": "This is the lead paragraph of the panel. It carries the main idea in a few sentences, so a reader who stops here has the point, and it must read as the biggest thing in the panel before any other block."},
+            {"type": "list", "title": "A short block", "title_icon": "lucide:route", "items": [{"lead": "One row.", "text": "A single short row of text.", "icon": "lucide:database"}]},
+            {"type": "steps", "title": "A longer block", "title_icon": "amazon-simple-queue-service", "items": [{"text": f"Step {k} of the longer block says one thing in a sentence of about this length." } for k in range(1, 7)]},
+            {"type": "list", "title": "A third block", "title_icon": "lucide:shapes", "items": [{"lead": "Another row.", "text": "Some text for it."}, {"lead": "A second row.", "text": "More text for it."}]},
+            {"type": "list", "title": "A fourth block", "title_icon": "lucide:layout-grid", "items": [{"lead": "Last row.", "text": "The final text."}]},
+        ]}
+    return [panel("Grid test", "grid"), panel("Rail test", "rail")]
+
+
+# geometry of one panel body: the body, the lead and its font size, and per block the box, the title box and the card box
+LAYOUT_GEOM = """pid=>{const p=document.getElementById(pid),b=p.querySelector('.pn-body'),
+  R=x=>{const r=x.getBoundingClientRect();return {l:r.left,t:r.top,r:r.right,b:r.bottom,w:r.width,h:r.height}},
+  lead=b.querySelector('.pn-lead'),li=b.querySelector('.pn-list li');
+  return {layout:b.dataset.layout,body:R(b),lead:R(lead),leadSize:parseFloat(getComputedStyle(lead).fontSize),bodySize:parseFloat(getComputedStyle(li).fontSize),
+    blks:[...b.querySelectorAll(':scope>.pn-blk')].map(k=>{const t=k.querySelector('.pn-bt'),c=k.querySelector('.pn-el');return {blk:R(k),title:t?R(t):null,card:c?R(c):null}})}}"""
+
+# the height of a card against the height its content needs: the bottom of its last row plus its own padding and border
+CARD_FIT = """pid=>{const c=document.getElementById(pid).querySelector('.pn-body>.pn-blk:nth-child(2) .pn-el'),cs=getComputedStyle(c),r=c.getBoundingClientRect(),
+  last=c.lastElementChild.getBoundingClientRect();return [r.height,last.bottom-r.top+parseFloat(cs.paddingBottom)+parseFloat(cs.borderBottomWidth)]}"""
+
+# the title of every titled element: size, weight, colour, and the tile in front of it
+TITLE_STYLE = """pid=>[...document.getElementById(pid).querySelectorAll('.pn-bt')].map(t=>{const s=getComputedStyle(t),k=t.querySelector('.pn-ti'),u=k&&k.querySelector('use');
+  return {size:parseFloat(s.fontSize),weight:+s.fontWeight,color:s.color,tile:k?k.getBoundingClientRect().width:0,icon:!!u,upper:s.textTransform}})"""
+
+
+def close(a, b, tol=1.5):
+    return abs(a - b) <= tol
+
+
+def sc_layouts(e):
+    h = render_mut(e, lambda s: s.__setitem__("panels", layout_panels()), "layouts")
+    pg = e.open(url=h.as_uri())
+    ink = ev(pg, "getComputedStyle(document.body).color")
+    # grid: the lead spans the width and is the biggest text; the first two blocks sit side by side and fill both columns; a short card keeps its content height
+    g = ev(pg, LAYOUT_GEOM, "tp-grid-test")
+    check(g["layout"] == "grid", f"the first panel is not a grid panel: {g['layout']}")
+    check(close(g["lead"]["w"], g["body"]["w"]) and close(g["lead"]["l"], g["body"]["l"]), f"the lead does not span the full width: {g['lead']} in {g['body']}")
+    check(g["leadSize"] >= g["bodySize"] + 3, f"the lead is not clearly larger than the body text: {g['leadSize']} against {g['bodySize']}")
+    b1, b2, b3, b4 = (k["blk"] for k in g["blks"][1:5])
+    col = (g["body"]["w"] - 20) / 2
+    check(close(b1["l"], g["body"]["l"]) and close(b2["r"], g["body"]["r"]) and close(b1["w"], col) and close(b2["w"], col) and close(b1["t"], b2["t"]) and b1["r"] < b2["l"], f"the first two blocks do not fill both columns side by side: {b1} {b2}")
+    check(close(b3["l"], g["body"]["l"]) and b3["t"] >= max(b1["b"], b2["b"]), f"the third block does not start the next row at the left: {b3}")
+    check(close(b4["r"], g["body"]["r"]) and close(b3["t"], b4["t"]), f"the third and fourth blocks do not sit side by side: {b3} {b4}")
+    card, need = ev(pg, CARD_FIT, "tp-grid-test")
+    check(abs(card - need) <= 2, f"the short card is stretched: height {card:.1f}, content {need:.1f}")
+    check(g["blks"][2]["card"]["h"] > g["blks"][1]["card"]["h"] + 40, "the pair is not uneven, so the stretch check proves nothing")
+    # element titles are clear headings with an icon tile
+    title_px = 0
+    for tab, pid in (("Grid test", "tp-grid-test"), ("Rail test", "tp-rail-test")):
+        pg.get_by_role("tab", name=tab).click()
+        for t in ev(pg, TITLE_STYLE, pid):
+            check(t["size"] >= g["bodySize"] + 2 and t["weight"] >= 700 and t["color"] == ink and t["upper"] == "none", f"{tab}: a title is not a clear heading: {t} (body {g['bodySize']}px, ink {ink})")
+            check(t["tile"] >= 28 and t["icon"], f"{tab}: a title has no icon tile: {t}")
+            title_px = t["size"]
+    r_pre = ev(pg, LAYOUT_GEOM, "tp-rail-test")
+    print(f"    sizes at 1440: title {title_px:g}px, grid lead {g['leadSize']:g}px, rail lead {r_pre['leadSize']:g}px, body {g['bodySize']:g}px")
+    # rail: the title sits left of its content, the lead opens the panel across both
+    r = ev(pg, LAYOUT_GEOM, "tp-rail-test")
+    check(r["layout"] == "rail" and r["leadSize"] >= r["bodySize"] + 3, f"the second panel is not a rail panel or its lead is small: {r['layout']} {r['leadSize']}")
+    for k in r["blks"][1:]:
+        check(k["title"]["r"] <= k["card"]["l"] + 0.5 and abs(k["title"]["t"] - k["card"]["t"]) <= 8, f"a rail title does not sit left of its content: {k['title']} {k['card']}")
+        check(close(k["card"]["r"], r["body"]["r"]) and k["card"]["l"] - r["body"]["l"] >= 200, f"rail content does not fill the right column: {k['card']} in {r['body']}")
+    # on a phone both layouts stack: one column, the title above its content
+    pp = e.open(390, 800, url=h.as_uri())
+    for tab, pid in (("Grid test", "tp-grid-test"), ("Rail test", "tp-rail-test")):
+        pp.get_by_role("tab", name=tab).click()
+        s = ev(pp, LAYOUT_GEOM, pid)
+        check(s["leadSize"] >= s["bodySize"] + 2, f"{tab}: the phone lead is not larger than the body: {s['leadSize']} {s['bodySize']}")
+        check(close(s["lead"]["w"], s["body"]["w"]), f"{tab}: the phone lead does not span the width")
+        for k in s["blks"][1:]:
+            check(k["title"]["b"] <= k["card"]["t"] + 0.5 and close(k["title"]["l"], k["card"]["l"], 2), f"{tab}: a title does not stack above its content on a phone: {k['title']} {k['card']}")
+            check(close(k["blk"]["l"], s["body"]["l"]) and close(k["blk"]["r"], s["body"]["r"]), f"{tab}: a block is not full width on a phone: {k['blk']}")
+        ts = ev(pp, TITLE_STYLE, pid)
+        check(all(t["size"] >= s["bodySize"] + 2 and t["weight"] >= 700 for t in ts), f"{tab}: a phone title is not a clear heading: {ts[0]}")
+        print(f"    {tab} at 390: title {ts[0]['size']:g}px, lead {s['leadSize']:g}px, body {s['bodySize']:g}px")
+        no_hscroll(pp, f"390x800 {tab}")
+
+
+def sc_fallback(e):
+    """A Lucide icon missing from the cache: the render still ends with exit 0, warns once per name, and the element shows without a tile."""
+    d = SUITE / e.spec["name"]
+    spec = spec_json(e)
+    spec["panels"] = [{"title": "Fallback test", "elements": [
+        {"type": "paragraph", "text": "The lead."},
+        {"type": "list", "title": "Missing icons", "title_icon": "lucide:not-in-the-cache", "items": [
+            {"lead": "No icon.", "text": "The icon of this row is missing.", "icon": "lucide:not-in-the-cache"},
+            {"lead": "Icon.", "text": "The icon of this row is cached.", "icon": "lucide:route"}]}]}]
+    j, h = d / "fallback.json", d / "fallback.html"
+    j.write_text(json.dumps(spec), encoding="utf-8")
+    # offline by the switch, and as a failed fetch: the proxy refuses every connection at once, into an empty cache
+    online = {k: v for k, v in os.environ.items() if k != "AWSKETCH_OFFLINE"}
+    # the offline case runs last: its page keeps the cached icon, and the checks below read it
+    cases = [("failed fetch", dict(online, HTTPS_PROXY="http://127.0.0.1:9", HTTP_PROXY="http://127.0.0.1:9", AWSKETCH_ICON_CACHE=str(d / "empty-cache")), d / "empty-cache"),
+             ("AWSKETCH_OFFLINE", dict(os.environ), None)]
+    for tag, cenv, cache in cases:
+        if cache:
+            shutil.rmtree(cache, ignore_errors=True)
+        r = subprocess.run(["uv", "run", str(RENDER), str(j), "-o", str(h)], capture_output=True, text=True, encoding="utf-8", errors="replace", env=cenv)
+        check(r.returncode == 0, f"{tag}: the render of a missing Lucide icon did not exit 0: {r.returncode} {r.stderr[:300]!r}")
+        check(r.stderr.count("'not-in-the-cache'") == 1 and "warning: Lucide icon" in r.stderr, f"{tag}: want one warning naming the icon: {r.stderr!r}")
+        if cache:
+            check(not list(cache.glob("*.svg")), f"{tag}: something was cached though nothing was fetched")
+    pg = e.open(url=h.as_uri())
+    check(ev(pg, "document.querySelector('.pn-bt').children.length") == 1 and ev(pg, "document.querySelectorAll('.pn-ti').length") == 0, "the title kept an empty tile or a gap where its icon is missing")
+    check(txt(pg, ".pn-bt") == "Missing icons", f"the title text changed: {txt(pg, '.pn-bt')!r}")
+    check(ev(pg, "document.querySelectorAll('.pn-list li')[0].querySelector('.pn-ic,.pn-lt')")is None, "a row without its icon keeps an icon slot")
+    check(count(pg, ".pn-list li .pn-lt") == 1, "the row with a cached icon lost it")
+    check(not ev(pg, "[...document.querySelectorAll('.pn-ti,.pn-lt,.pn-ic')].some(t=>!t.querySelector('use')&&t.tagName!=='svg')"), "an empty icon tile is left in the page")
+    check(ev(pg, "document.querySelector('.pn-list li div').getBoundingClientRect().left-document.querySelector('.pn-list').getBoundingClientRect().left") < ev(pg, "document.querySelectorAll('.pn-list li div')[1].getBoundingClientRect().left-document.querySelector('.pn-list').getBoundingClientRect().left"), "the row without an icon does not start further left than the row with one")
+    no_hscroll(pg, "1440x900 fallback")
+
+
+def sc_lucide(e):
+    """The fetched file is untrusted: only drawing elements and geometry attributes reach the page."""
+    rr = renderer()
+    raw = (FIXTURES / "lucide" / "unsafe.svg").read_text(encoding="utf-8")
+    inner = rr.sanitise_lucide(raw)
+    check(inner is not None, "the unsafe fixture was refused whole; its drawing elements should survive")
+    low = inner.lower()
+    for bad in ("script", "href", "onload", "onclick", "style", "foreignobject", "javascript", "alert", "<a "):
+        check(bad not in low, f"the sanitiser kept {bad!r}: {inner}")
+    check(rr.sanitise_lucide("<svg") is None and rr.sanitise_lucide("") is None and rr.sanitise_lucide("<html></html>") is None, "an unparsable or non-SVG file is not refused")
+    check(rr.sanitise_lucide('<!DOCTYPE svg [<!ENTITY a "b">]><svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0"/></svg>') is None, "a file with a DOCTYPE is not refused")
+    check(rr.sanitise_lucide('<svg xmlns="http://www.w3.org/2000/svg"><g><path d="M0 0"/></g></svg>') is None, "a nested drawing element survived")
+    spec = spec_json(e)
+    spec["panels"] = [{"title": "Unsafe icon", "elements": [{"type": "list", "title": "Unsafe", "title_icon": "lucide:unsafe", "items": [{"text": "A row.", "icon": "lucide:unsafe"}]}]}]
+    d = SUITE / e.spec["name"]
+    j, h = d / "unsafe.json", d / "unsafe.html"
+    j.write_text(json.dumps(spec), encoding="utf-8")
+    r = subprocess.run(["uv", "run", str(RENDER), str(j), "-o", str(h)], capture_output=True, text=True, encoding="utf-8", errors="replace")
+    check(r.returncode == 0, f"the render with the unsafe icon failed: {r.stderr[:300]!r}")
+    pg = e.open(url=h.as_uri())
+    st = ev(pg, """(()=>{const s=document.getElementById('l-unsafe');if(!s)return null;const all=[...s.querySelectorAll('*')];
+      return {tags:[...new Set(all.map(x=>x.tagName.toLowerCase()))],attrs:[...new Set(all.flatMap(x=>[...x.attributes].map(a=>a.name)))],html:s.innerHTML}})()""")
+    check(st is not None, "the symbol of the unsafe icon is missing")
+    check(set(st["tags"]) <= {"path", "circle", "rect", "line", "polyline", "polygon", "ellipse"} and st["tags"], f"a disallowed element is in the symbol: {st['tags']}")
+    check(all(a in rr.LUCIDE_ATTRS for a in st["attrs"]) and not any(a.startswith("on") or "href" in a for a in st["attrs"]), f"a disallowed attribute is in the symbol: {st['attrs']}")
+    page = h.read_text(encoding="utf-8")
+    sym = page[page.index('<symbol id="l-unsafe"'):page.index("</symbol>", page.index('<symbol id="l-unsafe"'))]
+    check("script" not in sym.lower() and "onload" not in sym.lower() and "href" not in sym.lower(), f"the unsafe markup reached the page: {sym}")
 
 
 def sc_phonepanels(e):
@@ -2763,6 +2968,7 @@ SCENARIOS = [
     ("width", sc_width), ("counter", sc_counter), ("segs", sc_segs), ("header", sc_header), ("title", sc_title), ("keys", sc_keys),
     ("errors", sc_errors),
     ("panels", sc_panels), ("captions", sc_captions), ("check", sc_check), ("phonepanels", sc_phonepanels),
+    ("layouts", sc_layouts), ("fallback", sc_fallback), ("lucide", sc_lucide),
     ("beside", sc_beside), ("phonebeside", sc_phonebeside), ("records", sc_records), ("footer", sc_footer),
 ]
 
@@ -2970,6 +3176,7 @@ def main():
             print(f"unknown scenario: {sorted(unknown)}")
             return 2
     t0 = time.time()
+    lucide_env()
     specs = active_specs(set(a.spec.split(",")) if a.spec else None)
     from playwright.sync_api import sync_playwright
     with sync_playwright() as p:

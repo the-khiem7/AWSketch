@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 24 24" onload="alert(1)">
+<script>alert(1)</script>
+<foreignObject><div xmlns="http://www.w3.org/1999/xhtml">x</div></foreignObject>
+<path d="M4 4h16v16H4z" onload="alert(2)" href="javascript:alert(3)" style="fill:red" xlink:href="javascript:alert(4)"/>
+<a href="javascript:alert(5)"><circle cx="12" cy="12" r="4" onclick="alert(6)"/></a>
+<rect x="2" y="2" width="4" height="4" d="url(javascript:alert(7))"/>
+</svg>

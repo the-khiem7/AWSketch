@@ -1439,6 +1439,7 @@
    "id": "architecture",
    "title": "Architecture explained",
    "presentation": "tabs",
+   "layout": "grid",
    "elements": [
     {
      "type": "paragraph",
@@ -1446,11 +1447,14 @@
     },
     {
      "type": "callout",
+     "title": "In one sentence",
+     "title_icon": "lucide:lightbulb",
      "text": "One container core on ECS, with payments, shipping and the assistant kept at its edges."
     },
     {
      "type": "steps",
      "title": "How a request works",
+     "title_icon": "lucide:route",
      "items": [
       {
        "text": "Route 53 resolves the storefront domain to the CloudFront distribution."
@@ -1468,6 +1472,23 @@
        "text": "Slow or outside work leaves the request: payment webhooks wait in SQS, and shipping and payment calls go out through NAT gateways."
       }
      ]
+    },
+    {
+     "type": "list",
+     "title": "Where the data lives",
+     "title_icon": "lucide:database",
+     "items": [
+      {
+       "lead": "Aurora PostgreSQL.",
+       "text": "The ECS tasks write to the writer, which syncs to the reader.",
+       "icon": "amazon-aurora"
+      },
+      {
+       "lead": "The data lake.",
+       "text": "Aurora feeds the S3 data lake, which Glue, Athena and QuickSight read; AWS Backup protects the database.",
+       "icon": "amazon-simple-storage-service"
+      }
+     ]
     }
    ]
   },
@@ -1475,10 +1496,12 @@
    "id": "why",
    "title": "Why this shape",
    "presentation": "tabs",
+   "layout": "rail",
    "elements": [
     {
      "type": "list",
      "title": "Four choices",
+     "title_icon": "lucide:shapes",
      "items": [
       {
        "lead": "Containers for the core.",
@@ -1505,6 +1528,7 @@
     {
      "type": "compare",
      "title": "Payment webhooks",
+     "title_icon": "amazon-simple-queue-service",
      "chosen": {
       "title": "Into a queue",
       "text": "SQS holds each webhook, a Lambda confirms it to the monolith, and the dead-letter queue keeps the ones that fail."
@@ -1516,6 +1540,8 @@
     },
     {
      "type": "quote",
+     "title": "From the diagram",
+     "title_icon": "lucide:quote",
      "text": "Buffers payment webhooks so a burst or a failure does not lose a payment event.",
      "source": "SQS + DLQ, component card in the diagram",
      "icon": "amazon-simple-queue-service"
@@ -1529,6 +1555,8 @@
    "elements": [
     {
      "type": "list",
+     "title": "Flow by flow",
+     "title_icon": "lucide:workflow",
      "items": [
       {
        "lead": "Customer web.",
@@ -1565,6 +1593,8 @@
    "elements": [
     {
      "type": "facts",
+     "title": "Key components",
+     "title_icon": "lucide:layout-grid",
      "items": [
       {
        "label": "Edge",
@@ -1622,6 +1652,7 @@
     {
      "type": "list",
      "title": "Flow A, arrow by arrow",
+     "title_icon": "lucide:route",
      "items": [
       {
        "step": "A1",
