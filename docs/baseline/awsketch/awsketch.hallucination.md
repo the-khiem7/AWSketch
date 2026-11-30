@@ -87,6 +87,8 @@ code_ref: "90b4b42"
 | AK-D76 | Footer pick: centred typographic signature linking the owner's repository | decided | AK-D70, AK-D77 |
 | AK-D77 | Visual tells that read as AI-made are not used | decided | AK-D74, AK-D75, AK-D76 |
 | AK-D78 | Title round 2 pick: open columns, optional facts field | decided | AK-D75, AK-D77, AK-Q16 |
+| AK-D79 | Player caption carries no flow colour bar | decided | AK-D61, AK-D77, AK-Q17 |
+| AK-Q17 | Scrubber dots crowd when every arrow of every flow is one dot | open | AK-D61, AK-D79 |
 
 ## Closed decisions
 
@@ -646,4 +648,17 @@ Closes AK-Q15.
 - Breaks if ignored: the header is built with a presentation the owner did not pick, or the AZ and region figures are inferred from boxes in the drawing and can be wrong.
 - Rejected: variant B, ledger - three hairlines read as a table and the stat row takes a whole line for two facts [agent]; variant C, tinted aside - the tallest header, and its large light title loses the effect when a long title steps down [agent]; building straight from AK-D75 without a refinement round - the rejected presentation and the long title were never drawn [agent].
 
+### AK-D79: The player caption carries no flow colour bar
+
+- Decision: the 4px flow-coloured bar on the left of the player caption (`#cap`) is removed with no replacement colour mark; the caption is text only. Owner, 2026-11-30.
+- Why: a one-sided bar is one of the tells AK-D77 bans [user]; the scrubber dots already show the flow colour [user].
+- Breaks if ignored: the player keeps the one-sided bar the owner rejected on every page.
+- Rejected: a flow-coloured dot before the caption text, like the chip dot (agent's recommendation) - the scrubber dots already carry the colour [user]; keeping the bar because it sits in the player rather than a content box [user].
+
 ## Open questions
+
+### AK-Q17: How should the scrubber show steps when there are too many dots?
+
+- Context: the scrubber shows one 6px dot per arrow in its flow colour (AK-D61); with All flows and no flow pressed every arrow of every flow is a dot, about 40 on the e-commerce page in a 390-wide phone player, more on larger specs, and the owner sees that density as bad UI and UX (2026-11-30). The dots are now the only flow colour cue in the player (AK-D79).
+- Options: a round on the frontdoor board, for example one coloured segment per flow on the track with per-arrow dots only for the pressed flow; dots that thin or merge past a density limit; a scrubber that steps by flow under All flows; or keep the dots.
+- Recommendation: a board round with 3 variants, desktop and phone, on the e-commerce and the largest spec, before code [agent].
