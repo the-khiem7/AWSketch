@@ -4,7 +4,7 @@ pack: "awsketch"
 document: "sourcecode"
 status: "active"
 updated: "2026-11-30"
-code_ref: "0cb95a6"
+code_ref: "35077e9"
 ---
 
 # awsketch - Source Code
@@ -109,7 +109,7 @@ One block in `assets/shell.html`, state in `flow`, `walking`, `hops`, `h`. The s
 | Part | Behaviour |
 |---|---|
 | Chips | Set `body[data-flow]`, spotlight (`.on` arrows, `.lit` icons), caption, then `overview()` |
-| Timeline | `overview()` is step 0; `paint()` draws step `h` of `hops` (pressed flow's arrows, or all); `#pv` / `#nx` / `#scrub` in the floating `#bar` drive `h`; no Play (AK-D38); Escape returns to step 0; `caption()` shows the pressed flow's section item, or `All flows` with no flow (the intro is `#intro` in the header, AK-D61); `showCount()` writes the step into the tip `#stip` (`stepName()`, for example `A2 of 5`, or `Overview` at step 0; the caption `#hop` reads `Arrow A2 of 5: from -> to`; shown over the thumb on hover, focus-visible and drag, no fixed counter element) and `--q` on `.scrubw`; `drawDots()` adds one 6px round `.tk` dot per step in `#ticks`; the player width rule `fit()` counts lines of the caption at the 980px reference |
+| Timeline | `overview()` is step 0; `paint()` draws step `h` of `hops` (pressed flow's arrows, or all); `#pv` / `#nx` / `#scrub` in the floating `#bar` drive `h`; no Play (AK-D38); Escape returns to step 0; `caption()` shows the pressed flow's section item, or `All flows` with no flow (the intro is `#intro` in the header, AK-D61); `showCount()` writes the step into the tip `#stip` (`stepName()`, for example `A2 of 5`, or `Overview` at step 0; the caption `#hop` reads `Arrow A2 of 5: from -> to`; shown over the thumb on hover, focus-visible and drag, no fixed counter element) and `--q` on `.scrubw`; `drawSegs()` fills `#segs` with one `.sg` segment per flow run, sized by its arrow count, with `--c` and `--fr`: the `.cur` one holding the thumb is 8px, full colour to the thumb and a 45 percent tint after, the others 4px; `.pd` step marks show for a pressed flow, and under All flows only in the current segment at 9px or more per step (AK-D81); under All flows a step is one arrow (AK-D88); the player width rule `fit()` counts lines of the caption at the 980px reference |
 | Header | `header.hd` is plain page content that scrolls away with the page (AK-D82), set in open columns (AK-D78): the title and the facts line (`.hd-f`) at the left, `#intro` and the muted `#subintro` at the right; the columns split 1fr/1fr, or 2fr/3fr above 900px when `data-intro` is long, and `.hd-r` has no width cap (AK-D83); `data-len` steps the title down above 44 characters and `data-intro` the intro above 220; below 900px one column, and on a phone the intro clamps to 4 lines and the subintro to 2, each a tap-to-open button only when cut; the chip bar is the only element stuck at the top, and a fixed page-coloured `body::before` strip (8px, 6px on a phone, hidden in Fit) covers the gap above it so the drawing never shows there |
 | Motion | `traffic()` adds `animateMotion` packets; `#motion` pauses them and the dash animation; always on, the OS reduced-motion setting is not read (AK-D23); `march` runs from offset 0 on `path.flow` only (AK-D26) |
 | Neighbourhood | `nbOn()` on hover or focus lights the node's arrows and ends and the labels and badges with the same `data-e`; no tip (AK-D27) |
