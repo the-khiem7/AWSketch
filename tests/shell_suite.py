@@ -1241,7 +1241,13 @@ def sc_width(e):
             check(short, f"no atlantic flow with a 1 or 2 line caption: {[states[f]['lines'] for f in fids]}")
             for f in short:
                 check(not states[f]["wide"], f"short flow {f} is wide")
-            check(any(states[f]["wide"] for f in fids), "no atlantic flow is wide")
+            if not any(states[f]["wide"] for f in fids):
+                # the spec's own captions are all short, so the widening rule is proven on a copy whose first caption runs past 5 lines
+                url = render_mut(e, lambda s: s["flows"][0].update(caption=" ".join([s["flows"][0].get("caption", "Stand-in caption.")] * 12)), "wide-caption").as_uri()
+                pw = e.open(w, h, url=url)
+                press_chip(pw, flow_ids(pw)[0])
+                check(bar_state(pw, f"atlantic {w}x{h} long caption")["wide"], f"a 5-line caption does not widen the player at {w}x{h}")
+                pw.context.close()
         if e.spec["name"] == "ecommerce" and w == 1440:
             # the load player holds a one-line name, so it keeps the 980px width
             check(not s0["wide"] and s0["lines"] == 1, f"ecommerce load: {s0}")
@@ -2393,6 +2399,20 @@ def sc_check(e):
     check(rc == 1 and "unknown icon" in err, f"an unknown AWS id as title_icon is not an error: {rc} {err[:200]!r}")
     rc, err = run_check(e, lambda s: s.__setitem__("panels", [{"title": "A", "elements": [{"type": "quote", "text": "x", "source": "y", "icon": "lucide:Bad"}]}]))
     check(rc == 1 and "Lucide icon name" in err, f"a quote icon with a bad Lucide name is not refused: {rc} {err[:200]!r}")
+    # elements keep the order written: a paragraph after the first element is not the lead and is warned about in tabs and story, not in a beside list
+    late = [{"type": "callout", "text": "first"}, {"type": "paragraph", "text": "second"}]
+    for pres, warned in (("tabs", True), ("story", True), ("beside", False)):
+        rc, err = run_check(e, lambda s, p=pres: s.__setitem__("panels", [{"title": "A", "presentation": p, "elements": late}]))
+        check(rc == 0 and ("is not the lead" in err) == warned, f"a later paragraph in a {pres} panel: exit {rc}, warned {'is not the lead' in err}, want {warned}")
+    rc, err = run_check(e, lambda s: s.__setitem__("panels", one()))
+    check(rc == 0 and "is not the lead" not in err, f"a paragraph written first is warned about: {rc} {err[:200]!r}")
+    # the page shows the elements in the order written and gives a later paragraph no lead
+    url = render_mut(e, lambda s: s.__setitem__("panels", [{"title": "Architecture explained", "elements": late}]), "late-para").as_uri()
+    pg = e.open(1440, 900, url=url)
+    seen = ev(pg, "[...document.querySelector('.pn-body').children].map(b=>b.querySelector('.pn-callout')?'callout':b.querySelector('.pn-para')?'paragraph':'?')")
+    check(seen == ["callout", "paragraph"], f"the elements are not shown in the order written: {seen}")
+    check(ev(pg, "document.querySelectorAll('.pn-lead').length") == 0, "a paragraph written second became the lead")
+    pg.context.close()
     # the header's optional fields: facts is an object with a non-empty region and a positive whole azs and no other key; intro and subintro are strings
     for bad, word in (({"region": ""}, "region"), ({"region": 5}, "region"), ({"azs": 0}, "azs"), ({"azs": 2.5}, "azs"), ({"azs": True}, "azs"), ({"azs": "2"}, "azs"),
                       ({"services": 0}, "services"), ({"services": 2.5}, "services"), ({"services": True}, "services"), ({"services": "9"}, "services"),

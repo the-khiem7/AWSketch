@@ -808,6 +808,11 @@ def validate_panels(spec, index):
             errs, ws = validate_element(e, where, index, steps, pres == BESIDE)
             errors += errs
             warns += ws
+        # elements are never reordered, so a paragraph after the first element is not the lead; a beside list mixes paragraphs between stepped items by design
+        later = [j for j, e in enumerate(els) if j > 0 and isinstance(e, dict) and e.get("type") == "paragraph"]
+        if later and pres != BESIDE:
+            first = "" if isinstance(els[0], dict) and els[0].get("type") == "paragraph" else "; it has no lead, because its first element is not a paragraph"
+            warns.append(f"panel {name!r}: paragraph at element {later[0]} is not the lead, elements keep the order written{first}; move it first if it carries the panel's main idea")
     if panels and not any(str(p.get("title", "")).strip().lower() == ARCH_TITLE for p in panels if isinstance(p, dict)):
         warns.append("no panel titled 'Architecture explained'; write it from the documents the diagram was drawn from")
     if not panels:
@@ -1081,13 +1086,13 @@ def build_panels(spec, index, lucide=None):
         return f'<div class="{classes}">{title}{body}</div>'
 
     def body(p, beside=False):
-        """The elements of a panel: the first paragraph first as the lead, then the others in spec order. A beside panel is too narrow for either layout, so it carries none and stacks."""
+        """The elements of a panel in the order the author wrote them; a paragraph written first is the lead. A beside panel is too narrow for either layout, so it carries none and stacks."""
         els = p["elements"]
-        lead_i = next((i for i, e in enumerate(els) if e["type"] == "paragraph"), None)
+        # the lead is only a paragraph the author put first: moving a later one up would reorder the content, and a closing paragraph would open the panel
+        lead_i = 0 if els[0]["type"] == "paragraph" else None
         layout = p.get("layout", "grid")
         wide = wide_blocks(els, lead_i) if layout == "grid" and not beside else set()
-        order = ([lead_i] if lead_i is not None else []) + [i for i in range(len(els)) if i != lead_i]
-        blocks = "".join(element(els[i], i == lead_i, i in wide) for i in order)
+        blocks = "".join(element(e, i == lead_i, i in wide) for i, e in enumerate(els))
         attr = "" if beside else f' data-layout="{layout}"'
         return f'<div class="pn-body"{attr}>{blocks}</div>'
 
