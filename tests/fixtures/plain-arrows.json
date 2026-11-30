@@ -1,0 +1,40 @@
+{
+  "title": "Plain arrows test fixture",
+  "intro": "Two flows plus two plain arrows that belong to no flow.",
+  "canvas": {"w": 900, "h": 460},
+  "flows": [
+    {"id": "web", "label": "Web requests", "color": "#2563EB", "lead": "Web requests.", "caption": "Users reach the load balancer, which passes requests to the app."},
+    {"id": "data", "label": "Data", "color": "#0E8F7E", "lead": "Data.", "caption": "The app reads and writes the database."}
+  ],
+  "groups": [
+    {"type": "vpc", "x": 180, "y": 90, "w": 640, "h": 340, "label": "VPC"}
+  ],
+  "nodes": [
+    {"id": "users", "icon": "res-users", "x": 16, "y": 150, "w": 120, "label": "Users", "detail": ["Users", "Browser", "Reach the app over HTTPS."]},
+    {"id": "alb", "icon": "res-elastic-load-balancing-application-load-balancer", "x": 200, "y": 150, "w": 120, "label": "Load balancer", "detail": ["Ingress", "Application Load Balancer", "Terminates TLS and spreads requests."]},
+    {"id": "app", "icon": "amazon-elastic-container-service", "x": 400, "y": 150, "w": 120, "label": "App", "detail": ["App", "Amazon ECS", "Runs the application containers."]},
+    {"id": "db", "icon": "amazon-aurora", "x": 600, "y": 150, "w": 120, "label": "Database", "detail": ["Database", "Amazon Aurora", "Stores orders."]},
+    {"id": "logs", "icon": "amazon-cloudwatch", "x": 400, "y": 320, "w": 120, "label": "Logs", "detail": ["Logs", "Amazon CloudWatch", "Collects application logs."]},
+    {"id": "backup", "icon": "amazon-simple-storage-service", "x": 600, "y": 320, "w": 120, "label": "Backup", "detail": ["Backup", "Amazon S3", "Holds nightly backups."]}
+  ],
+  "edges": [
+    {"flow": "web", "points": [[100, 176], [240, 176]]},
+    {"flow": "web", "points": [[290, 176], [430, 176]]},
+    {"flow": "data", "points": [[490, 176], [630, 176]]},
+    {"points": [[460, 200], [460, 330]]},
+    {"points": [[660, 200], [660, 330]], "dashed": true}
+  ],
+  "labels": [
+    {"flow": "web", "x": 148, "y": 164, "text": "HTTPS", "anchor": "middle"},
+    {"flow": "data", "x": 560, "y": 164, "text": "SQL", "anchor": "middle"}
+  ],
+  "badges": [
+    {"flow": "web", "x": 350, "y": 176},
+    {"flow": "data", "x": 600, "y": 176}
+  ],
+  "panels": [
+    {"title": "Architecture explained", "elements": [
+      {"type": "paragraph", "text": "Users reach the app through a load balancer; the app reads and writes the database and sends its logs to CloudWatch."}
+    ]}
+  ]
+}
