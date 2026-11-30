@@ -4,7 +4,7 @@ pack: "awsketch"
 document: "sourcecode"
 status: "active"
 updated: "2026-11-30"
-code_ref: "bf3d6da"
+code_ref: "91edbca"
 ---
 
 # awsketch - Source Code
@@ -53,6 +53,8 @@ graph LR
 {
   "title": "Example platform on AWS",
   "intro": "One paragraph of header text.",
+  "subintro": "Optional muted sub description.",
+  "facts": {"region": "ap-southeast-1", "azs": 2},
   "canvas": {"w": 1480, "h": 830},
   "flows": [{"id": "web", "label": "Web and softphone", "color": "#2563EB"}],
   "groups": [{"type": "region", "x": 358, "y": 48, "w": 1094, "h": 762, "label": "AWS Region", "sub": "one region"}],
@@ -98,7 +100,7 @@ Flow palette: `#2563EB`, `#E07A00`, `#7C3AED`, `#0E8F7E`, `#64748B`, `#DB2777`, 
 - Every `path.flow` carries `data-from` / `data-to` from `edge_ends()`: explicit `from` / `to` first, else the nearest node within `END_REACH` (14) of each end by `rect_dist`, then a clickable pool; an end touching only a group boundary gets `data-from-group` / `data-to-group` with the group label (by `edge_dist`). The shell uses these for the neighbourhood highlight, the spotlight and the step captions (AK-D14).
 - An edge with no `flow` is a plain arrow: `<path class="plain">` with inline grey stroke 1.6 and `marker-*` `m-plain`, routed by `route()` like any edge, carrying no `data-from` / `data-to`, so the shell's `path.flow` list, chips and walk never see it (AK-D30). Each connector goes through `snap_connector()`, which moves an end within `END_REACH` of a node onto the icon side, icon top or box bottom (AK-D31).
 - Chips render as `<i>` colour dot, `.n` flow letter, `.t` label, with `aria-label="Flow A: label"`; the SVG root is `role="group"` because it holds focusable nodes.
-- `assets/shell.html` is filled by plain string replacement of `{{title}}`, `{{intro}}`, `{{flow_vars}}` (one `--<flow>:<colour>;` per flow), `{{flow_rules}}` (per flow: `path.f-`, `.mk-`, `.c-`, `.b-` and the `body[data-flow]` rule), `{{chips}}`, `{{svg}}` (the whole `<svg id="dia">` element), `{{hint}}`, `{{panels}}` (from `build_panels()`: a hidden `p-` icon sprite and one group per presentation, `tabs`, `story` or `beside` (a list beside the sheet inside `.stage`, which is `display:contents` without one; items may carry a `step` that pairs with the walk), after `validate_panels()`; a spec with `sections` is an error, AK-D66) and `{{detail_map}}`; each flow's player caption comes from its own `lead` and `caption` via `flow_caption()` (the `D` object literal); `{{intro}}` fills the caption slot, not the header; never `str.format`, because the shell script holds `${...}` and braces.
+- `assets/shell.html` is filled by plain string replacement of `{{title}}`, `{{intro}}`, `{{subintro}}`, `{{headlen}}`, `{{introlen}}`, `{{headsolo}}`, `{{facts}}` (from `build_facts()`: the services count from `service_count()`, which counts distinct services over node and service-bearing group icons with group and general icons left out, and the region and AZs only from the spec's optional `facts`, checked by `validate_facts()`), `{{flow_vars}}` (one `--<flow>:<colour>;` per flow), `{{flow_rules}}` (per flow: `path.f-`, `.mk-`, `.c-`, `.b-` and the `body[data-flow]` rule), `{{chips}}`, `{{svg}}` (the whole `<svg id="dia">` element), `{{hint}}`, `{{panels}}` (from `build_panels()`: a hidden `p-` icon sprite and one group per presentation, `tabs`, `story` or `beside` (a list beside the sheet inside `.stage`, which is `display:contents` without one; items may carry a `step` that pairs with the walk), after `validate_panels()`; a spec with `sections` is an error, AK-D66) and `{{detail_map}}`; each flow's player caption comes from its own `lead` and `caption` via `flow_caption()` (the `D` object literal); `{{intro}}` fills the caption slot, not the header; never `str.format`, because the shell script holds `${...}` and braces.
 - Only icons referenced by groups or nodes are inlined into `<defs>`, each icon file (a standalone `<svg>`, located through its `path` in `index.json`) converted to a `<symbol>`.
 
 ## Page shell script
@@ -109,7 +111,7 @@ One block in `assets/shell.html`, state in `flow`, `walking`, `hops`, `h`. The s
 |---|---|
 | Chips | Set `body[data-flow]`, spotlight (`.on` arrows, `.lit` icons), caption, then `overview()` |
 | Timeline | `overview()` is step 0; `paint()` draws step `h` of `hops` (pressed flow's arrows, or all); `#pv` / `#nx` / `#scrub` in the floating `#bar` drive `h`; no Play (AK-D38); Escape returns to step 0; `caption()` shows the pressed flow's section item, or `All flows` with no flow (the intro is `#intro` in the header, AK-D61); `showCount()` writes the step into the tip `#stip` (`stepName()`, for example `A2 of 5`, or `Overview` at step 0; the caption `#hop` reads `Arrow A2 of 5: from -> to`; shown over the thumb on hover, focus-visible and drag, no fixed counter element) and `--q` on `.scrubw`; `drawDots()` adds one 6px round `.tk` dot per step in `#ticks`; the player width rule `fit()` counts lines of the caption at the 980px reference |
-| Header | `header` is sticky and holds the title and `#intro`; the scroll handler sets `body.hh` (hidden, translateY) on a scroll down past its height and clears it only at the top of the page (scrollY 0), never on a scroll up (AK-D63), and `--hh` (its height, 0 when not displayed) places the sticky chip bar below it (AK-D61); it has no fixed descendants, so its transform is safe (AK-D39) |
+| Header | `header.hd` is sticky and set in open columns (AK-D78): the title and the facts line (`.hd-f`) at the left, `#intro` and the muted `#subintro` at the right; `data-len` steps the title down above 44 characters and `data-intro` the intro above 220; below 900px one column, and on a phone the intro clamps to 4 lines and the subintro to 2, each a tap-to-open button only when cut; the scroll handler sets `body.hh` (hidden, translateY) on a scroll down past its height and clears it only at the top of the page (scrollY 0), never on a scroll up (AK-D63), and `--hh` (its height, 0 when not displayed) places the sticky chip bar below it (AK-D61); it has no fixed descendants, so its transform is safe (AK-D39) |
 | Motion | `traffic()` adds `animateMotion` packets; `#motion` pauses them and the dash animation; always on, the OS reduced-motion setting is not read (AK-D23); `march` runs from offset 0 on `path.flow` only (AK-D26) |
 | Neighbourhood | `nbOn()` on hover or focus lights the node's arrows and ends and the labels and badges with the same `data-e`; no tip (AK-D27) |
 | Label boxes | `fitLabels()` sizes each `.flbox` from its text's `getBBox()` on load and after `document.fonts.ready`; the box shows for a linked, pressed or walked label |

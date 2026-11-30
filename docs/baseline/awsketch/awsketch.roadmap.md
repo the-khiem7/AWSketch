@@ -4,7 +4,7 @@ pack: "awsketch"
 document: "roadmap"
 status: "active"
 updated: "2026-11-30"
-code_ref: "bf3d6da"
+code_ref: "91edbca"
 ---
 
 # awsketch - Roadmap
@@ -39,13 +39,13 @@ code_ref: "bf3d6da"
 | AK-P26 | Edge-free Fit layout, mouse-sized controls, step tip, dots, intro under the title | AK-P22 | complete |
 | AK-P24 | Panels from an element template in three presentations | AK-P23 | complete |
 | AK-P27 | Step numbers per arrow | AK-P26 | complete |
-| AK-P28 | Diagram title and description design | AK-P26 | in progress |
+| AK-P28 | Diagram title and description design | AK-P26 | complete |
 | AK-P29 | Page footer with logo and repository link | AK-P26 | complete |
 | AK-P25 | UI animations and transitions | AK-P24, AK-P27, AK-P28, AK-P29 | planned |
 
 ## Next action
 
-The header fix is complete (AK-D63, code `e455bb0`). The owner answered the panels questions on 2026-11-29 (AK-D64 to AK-D71); the research of article kinds that sit beside a diagram is in `.temp/panels-research/article-kinds.md` (local, untracked). Next: the coordinator briefs the orchestration plan for AK-P24, AK-P27, AK-P28 and AK-P29 to the owner and dispatches workers only after the owner approves it (AK-D71); the owner approved the plan and settled flow letters (AK-D72) and the board rules (AK-D73); wave 1 is done: step numbers per arrow are built (AK-P27, code `eeb759a`) and the panels round 2 (3 variants), title (5) and footer (5) board pages are published; the owner picked panels variant B (AK-D74), title layout C (AK-D75, presentation open in AK-Q16) and footer C (AK-D76), and named the AI-made tells to avoid (AK-D77); wave 2 is approved; the panels are built in all three presentations (AK-P24) and the footer is built (AK-P29, code `bf3d6da`); the owner picked title round 2 variant A, open columns, with an optional spec `facts` field for region and AZs (AK-D78, closes AK-Q16); next the title is built (AK-P28), with the player caption bar removed in the same worker (AK-D79); the scrubber dot density is open (AK-Q17, a board round recommended); then the animations; AK-P25 runs after them; the first-visit hint is taken up after the remaining phases (AK-D62). Unused Lucide symbols for later phases are in `.temp/lucide/sprite.svg`. Work runs through Orca workers on branch `rework/shell` with an annotated `awsk/*` tag at each checkpoint. Still open from before: the `README.md` screenshots and their alt text still show the AK-P9 bar with Play and the phone drawer; the two sample specs carry layout warnings from AK-D28 (warnings for crowded or covered drawing) and could be re-laid; the AWS icon terms text is still unverified (AK-D7, public repo with redistributed icons).
+The header fix is complete (AK-D63, code `e455bb0`). The owner answered the panels questions on 2026-11-29 (AK-D64 to AK-D71); the research of article kinds that sit beside a diagram is in `.temp/panels-research/article-kinds.md` (local, untracked). Next: the coordinator briefs the orchestration plan for AK-P24, AK-P27, AK-P28 and AK-P29 to the owner and dispatches workers only after the owner approves it (AK-D71); the owner approved the plan and settled flow letters (AK-D72) and the board rules (AK-D73); wave 1 is done: step numbers per arrow are built (AK-P27, code `eeb759a`) and the panels round 2 (3 variants), title (5) and footer (5) board pages are published; the owner picked panels variant B (AK-D74), title layout C (AK-D75, presentation open in AK-Q16) and footer C (AK-D76), and named the AI-made tells to avoid (AK-D77); wave 2 is approved; the panels are built in all three presentations (AK-P24) and the footer is built (AK-P29, code `bf3d6da`); the owner picked title round 2 variant A, open columns, with an optional spec `facts` field for region and AZs (AK-D78, closes AK-Q16); the title is built (AK-P28, code `91edbca`) with the player caption bar removed (AK-D79); the scrubber dot density is on the board, round 1 of 3 variants published and awaiting the owner's pick (AK-Q17); then the animations; AK-P25 runs after them; the first-visit hint is taken up after the remaining phases (AK-D62). Unused Lucide symbols for later phases are in `.temp/lucide/sprite.svg`. Work runs through Orca workers on branch `rework/shell` with an annotated `awsk/*` tag at each checkpoint. Still open from before: the `README.md` screenshots and their alt text still show the AK-P9 bar with Play and the phone drawer; the two sample specs carry layout warnings from AK-D28 (warnings for crowded or covered drawing) and could be re-laid; the AWS icon terms text is still unverified (AK-D7, public repo with redistributed icons).
 
 ## AK-P1: Phase 1 - Repo scaffold
 
@@ -270,7 +270,10 @@ The header fix is complete (AK-D63, code `e455bb0`). The owner answered the pane
 
 - Deliver: a new page on the frontdoor board with 5 variants of the diagram title and description shown with researched visual treatment instead of plain text (AK-D70), desktop and phone; then the chosen one in the shell.
 - Acceptance: the owner picks from the board before code.
-- Status: in progress; the owner picked round 1 layout C (AK-D75) and round 2 variant A, open columns, with an optional `facts` spec field (AK-D78); the build is with a worker.
+- Status: complete (code `91edbca`); the owner picked round 1 layout C (AK-D75) and round 2 variant A, open columns, with an optional `facts` spec field (AK-D78), and has not yet reviewed the built header on screen; the player caption bar was removed in the same build (AK-D79).
+- Evidence: suite 82 passed, 0 failed, 5 skipped on three specs (`header` rewritten, new `title`, `check` extended); header height at 1440x900 179.7 px (20 percent) for a short or an 84-character title, at 390x800 225.8 px (28.2 percent) short and 236.6 px (29.6 percent) long; baseline compare before the rewrite: Fit shots differed only at the caption bar, other shots in the header and what its height moved; after the rewrite clean; `render.py --check` clean on all specs; shots `.temp/w8/`.
+- Agent choices [agent]: the services count merges resource icons into the longest service whose name begins theirs and VPC features into Amazon Virtual Private Cloud, leaving group and general icons out (e-commerce counts 28); the sub description is a separate optional `subintro` field rather than a split of `intro`; a main description over 220 characters steps down to body size; on a phone the intro clamps to 4 lines and the subintro to 2, each opening on a tap when cut; the e-commerce sample states `azs` 2 and no region, because its spec names none.
+- Risk: an icon named unlike its service counts as its own service; the phone header with a long title is just under the 30 percent target.
 
 ## AK-P29: Phase 29 - Page footer with logo and repository link
 
