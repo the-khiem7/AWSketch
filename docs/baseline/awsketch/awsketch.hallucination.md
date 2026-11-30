@@ -79,7 +79,7 @@ code_ref: "5173015"
 | AK-D68 | Step numbers per arrow | decided; flow labels settled by AK-D72 | AK-D72, AK-D65 |
 | AK-D69 | More animation, starting with the Fit transition | decided; extends AK-D56 | AK-D50, AK-D56 |
 | AK-D70 | Design decks for the diagram title and description and for a footer | decided | AK-D64 |
-| AK-D71 | Claude Sonnet 5.5 medium workers; plan briefed before dispatch | decided | - |
+| AK-D71 | Claude Sonnet 5.5 medium workers; plan briefed before dispatch | decided; Orca workers replaced by own subagents (AK-D89) | AK-D89 |
 | AK-D72 | Flows take letters and arrows take letter-number steps | decided | AK-Q15, AK-D68 |
 | AK-D73 | Animation variants as pages to open; boards use the e-commerce sample; panels round 2 has 3 variants | decided; animation count in AK-D87 | AK-D69, AK-D70, AK-D87 |
 | AK-D74 | Panels round 2 pick: light cards with AWS icons | decided | AK-D64, AK-D65, AK-D77 |
@@ -94,9 +94,13 @@ code_ref: "5173015"
 | AK-D83 | Header column split and full-width description | decided | AK-D78, AK-D82 |
 | AK-D84 | Hint line and spec `hint` field removed | decided | AK-D44, AK-D66 |
 | AK-D85 | Panel element icons fetched from Lucide at render time with an offline fallback | decided | AK-D42, AK-D64, AK-D86 |
-| AK-D86 | Board rounds for the header AZ icon and panels round 3 | decided | AK-D65, AK-D74, AK-D77, AK-D85 |
+| AK-D86 | Board rounds for the header AZ icon and panels round 3 | decided; picks in AK-D91 and AK-D92 | AK-D65, AK-D74, AK-D77, AK-D85 |
 | AK-D87 | Animation board variant count | decided | AK-D69, AK-D73 |
 | AK-D88 | All flows stepping by arrow | decided | AK-D81 |
+| AK-D89 | Work delegated to own subagents, not Orca workers | decided; amends AK-D71 | AK-D71 |
+| AK-D90 | Header descriptions keep two text levels at any length | decided | AK-D78, AK-D83 |
+| AK-D91 | AZ fact uses the AWS VPC group icon | decided | AK-D80, AK-D86 |
+| AK-D92 | Panels follow rules; the agent picks a balanced grid or a title rail per panel | decided | AK-D74, AK-D77, AK-D85, AK-D86 |
 
 ## Closed decisions
 
@@ -728,5 +732,34 @@ Closes AK-Q15.
 - Why: the owner chose stepping by arrow [user]; the segments already show where one flow ends, so a by-flow step adds no information [agent].
 - Breaks if ignored: the scrubber build changes the step size the owner kept.
 - Rejected: Next moving one whole flow at a time under All flows [user].
+
+### AK-D89: Work is delegated to the coordinator's own subagents, not Orca workers
+
+- Decision: implementation and board work run through the coordinator's own Claude Code subagents (the Agent tool); Orca orchestration workers are no longer used. Each subagent gets a closed list of changes and reports any further change it thinks is needed instead of making it; the coordinator checks the diff against the brief before committing. Owner, 2026-11-30.
+- Why: Orca workers changed things the owner did not ask for, W11 named as the example [user]. In W11's case the header showed one description level because the suite's machine-local Atlantic spec predates the `subintro` split, not because the worker merged the two levels; the worker did add an unrequested 8px strip and a beside-height handler, each reported but not asked for [agent].
+- Breaks if ignored: unrequested changes land in commits the owner has to find and undo.
+- Rejected: Orca workers on agent `claude`, Sonnet 5.5 medium (AK-D71) [user].
+- Amends: AK-D71, the Orca part; the plan briefing before work stands.
+
+### AK-D90: The header descriptions keep two clearly different text levels at any length
+
+- Decision: the main description and the sub description always read as two levels, the main larger in ink and the sub smaller and muted, also when the main description is long; a long main description no longer steps down to body size. Owner, 2026-11-30.
+- Why: the owner saw a single level and called it a wall of text [user]; the font step for a main description over 220 characters (an agent choice in AK-P28) set it to 15px, the sub description's size, so only colour told them apart [agent].
+- Breaks if ignored: a long header reads as one block of text.
+- Rejected: stepping a long main description down to body size (AK-P28 agent choice) [user].
+
+### AK-D91: The Availability Zones fact uses the AWS VPC group icon
+
+- Decision: the AZ count is its own fact item with the official AWS VPC group icon (`group-virtual-private-cloud-vpc`) in the same tile as the other facts. Owner, 2026-11-30.
+- Why: the owner named the VPC icon [user]; it is an official AWS icon already shipped and the AZs are drawn inside the VPC, so no new colour or drawn mark is needed [agent].
+- Breaks if ignored: the AZ fact gets an invented or third-party icon beside two official ones.
+- Rejected: title round 3 variant A, Lucide `layers` (an icon from outside the AWS set) [user]; B, dashed box mark [user]; C, count pictogram [user].
+
+### AK-D92: Panels follow rules, not one fixed layout; the authoring agent picks a balanced grid or a title rail per panel
+
+- Decision: no single panel layout is imposed; for each panel the authoring agent picks variant B of panels round 3 (main paragraph full width as the lead, blocks in a two-column grid that fills both sides) or variant C (block titles with icons in a narrow left column, content on the right), and arranges the data and illustrations itself; the skill fixes only what must not happen: block titles small or sunk in the content, content piled on one side, a main paragraph that does not lead, element titles with no icon where one fits, and the visual tells of AK-D77. Owner, 2026-11-30.
+- Why: the owner does not want the UI forced into one shape [user]; arranging the data and choosing illustrations is the authoring agent's job and creativity [user].
+- Breaks if ignored: every panel is forced into one shape that suits some content and not other content, or a panel repeats the faults the owner already flagged.
+- Rejected: one fixed layout for all panels [user]; variant A, reading column [user].
 
 ## Open questions
