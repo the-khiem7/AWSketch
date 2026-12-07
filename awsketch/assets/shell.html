@@ -6,61 +6,293 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
 <style>
+/* Sections, in order: tokens and theme, page and sheet, panels, beside panels, footer, header, player, chip bar, download menu, tooltips, card, diagram, flow highlight and motion, neighbourhood hover, steps walk, pause, Night, Neutral, wide screens, Fit, phone. */
 /* Layout: one column; diagram on a fixed white "drawing sheet" (AWS icon colours need it), page chrome follows the theme. */
+/* == Tokens and theme == :root defaults first; the dark OS rule and the data-theme rule (set by Night) set the same values and tie at (0,2,0), so they must stay after :root. */
 :root{
   --bg:#F4F6F8; --fg:#16202B; --muted:#5A6573; --line:#D8DEE5; --card:#FFFFFF; --accent:#E07A00;
-  --sheet:#FFFFFF; --r-s:8px; --r-l:14px;
+  --sheet:#FFFFFF; --cardline:#C5CDD6; --soft:#EBEFF3; --ok:#0E7A55; --r-s:8px; --r-l:14px; --plain:#7D8998; --night-a:#13254A; --night-b:#070B16;
   {{flow_vars}}
   --sans:"IBM Plex Sans",-apple-system,"Segoe UI",Roboto,sans-serif;
   --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --bg:#0F151C; --fg:#E6EBF0; --muted:#9AA6B3; --line:#2A3540; --card:#17202A; --accent:#F59E0B; color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#0F151C; --fg:#E6EBF0; --muted:#9AA6B3; --line:#2A3540; --card:#17202A; --accent:#F59E0B; color-scheme:dark}
+  --bg:#0F151C; --fg:#E6EBF0; --muted:#9AA6B3; --line:#2A3540; --card:#17202A; --accent:#F59E0B; --cardline:#3A4755; --soft:#1D2833; --ok:#5BD0A0; color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0F151C; --fg:#E6EBF0; --muted:#9AA6B3; --line:#2A3540; --card:#17202A; --accent:#F59E0B; --cardline:#3A4755; --soft:#1D2833; --ok:#5BD0A0; color-scheme:dark}
+/* == Page and sheet == page chrome and the white drawing sheet. */
 body{background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:15px;line-height:1.5}
-.wrap{max-width:1240px;margin:0 auto;padding-inline:16px;padding-block:20px 48px;display:grid;gap:16px}
-header h1{font-size:24px;margin:0;font-weight:700;letter-spacing:-.01em;text-wrap:balance;text-align:center}
+.wrap{max-width:1240px;margin:0 auto;padding-inline:16px;padding-block:10px 48px;display:grid;gap:16px}
 .sr{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.sheet,#pop,details,#notes{border-radius:var(--r-l)}
+.sheet,#pop{border-radius:var(--r-l)}
 .sheet{position:relative;background:var(--sheet);border:1px solid var(--line);overflow-x:auto;-webkit-overflow-scrolling:touch}
-.sheet svg{display:block;width:100%;min-width:1100px;height:auto}
-.hint{font-size:13px;color:var(--muted);margin:-8px 0 0}
-details{background:var(--card);border:1px solid var(--line);padding:0 16px}
-summary{cursor:pointer;font-weight:600;padding:14px 0;min-height:24px}
-details ol,details ul{margin:0 0 14px;padding-left:20px}
-details li{margin:4px 0}
+.sheet>svg{display:block;width:100%;min-width:1100px;height:auto}
+/* == Panels == tabs and stories built from the element template: every element is its own bordered block, the panels sit centred under the drawing at most 1240px wide, and the phone rules at the end of the file restyle them for a narrow screen. Sub-titles are sentence case. */
+.panels{width:min(100%,1240px);justify-self:center;min-width:0;display:grid;gap:40px}
+.pn-group{min-width:0}
+/* a panel body is a grid of blocks (title and element): one column by default (beside panels and the phone), two for layout grid, and a title rail beside the content for layout rail. Blocks align to their start, so a short card is never stretched to the height of its row partner. The lead block (the first paragraph) and wide blocks span every column. */
+.pn-body{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;align-items:start}
+.pn-body[data-layout="grid"]{grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 20px}
+.pn-body[data-layout="rail"]{gap:0}
+.pn-lb,.pn-span{grid-column:1/-1}
+.pn-blk{min-width:0}
+/* element title: ink colour, larger and heavier than the body text, led by an icon tile; a title whose icon is missing keeps no tile and no gap */
+.pn-bt{display:flex;align-items:center;gap:10px;margin:0 0 12px;font:700 17px/1.3 var(--sans);letter-spacing:-.005em;color:var(--fg)}
+.pn-ti{display:inline-grid;place-items:center;width:32px;height:32px;box-sizing:border-box;border-radius:10px;background:var(--soft);color:var(--fg);flex:0 0 auto}
+.pn-ta{background:#fff;border:1px solid var(--line)}
+.pn-tia{width:22px;height:22px}
+.pn-lu{width:18px;height:18px;flex:0 0 auto}
+.pn-el{background:var(--card);border:1px solid var(--line);border-radius:var(--r-l);margin:0}
+.pn-ic{width:34px;height:34px;flex:0 0 auto;border-radius:6px}
+.pn-lt{display:grid;place-items:center;border-radius:10px;background:var(--soft);color:var(--fg)}
+.pn-para{padding:18px 20px;font-size:15.5px;line-height:1.6}
+.pn-lead{padding:24px 30px;font-size:20px;line-height:1.55}
+/* layout grid: the lead is a full-width card above the two columns */
+/* layout rail: the lead stands open, then each titled block is a row, the title in a rail at the left and the content filling the rest; a block without a title spans both columns; hairlines separate the rows */
+.pn-body[data-layout="rail"] .pn-lead{padding:0;border:0;background:none;border-radius:0;font-size:23px;line-height:1.5;letter-spacing:-.005em;max-width:920px}
+.pn-body[data-layout="rail"] .pn-lb{padding-bottom:26px}
+.pn-body[data-layout="rail"] .pn-blk:not(.pn-lb){display:grid;grid-template-columns:232px minmax(0,1fr);gap:32px;padding:24px 0;border-top:1px solid var(--line);align-items:start}
+.pn-body[data-layout="rail"] .pn-blk:not(.pn-lb):last-child{border-bottom:1px solid var(--line)}
+.pn-body[data-layout="rail"] .pn-blk:not(.pn-lb):not(.pn-t){grid-template-columns:minmax(0,1fr)}
+.pn-body[data-layout="rail"] .pn-bt{margin:0;align-items:flex-start}
+.pn-body[data-layout="rail"] .pn-ti+span{padding-top:5px}
+.pn-callout{position:relative;padding:14px 18px 14px 52px;font-weight:600;font-size:16px;line-height:1.4;background:color-mix(in srgb,var(--accent) 11%,var(--card));border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
+.pn-callout::before{content:"i";position:absolute;left:18px;top:50%;margin-top:-11px;width:22px;height:22px;border-radius:50%;background:var(--accent);color:#16202B;display:grid;place-items:center;font:700 13px var(--mono)}
+.pn-list,.pn-steps,.pn-facts{list-style:none;margin:0;padding:0}
+.pn-list{padding:4px 6px}
+.pn-list li{display:flex;gap:14px;align-items:center;padding:12px 14px;border-radius:10px;font-size:14.5px;line-height:1.5}
+.pn-list li+li{border-top:1px solid var(--line)}
+.pn-list li:hover{background:var(--soft)}
+.pn-list b{display:block;font-weight:600}
+.pn-steps{padding:8px 18px 8px 16px}
+.pn-steps li{display:flex;gap:14px;padding:10px 0;position:relative;font-size:14.5px;line-height:1.5}
+.pn-steps li:not(:last-child)::before{content:"";position:absolute;left:12px;top:34px;bottom:-8px;width:2px;background:var(--line)}
+.pn-steps b{font-weight:600}
+.pn-n{width:26px;height:26px;border-radius:50%;background:var(--soft);border:1px solid var(--cardline);display:grid;place-items:center;font:600 12px var(--mono);flex:0 0 auto;position:relative;z-index:1}
+.pn-facts{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line);overflow:hidden}
+.pn-facts li{background:var(--card);padding:12px 14px;display:flex;gap:12px;align-items:center;min-width:0}
+.pn-facts li:last-child:nth-child(odd){grid-column:1/-1}
+.pn-facts .pn-ic{width:30px;height:30px}
+.pn-k{display:block;font:600 12px var(--sans);color:var(--muted)}
+.pn-v{display:block;font-size:13.5px;font-weight:500;line-height:1.35}
+.pn-cmp{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.pn-ch,.pn-rj{padding:14px 16px;border-radius:12px;background:var(--card);min-width:0}
+.pn-ch{border:1.5px solid var(--ok)}
+.pn-rj{border:1.5px dashed var(--cardline);color:var(--muted)}
+.pn-tg{display:inline-flex;align-items:center;gap:6px;font:600 11.5px var(--sans);padding:2px 9px;border-radius:999px;margin-bottom:8px}
+.pn-ch .pn-tg{background:color-mix(in srgb,var(--ok) 14%,var(--card));color:var(--ok)}
+.pn-rj .pn-tg{background:var(--soft);color:var(--muted)}
+.pn-ch .pn-tg::before{content:"";width:4px;height:8px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg) translate(-1px,-1px)}
+.pn-rj .pn-tg::before{content:"";width:9px;height:2px;background:currentColor}
+.pn-cmp b{display:block;font-size:15px;font-weight:600;margin-bottom:4px;color:var(--fg)}
+.pn-rj b{color:var(--muted)}
+.pn-cmp p{margin:0;font-size:13.5px;line-height:1.5}
+.pn-quote{padding:18px 20px}
+.pn-quote blockquote{margin:0;font-size:16.5px;line-height:1.5;font-weight:500}
+.pn-quote blockquote::before{content:"\201C";display:block;font:700 40px/.6 var(--sans);color:var(--accent);height:18px;margin-bottom:6px}
+.pn-quote figcaption{display:flex;gap:10px;align-items:center;margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font:500 12.5px var(--mono);color:var(--muted)}
+.pn-quote figcaption .pn-ic{width:28px;height:28px}
+/* tabs: a segmented bar that scrolls sideways inside its own box when the titles do not fit */
+.pn-tabs{display:flex;gap:4px;padding:4px;width:fit-content;max-width:100%;box-sizing:border-box;margin-bottom:18px;overflow-x:auto;scrollbar-width:none;background:var(--soft);border:1px solid var(--line);border-radius:12px}
+.pn-tab{flex:0 0 auto;padding:7px 14px;border-radius:9px;border:0;background:none;color:var(--muted);font:600 14px var(--sans);cursor:pointer;white-space:nowrap}
+.pn-tab:hover{color:var(--fg)}
+.pn-tab[aria-selected="true"]{background:var(--card);color:var(--fg);box-shadow:0 1px 2px rgba(15,21,28,.14)}
+.pn-tab:focus-visible,.pn-pane:focus-visible,.pn-toc a:focus-visible,.pn-sec h2:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+/* story: pill contents on top, then one section per panel; the section scrolls to just under the chip bar */
+.pn-toc{list-style:none;margin:0 0 22px;padding:0 0 2px;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}
+.pn-toc li{flex:0 0 auto}
+.pn-toc a{display:flex;gap:8px;align-items:center;padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--fg);font-size:14px;font-weight:500;text-decoration:none;white-space:nowrap}
+.pn-toc a b{font:700 12px var(--mono)}
+.pn-toc a[aria-current="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.pn-sec{margin-bottom:34px;scroll-margin-top:64px}
+.pn-sec:last-child{margin-bottom:0}
+.pn-sec h2{margin:0 0 14px;font-size:21px;font-weight:700;letter-spacing:-.01em}
+/* == Beside panels == the panel list next to the drawing. .stage wraps the sheet and costs nothing without a beside panel (display:contents, so the sheet stays the grid item of .wrap); with one, a wide screen splits it into list, divider and sheet (1:3 until the viewer drags the divider), a phone keeps the sheet alone and opens the list as a bottom sheet above the player. Fit hides the list: its floating controls need the whole window, so the rules for it use body.fit and the important flag to win over the phone-open rule that ties with them. */
+.stage{display:contents}
+.bs,.bs-div,.bs-top,.bs-chips,#bs-open{display:none}
+.bs-pn{background:var(--card);border:1px solid var(--line);border-radius:var(--r-l);padding:16px 14px 6px}
+.bs-pt{margin:0 0 12px 4px;font:700 17px var(--sans);letter-spacing:-.01em}
+.bs .pn-el{background:none;border:0;border-radius:0}
+.bs .pn-para,.bs .pn-quote{padding:2px 4px 6px}
+.bs .pn-lead{padding:2px 4px 6px;font-size:16px;line-height:1.55}
+.bs .pn-bt{font-size:15px}
+.bs .pn-ti{width:28px;height:28px;border-radius:8px}
+.bs .pn-lu{width:16px;height:16px}
+.bs .pn-tia{width:20px;height:20px}
+.bs .pn-callout{padding:12px 14px 12px 48px;border:1px solid color-mix(in srgb,var(--accent) 45%,var(--line));border-radius:12px;background:color-mix(in srgb,var(--accent) 11%,var(--card))}
+.bs .pn-callout::before{left:14px}
+.bs .pn-list,.bs .pn-steps{padding:0}
+.bs .pn-list li+li{border-top:0}
+.bs .pn-steps li::before{display:none}
+.bs .pn-facts{background:none;gap:6px}
+.bs .pn-facts li{border:1px solid var(--line);border-radius:12px}
+.bs .pn-list li,.bs .pn-steps li{padding:10px;border-radius:12px;gap:12px}
+.bs .pn-cmp{grid-template-columns:1fr}
+.bs .pn-bt{margin:0 0 8px 4px}
+/* an item that names a step: a rounded row, the step pill in its flow colour, the row tinted and outlined when its arrow is the one shown */
+.bs .has-step{cursor:pointer;margin:2px 0;border:1.5px solid transparent;border-radius:12px;transition:background .15s,border-color .15s}
+.bs .has-step:hover{background:var(--soft)}
+.bs .has-step.act{background:color-mix(in srgb,var(--c) 11%,var(--card));border-color:var(--c)}
+.bs .has-step:focus-visible,.bs-chip:focus-visible,.bs-div:focus-visible,.bs-in:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.bs-st{flex:0 0 auto;min-width:34px;height:24px;padding:0 6px;box-sizing:border-box;border-radius:8px;border:1.5px solid var(--c);background:var(--card);color:var(--fg);display:inline-grid;place-items:center;font:700 12px var(--mono)}
+.bs .has-step.act .bs-st,.bs-chip.act{background:var(--c);color:#fff}
+.bs .pn-list .pn-ic,.bs .pn-facts .pn-ic{width:28px;height:28px}
+/* AWS resource icons are dark line art; in Night they sit on a white tile like the icons of the drawing */
+body.night .bs .pn-ic{background:#fff;padding:2px;box-sizing:border-box}
+body.night .bs .pn-lt{background:var(--soft);padding:0}
+.bs-chip{flex:0 0 auto;min-width:44px;height:40px;padding:0 10px;border:2px solid var(--c);border-radius:var(--r-s);background:var(--card);color:var(--fg);font:700 13px var(--mono);cursor:pointer}
+@media (min-width:701px){
+  /* the list is a quarter of the width left of the divider until --bsw (set by a drag or the keyboard) takes over; it never goes under 220px or over half the stage */
+  .stage.has-bs{display:grid;grid-template-columns:clamp(220px,var(--bsw,calc((100% - 12px) / 4)),50%) 12px minmax(0,1fr);min-width:0}
+  /* the list is as tall as the room between the chip bar and the player (--bt, set by the script, is the top of the list: 64px once it sticks, lower on the page before; 56px is the player offset and a gap) and sticks under the chip bar while the page scrolls past a tall drawing, so it never runs under the player and the drawing is not pushed out of view by it */
+  .bs{display:block;position:sticky;align-self:start;top:64px;height:calc(100vh - var(--bt,64px) - var(--dh,60px) - 56px);min-width:0;min-height:320px}
+  /* the list scrolls inside its own box and adds no height to the row */
+  .bs-in{position:absolute;inset:0;overflow-y:auto;overscroll-behavior:contain;display:grid;gap:14px;align-content:start;padding:1px}
+  /* the drawing may shrink to 760px inside the narrower sheet before the sheet scrolls sideways; Fit sets its own width and keeps min-width 0 */
+  body:not(.fit) .stage.has-bs .sheet>svg{min-width:760px}
+  .bs-div{display:block;position:relative;cursor:col-resize;touch-action:none}
+  .bs-div::before{content:"";position:absolute;left:4px;top:50%;margin-top:-24px;width:4px;height:48px;border-radius:2px;background:var(--cardline);transition:background .15s}
+  .bs-div:hover::before,.bs-div:focus-visible::before,.bs-div.drag::before{background:var(--accent)}
+  body.bs-drag{user-select:none;cursor:col-resize}
+}
+@media (max-width:700px){
+  /* the launcher sits above the player at the left, clear of the zoom group at the right; the opened sheet sits above the player too, so Back, the scrubber and Next stay reachable */
+  #bs-open{display:inline-flex;position:fixed;left:12px;bottom:calc(var(--dh,200px) + 20px);z-index:29;height:40px;padding:0 14px;box-shadow:0 4px 14px rgba(15,21,28,.16)}
+  body.bs-open #bs-open{display:none}
+  /* the launcher floats 40px high with its bottom 20px above the player, 32px higher than the room the page keeps under the footer, so the footer takes that much more room */
+  .stage.has-bs~.sf{margin-bottom:40px}
+  /* the launcher opens upward: the sprite's chevron-down, turned over */
+  #bs-open .ic{transform:rotate(180deg)}
+  body.bs-open .bs{display:flex;flex-direction:column;position:fixed;left:8px;right:8px;bottom:calc(var(--dh,200px) + 16px);z-index:28;max-height:min(46vh,420px);overflow:hidden;background:var(--card);border:1px solid var(--line);border-radius:var(--r-l);box-shadow:0 -6px 24px rgba(15,21,28,.18)}
+  .bs-top{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 8px 2px 16px;flex:0 0 auto}
+  .bs-hd{display:flex;align-items:baseline;gap:10px;min-width:0}
+  .bs-ttl{font:700 17px var(--sans);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .bs-cnt{font:500 12px var(--mono);color:var(--muted);background:var(--soft);padding:2px 9px;border-radius:999px;white-space:nowrap}
+  .bs-cnt:empty{display:none}
+  .bs-chips{display:flex;gap:8px;padding:6px 12px 8px;overflow-x:auto;scrollbar-width:none;flex:0 0 auto}
+  .bs-in{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:grid;gap:12px;align-content:start;padding:2px 12px 12px}
+  .bs-pn{border:0;padding:0}
+  .bs-pt{font-size:15px}
+}
+body.fit .bs,body.fit .bs-div,body.fit #bs-open{display:none!important}
+body.fit .stage.has-bs{display:contents}
+/* == Footer == the last grid child of .wrap, so it spans the page under the stage and the panels. The room for the floating player is the bottom padding of .wrap (wide screens and phone), which lies below the footer, so the footer is never under the player at the end of the page. The wordmark is text only; the link is fixed in the shell and marks authorship. Fit hides it with the other page parts. */
+.sf{display:grid;justify-items:center;gap:6px;padding-top:24px;text-align:center}
+.sf-wm{font:700 22px/1.1 var(--sans);letter-spacing:-.02em;white-space:nowrap}
+.sf-wm .aw{color:var(--fg)}
+.sf-wm .sk{color:var(--accent)}
+.sf-gh{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;border-radius:var(--r-s);color:var(--muted);font:500 13px var(--mono);text-decoration:none;transition:color .15s,background .15s}
+.sf-gh:hover{color:var(--fg);background:color-mix(in srgb,var(--fg) 6%,transparent)}
+.sf-gh:active{background:color-mix(in srgb,var(--fg) 12%,transparent)}
+.sf-gh:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.sf-gh svg{width:16px;height:16px;flex:0 0 auto}
+/* the underline draws from the left on hover and focus: a one-pixel gradient whose width grows */
+.sf-ul{background:linear-gradient(currentColor,currentColor) 0 100%/0 1px no-repeat;transition:background-size .25s ease}
+.sf-gh:hover .sf-ul,.sf-gh:focus-visible .sf-ul{background-size:100% 1px}
+/* == Header == open columns: the title (and the facts line) at the left, the main description and the muted sub description at the right, with only a wide gap between them - no rule, panel or card. The title steps down in size above 44 characters (data-len, set by the renderer). The header is a plain part of the page and scrolls away with it; only the chip bar stays on screen. A wide screen splits the columns 50/50, or 40/60 when the main description is long (data-intro), and the description fills its column; a header without a description (.solo) keeps one column. Below 900px the header is one column in the order title, description, facts; the phone block at the end of the file compacts it. */
+header{margin-inline:-16px;padding:22px 16px 10px}
+header.hd{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 72px;align-items:start}
+.hd-l{display:grid;gap:16px;align-content:start;min-width:0}
+.hd h1{font-size:46px;line-height:1.05;letter-spacing:-.035em;font-weight:700;margin:0;text-align:left;text-wrap:balance;overflow-wrap:anywhere}
+.hd[data-len="long"] h1{font-size:30px;line-height:1.14;letter-spacing:-.022em;font-weight:600}
+.hd-r{display:grid;gap:10px;padding-top:6px;min-width:0}
+.intro{margin:0;color:var(--fg);font-size:20px;line-height:1.42;font-weight:500;letter-spacing:-.005em;text-wrap:pretty}
+/* a main description of a paragraph or more (the renderer sets data-intro above 220 characters) steps down to 17px, so a long one does not turn the header into a page of its own; it keeps weight 500 and the ink colour and stays 2px above the 15px sub description, so the two levels never read as one block of text */
+.hd[data-intro="long"] .intro{font-size:17px;line-height:1.5;letter-spacing:-.003em}
+.subintro{margin:0;font-size:15px;line-height:1.55;color:var(--muted);text-wrap:pretty}
+.intro:empty,.subintro:empty{display:none}
+/* a long main description gives its column more room: 40/60 instead of 50/50; the media query keeps the one-column rule below 901px from being out-ranked */
+@media (min-width:901px){header.hd[data-intro="long"]{grid-template-columns:minmax(0,2fr) minmax(0,3fr)}}
+header.hd.solo{grid-template-columns:minmax(0,1fr)}
+.hd.solo .hd-r{display:none}
+/* the facts line: icon, numeral and label in plain text; the icons are the AWS group icons, which are dark or teal tiles, so a thin ring keeps the dark one apart from the page */
+.hd-f{display:flex;flex-wrap:wrap;gap:6px 22px;list-style:none;margin:0;padding:0;font-size:14px;color:var(--muted)}
+.hd-f li{display:flex;align-items:center;gap:8px;min-width:0;white-space:nowrap}
+.hd-f .ic{width:22px;height:22px;flex:0 0 auto;border-radius:4px;box-shadow:0 0 0 1px color-mix(in srgb,var(--fg) 22%,transparent)}
+.hd-f b{font:500 15px var(--mono);color:var(--fg)}
+.az-s{display:none}
+/* on a dark page the AWS Cloud tile (dark slate) would sink into the background, so each icon sits on a white tile like the panel icons in Night; the ring is dropped because the tile is the edge */
+:root[data-theme="dark"] .hd-f .ic{background:#fff;padding:2px;box-sizing:border-box;box-shadow:none}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .hd-f .ic{background:#fff;padding:2px;box-sizing:border-box;box-shadow:none}}
+@media (max-width:900px){
+  header.hd{grid-template-columns:minmax(0,1fr);gap:14px}
+  /* the left column dissolves so the title, the description and the facts line become rows of one grid, in that order */
+  .hd-l{display:contents}
+  .hd-r{order:2;padding-top:0}
+  .hd-f{order:3}
+  .hd h1{font-size:36px}
+  .hd[data-len="long"] h1{font-size:26px}
+}
 
-/* control bar: a floating media-style player at the bottom - Back / caption / Next, the scrubber on its lower edge; the flow chips sit in the rail on the left */
+/* == Player == the #bar rules and the chip bar rules are interleaved below. Order is load-bearing: the phone block at the end overrides #bar, #cap, .media, .chiprow, .chip, .steps, .tool, .tools .tool and #zoom .tool at equal specificity and must stay last. */
+/* control bar: a floating media-style player at the bottom - Back / caption / Next, the scrubber on its lower edge; in Fit the flow chips float in a column at the left and the tools at the right */
 #bar{position:fixed;left:16px;right:16px;bottom:16px;z-index:20;width:min(980px,calc(100% - 32px));margin:0 auto;display:grid;grid-template-columns:auto minmax(0,1fr) auto;
   align-items:center;gap:0 10px;padding:6px 10px 0;border:1px solid var(--line);border-radius:var(--r-l);
   background:color-mix(in srgb,var(--card) 88%,transparent);backdrop-filter:blur(6px);box-shadow:0 8px 24px rgba(15,21,28,.16)}
 .steps{display:contents}
-.chiprow{position:sticky;top:8px;z-index:20;justify-self:center;max-width:100%;min-width:0;display:flex;align-items:center;gap:6px;padding:4px;border:1px solid var(--line);border-radius:var(--r-l);
+/* == Chip bar == flow chips and page tools; shares the .tool and .chip rules with the player. */
+/* a page-coloured strip over the gap above the stuck chip bar, so the drawing never shows above it; it takes pointer events on purpose, a transparent strip would let the drawing under it be hit */
+body::before{content:"";position:fixed;left:0;right:0;top:0;height:8px;background:var(--bg);z-index:19}
+body.night::before{background:#05070D}
+body.fit::before{display:none}
+.chiprow{position:sticky;top:var(--ct,8px);z-index:20;justify-self:center;max-width:100%;min-width:0;display:flex;align-items:center;gap:6px;padding:4px;border:1px solid var(--line);border-radius:var(--r-l);
   background:color-mix(in srgb,var(--card) 88%,transparent);backdrop-filter:blur(6px);box-shadow:0 6px 18px rgba(15,21,28,.12)}
 .chips{display:flex;gap:6px;flex:1;min-width:0;overflow-x:auto;scrollbar-width:none}
 .chip{flex:0 0 auto;font:500 13px var(--sans);border:2px solid var(--c,var(--fg));background:transparent;color:var(--fg);border-radius:var(--r-s);
   padding:0 10px;height:32px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 .chip i{display:none}
 .chip .n{font:700 13px var(--mono)}
-.chip .n::after{content:" \00B7"}
+/* the flow button exists for the phone layout only; the phone block shows it */
+#flowbtn{display:none}
 #f-all{--c:var(--fg)}
-#f-all .n::after{content:""}
 .chip[aria-pressed="true"]{background:var(--c);color:#fff}
 #f-all[aria-pressed="true"]{color:var(--bg)}
-#cap{margin:0;min-width:0;font-size:14px;line-height:1.35;border-left:4px solid var(--c,var(--line));padding:2px 0 2px 10px}
-.stepl,.stepr{display:flex}
-.tool{min-height:40px;min-width:40px;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:var(--r-s);padding:0 12px;
+/* == Player: caption, transport buttons, scrubber, control icons (.ic) == .tool and .media are shared with the chip bar tools; .tools .tool (0,2,0) overrides .tool by specificity, the phone .media tie needs the later position. */
+#cap{margin:0;min-width:0;font-size:14px;line-height:1.35;padding:2px 0}
+.stepl{display:flex}
+.tool{min-height:32px;min-width:32px;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:var(--r-s);padding:0 12px;
   font:500 14px var(--sans);cursor:pointer;flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;gap:6px}
-.media{width:40px;height:40px;padding:0;border-radius:50%}
-.media svg{width:16px;height:16px;fill:currentColor}
+.media{width:32px;height:32px;padding:0;border-radius:50%}
+.ic{width:1em;height:1em;flex-shrink:0;vertical-align:-.125em}
+.tool .ic{width:16px;height:16px}
+#pop .x .ic{width:18px;height:18px}
 .tool[aria-pressed="true"]{border-color:var(--fg);box-shadow:inset 0 0 0 1px var(--fg)}
 .tool:disabled{opacity:.4;cursor:default}
-.chip:focus-visible,.tool:focus-visible,#scrub:focus-visible,#cap:focus-visible,.nform textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-#scrub{grid-column:1/-1;width:100%;margin:0;height:14px;accent-color:var(--c,var(--muted))}
-/* page tools: Note, Pause and Night at the end of the chip bar */
+.chip:focus-visible,#flowbtn:focus-visible,.tool:focus-visible,#scrub:focus-visible,#cap:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+/* the track is a layer of flow segments under the range input; the layer takes no pointer events and adds no height; --tw is the thumb width the segment offsets are computed from */
+.scrubw{grid-column:1/-1;position:relative;height:14px;--tw:16px}
+/* the thumb is drawn here, not by the browser, so its width is known and the segments can end under its centre; --q is the thumb position as a fraction of the range. The native track is transparent: the segments are the track. The input sits above the layer so the thumb covers the segments and the input takes every pointer event */
+#scrub{display:block;position:relative;z-index:1;width:100%;margin:0;height:14px;-webkit-appearance:none;appearance:none;background:transparent;cursor:pointer}
+#scrub::-webkit-slider-runnable-track{height:4px;background:transparent}
+#scrub::-webkit-slider-thumb{-webkit-appearance:none;box-sizing:border-box;width:var(--tw);height:var(--tw);margin-top:-6px;border-radius:50%;border:2px solid var(--card);background:var(--c,var(--muted))}
+#scrub::-moz-range-track,#scrub::-moz-range-progress{height:4px;background:transparent}
+#scrub::-moz-range-thumb{box-sizing:border-box;width:var(--tw);height:var(--tw);border-radius:50%;border:2px solid var(--card);background:var(--c,var(--muted))}
+#segs{position:absolute;inset:0;z-index:0;pointer-events:none}
+/* a segment is one flow: 4px thin and 4px thick (8px) when it holds the thumb; the part up to the thumb is the full flow colour and the rest a tint of it (--fr is where the thumb is inside the segment). The track is centred in the 14px box, so its centre is 7px down */
+.sg{position:absolute;top:5px;height:4px;border-radius:2px;background:linear-gradient(to right,var(--c) var(--fr),color-mix(in srgb,var(--c) 45%,var(--line)) var(--fr));transition:top .15s,height .15s,border-radius .15s}
+.sg.cur{top:3px;height:8px;border-radius:4px}
+/* a step mark: a 4px dot in the card colour, punched out of the thick segment, centred on it */
+.pd{position:absolute;top:5px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:var(--card);opacity:.9}/* the step tip: shown above the thumb while the pointer is over the scrubber, it has keyboard focus or it is dragged; it widens for a longer step name such as AB12 of 12, so the clamp keeps 40px, more than half of the widest tip, between its centre and each end of the player */
+#stip{position:absolute;bottom:calc(100% + 2px);left:clamp(40px,calc(var(--tw)/2 + var(--q,0)*(100% - var(--tw))),calc(100% - 40px));min-width:52px;transform:translateX(-50%);z-index:3;pointer-events:none;
+  background:var(--fg);color:var(--bg);font:500 12px/1.35 var(--sans);font-variant-numeric:tabular-nums;text-align:center;padding:3px 6px;border-radius:var(--r-s);white-space:nowrap;opacity:0;visibility:hidden;transition:opacity .12s}
+#scrub:hover~#stip,#scrub:focus-visible~#stip,#scrub:active~#stip{opacity:1;visibility:visible}
+body.notip #stip{opacity:0;visibility:hidden}
+.capm{position:absolute;left:-9999px;top:0;visibility:hidden;pointer-events:none;margin:0;padding:0;border:0;box-sizing:content-box;font-size:14px;line-height:1.35}
+/* == Chip bar: page tools == */
+/* page tools: Fit, Pause, Night, Neutral and Download at the end of the chip bar */
 .tools{display:flex;gap:4px;flex:0 0 auto;padding-left:6px;border-left:1px solid var(--line)}
 .tools .tool{width:32px;min-height:32px;height:32px;padding:0}
 
+/* == Download menu == the wrapper is the anchor of the menu, which opens under the button and is right-aligned to it, so on a phone (button at the right end of the row) it stays inside the viewport. */
+.dlw{position:relative;display:inline-flex}
+#dlmenu{position:absolute;right:0;top:calc(100% + 8px);z-index:45;display:flex;flex-direction:column;gap:2px;min-width:132px;padding:4px;background:var(--card);color:var(--fg);
+  border:1px solid var(--line);border-radius:var(--r-s);box-shadow:0 8px 24px rgba(15,21,28,.16)}
+#dlmenu button{height:40px;padding:0 12px;border:0;border-radius:6px;background:none;color:inherit;font:500 14px var(--sans);text-align:left;cursor:pointer}
+#dlmenu button:hover{background:var(--bg)}
+#dlmenu button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+body.night #dlmenu{background:#05070D;border-color:#22304A}
+body.night #dlmenu button:hover{background:#13254A}
+
+/* == Tooltips == body.notip (0,2,2) beats the hover and focus rules (0,2,1) by specificity, so Escape hides them. */
 /* tooltips on hover and keyboard focus; Escape hides them */
 .tip{position:relative}
 .tip::after{content:attr(data-tip);position:absolute;right:0;top:calc(100% + 8px);z-index:40;pointer-events:none;background:var(--fg);color:var(--bg);
@@ -68,9 +300,12 @@ details li{margin:4px 0}
 #bar .tip::after{top:auto;bottom:calc(100% + 8px)}
 .stepl .tip::after{right:auto;left:0}
 .tip:hover::after,.tip:focus-visible::after{opacity:1;visibility:visible}
+/* an open menu takes the place of the tooltip under its button (same specificity as the hover rule, so it follows it) */
+.tip[aria-expanded="true"]::after{opacity:0;visibility:hidden}
 body.notip .tip::after{opacity:0;visibility:hidden}
 @media (hover:none){.tip::after{display:none}}
 
+/* == Card == */
 /* service card: a popover next to the icon */
 #pop{position:absolute;z-index:18;width:300px;background:var(--card);color:var(--fg);border:1px solid var(--line);border-top:4px solid var(--accent);
   box-shadow:0 10px 30px rgba(0,0,0,.18);padding:14px 16px}
@@ -80,20 +315,7 @@ body.notip .tip::after{opacity:0;visibility:hidden}
 #detail .aws{font:500 13px var(--mono);color:var(--muted);margin-top:2px}
 #detail p{margin:8px 0 0}
 
-/* notes, kept in this browser */
-.sheet.pin{cursor:crosshair}
-.note,.nform{position:absolute;z-index:16;transform:translate(-50%,-100%);background:#FFF3B0;color:#16202B;border:1px solid #E2C64A;border-radius:var(--r-s) var(--r-s) var(--r-s) 0;box-shadow:0 6px 16px rgba(0,0,0,.15)}
-.note{padding:6px 8px;font-size:13px;max-width:220px}
-.note b{font:700 12px var(--mono);margin-right:4px}
-.note button{border:0;background:none;cursor:pointer;color:#6b5a00;font-size:15px;min-width:28px;min-height:28px}
-.nform{padding:8px;display:grid;gap:6px;width:240px}
-.nform label{font:600 12px var(--sans)}
-.nform textarea{display:block;width:100%;box-sizing:border-box;margin-top:4px;font:14px var(--sans);border:1px solid #C9A100;border-radius:6px;padding:6px;resize:vertical}
-.nform div{display:flex;gap:6px}
-.nform .tool{min-height:34px;background:#fff;color:#16202B;border-color:#C9A100}
-#notes{background:var(--card);border:1px solid var(--line);padding:10px 16px 10px 36px;margin:0}
-#notes:empty{display:none}
-
+/* == Diagram == SVG text, icon boxes, node states, arrows and badges. */
 /* diagram */
 svg text{font-family:var(--sans)}
 .gl{font-size:13px;font-weight:600}
@@ -113,11 +335,13 @@ svg text{font-family:var(--sans)}
 .trunk{stroke:#7D8998;stroke-width:5;fill:none;stroke-linecap:round}
 .flow{fill:none;stroke-width:2.2;transition:opacity .2s}
 body[data-flow] .flow{opacity:.1}
+/* slot: per-flow colour rules. body[data-flow="x"] .f-x ties with body[data-flow] .flow (0,2,1), so this slot must stay after that rule. */
 {{flow_rules}}
 .flabel{font-size:12px;font-weight:600;paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round}
-.badge circle{stroke:#fff;stroke-width:2}
+.badge .bg{stroke:#fff;stroke-width:2}
 .bt{font-size:12px;font-weight:700;fill:#fff}
 
+/* == Flow highlight and motion == order is load-bearing: path.flow.on sets the animation shorthand, which resets animation-play-state, and body.still .flow (same specificity) must come after it; body.night .flow (same specificity as path.flow.on, both set filter) must come after it as well. The .sheet.nb rules below are interleaved with this block. */
 /* motion: a pressed flow lights its icons and marches with packets; a hovered icon lights its own arrows; the current step marches */
 body[data-flow] .node{opacity:.35}
 body[data-flow] .node.lit{opacity:1}
@@ -128,11 +352,13 @@ path.flow.on,.sheet.nb path.flow.link,.sheet.walk path.flow.now{stroke-dasharray
 .flbox{fill:#fff;stroke:currentColor;stroke-width:1.2;opacity:0;transition:opacity .2s}
 .sheet.nb .fl.link .flbox,.sheet.walk .fl.seen .flbox{opacity:1}
 .pkt{filter:drop-shadow(0 0 4px currentColor)}
+/* == Neighbourhood hover (.sheet.nb) == order is load-bearing: .sheet.nb .node and .sheet.walk .node tie at (0,3,0), and the !important .flow rules of nb and walk tie too. No tie shows because the script never sets both: nbOn returns while walking and paint calls nbOff. */
 .sheet.nb .flow{opacity:.08!important}
 .sheet.nb .node{opacity:.3}
 .sheet.nb .node.me,.sheet.nb .node.near{opacity:1}
 .sheet.nb .flow.link{opacity:1!important;stroke-width:3.2}
-.sheet.nb .badge.link circle{stroke-width:2}
+.sheet.nb .badge.link .bg{stroke-width:2}
+/* == Steps walk (.sheet.walk) == see the tie note under Neighbourhood hover. */
 /* steps: later arrows and their labels and badges wait; unreached icons fade */
 .sheet.walk .flow{opacity:0!important}
 .sheet.walk .flow.seen:not(path){opacity:1!important}
@@ -141,12 +367,14 @@ path.flow.on,.sheet.nb path.flow.link,.sheet.walk path.flow.now{stroke-dasharray
 .sheet.walk .node{opacity:1}
 .sheet.walk .node.off{opacity:.12}
 
+/* == Pause == must follow path.flow.on (equal specificity) so its animation-play-state wins over the shorthand. */
 body.still .flow{animation-play-state:paused}
 
+/* == Night == must come after the motion rules (body.night .flow ties with path.flow.on) and after the base .tile, .flabel and .poolbox rules. */
 /* Night: an opt-in dark sheet; every icon sits on a white tile so AWS colours still read on white */
 body.night{background:#05070D}
 body.night #bar,body.night .chiprow{background:rgba(5,7,13,.85);border-color:#22304A}
-body.night .sheet{background:radial-gradient(ellipse at 30% 0%,#13254A 0%,#070B16 60%);border-color:#1C2A44}
+body.night .sheet{background:radial-gradient(ellipse at 30% 0%,var(--night-a) 0%,var(--night-b) 60%);border-color:#1C2A44}
 body.night .sheet svg rect:not(.hit):not(.tile){fill:transparent!important;stroke:#3A5A8C!important}
 body.night .sheet svg text{fill:#C9D6EC!important}
 body.night .gs,body.night .ns{fill:#7F93B4!important}
@@ -155,217 +383,1409 @@ body.night .flow{filter:drop-shadow(0 0 3px currentColor) drop-shadow(0 0 8px cu
 body.night .flabel{stroke:#070B16}
 body.night .poolbox{fill:transparent}
 
+/* == Neutral == flow arrows, their badges and labels, markers and packets in the plain-arrow grey. After the flow colour rules and the Night rules it overrides: the Night text fill is !important, so the label rule is too and is more specific; the arrow colour (glow) is set inline by the script, so it needs !important. Chips, the scrubber segments and the caption are outside the diagram and keep their colours. */
+body.neutral .flow{color:var(--plain)!important}
+body.neutral path.flow{stroke:var(--plain)}
+body.neutral .pkt,body.neutral marker path,body.neutral .badge .bg{fill:var(--plain)}
+body.neutral .flbox{stroke:var(--plain)}
+body.neutral .sheet svg text.flabel{fill:var(--plain)!important}
+
+/* == Wide screens == */
 /* wide screens: clear space under the floating player */
 @media (min-width:701px){
   .wrap{max-width:none;padding-bottom:calc(var(--dh,60px) + 48px)}
+  /* a caption of 5 lines or more widens the player to the space between the edge gaps; left and right set the width, so the centring margin goes */
+  #bar.wide{width:auto;margin:0}
 }
 
-/* vertical rail (opt-in, wide screens): the committed rail - numbered squares on the left that open to the flow name,
-   the switch top-left, and Note, Pause and Night bottom-left */
+/* == Fit == Fit is body.fit: the header, panels and footer are hidden (the beside list and its divider and launcher too, see Beside panels) and the diagram is scaled by the script (inline width and height on the svg). */
+body.fit header,body.fit .panels,body.fit .sf{display:none}
+body.fit .sheet>svg{min-width:0;max-width:none}
+/* the zoom group is a sibling of the chip bar and fixed on its own; it is hidden outside Fit */
+#zoom{position:fixed;z-index:24;display:flex;gap:8px}
+#zoom .tool{box-shadow:0 4px 14px rgba(15,21,28,.12)}
+#zlevel{min-width:64px;font-variant-numeric:tabular-nums}
+/* == Fit, wide screens == every selector starts with body.fit and so out-ranks the base chip bar rules by specificity; the block stays after the wide screens block. */
+/* Fit: no edge strips. The sheet spans the viewport less a 4px gap; the controls float over its padding: the flow chips in a column at the left, the tools and then the zoom group in a column at the right, the player at the bottom. Nothing sits along the top. The diagram is scaled into the content box of the sheet, so no control covers it at the whole-diagram scale */
 @media (min-width:701px){
-  /* display:contents drops the slim bar's own box, so its backdrop-filter cannot become the containing block of the fixed rail */
-  body.rail .chiprow{display:contents}
-  body.rail .wrap{max-width:none;padding-left:88px}
-  body.rail #bar{left:88px;width:min(980px,calc(100% - 104px))}
-  body.rail .chips{position:fixed;left:14px;top:calc(50% + 10px);transform:translateY(-50%);flex:none;flex-direction:column;overflow:visible;gap:10px;z-index:21}
-  body.rail .chip{width:44px;height:44px;min-height:44px;padding:0;overflow:hidden;white-space:nowrap;background:var(--card);border:2.5px solid var(--c,var(--muted));transition:width .22s ease}
-  body.rail #f-all{--c:var(--muted)}
-  body.rail .chip i,body.rail .chip .n::after{display:none}
-  body.rail .chip .n{flex:0 0 39px;text-align:center;font:700 14px var(--mono)}
-  body.rail .chip .t{opacity:0;transition:opacity .15s;padding-right:16px}
-  body.rail .chip:hover,body.rail .chip:focus-visible{width:240px}
-  body.rail .chip:hover .t,body.rail .chip:focus-visible .t{opacity:1}
-  body.rail .chip[aria-pressed="true"]{background:var(--c,var(--muted));color:#fff;box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--c,var(--muted))}
-  body.rail #f-all[aria-pressed="true"]{color:#fff}
-  body.rail .tools{position:fixed;left:16px;bottom:16px;z-index:22;flex-direction:column;gap:8px;padding:0;border:0}
-  body.rail #railbtn{position:fixed;left:16px;top:16px}
-  body.rail .tools .tool{width:44px;height:44px;min-height:44px;box-shadow:0 4px 14px rgba(15,21,28,.12)}
-  body.rail .tools .tip::after{right:auto;left:calc(100% + 10px);top:50%;transform:translateY(-50%)}
+  /* display:contents drops the slim bar's own box, so its backdrop-filter cannot become the containing block of the fixed rail chips and tools */
+  body.fit .chiprow{display:contents}
+  body.fit .wrap{padding:0}
+  /* the padding is the room of the floating controls: 56px left (12 + a 32px chip + 12), 72px right (24 + a 36px control + 12), 8px on top, and below the player height plus its 20px offset and an 8px gap; the right offset of 24px also keeps the controls clear of the sheet scrollbar of a zoomed diagram */
+  body.fit .sheet{position:fixed;inset:4px;display:flex;overflow:auto;padding:8px 72px calc(var(--dh,60px) + 28px) 56px}
+  /* auto margins centre a diagram smaller than the content box and become 0 when it is larger, so a zoomed diagram scrolls from its top-left corner */
+  body.fit .sheet>svg{flex:none;margin:auto}
+  body.fit #bar{left:76px;right:76px;bottom:20px;width:min(980px,calc(100% - 152px))}
+  body.fit #bar.wide{width:auto;margin:0}
+  /* the column shrinks its squares (not below 24px) when the page has more chips than the height holds */
+  body.fit .chips{position:fixed;left:12px;top:12px;max-height:calc(100vh - 24px);flex:none;flex-direction:column;overflow:visible;gap:6px;z-index:21}
+  body.fit .chip{flex:0 1 auto;width:32px;height:32px;min-height:24px;padding:0;overflow:hidden;white-space:nowrap;background:var(--card);border:2.5px solid var(--c,var(--muted));transition:width .22s ease}
+  body.fit #f-all{--c:var(--muted)}
+  body.fit .chip i{display:none}
+  body.fit .chip .n{flex:0 0 27px;text-align:center;font:700 13px/1 var(--mono)}
+  body.fit .chip .t{opacity:0;transition:opacity .15s;padding-right:16px}
+  body.fit .chip:hover,body.fit .chip:focus-visible{width:240px}
+  body.fit .chip:hover .t,body.fit .chip:focus-visible .t{opacity:1}
+  body.fit .chip[aria-pressed="true"]{background:var(--c,var(--muted));color:#fff;box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--c,var(--muted))}
+  body.fit #f-all[aria-pressed="true"]{color:#fff}
+  body.fit .tools{position:fixed;right:24px;top:12px;z-index:22;flex-direction:column;align-items:center;gap:6px;padding:0;border:0}
+  body.fit .tools .tool,#zoom .tool{width:32px;height:32px;min-height:32px;padding:0;box-shadow:0 4px 14px rgba(15,21,28,.12)}
+  body.fit #zlevel{width:36px;min-width:36px;font-size:12px}
+  /* the zoom group starts below the five tools: 12px offset + 5 x 32px + 4 gaps of 6px + a 14px break between the groups */
+  #zoom{right:24px;top:calc(12px + 5*32px + 4*6px + 14px);flex-direction:column;align-items:center;gap:6px}
+  /* tips and the download menu open to the left of the right column, into the sheet */
+  body.fit .tools .tip::after,#zoom .tip::after{right:calc(100% + 8px);top:50%;transform:translateY(-50%)}
+  body.fit #dlmenu{right:calc(100% + 8px);top:0}
 }
 
-/* phone: the player floats at the bottom, the flow chips stay under the title, service card floating above it */
+/* == Phone == overrides base rules of equal specificity (#bar, #cap, .media, .chiprow, .chip, .steps, .tool, .tools .tool, #zoom .tool), so it must stay the last block. The controls keep their touch sizes here. */
+/* phone: the player floats at the bottom (caption row, then Back / scrubber / Next), the chip row is one flow button with its list under it, service card floating above the player */
 @media (max-width:700px){
   .wrap{padding-inline:12px;gap:12px;padding-bottom:calc(var(--dh,200px) + 28px)}
-  #bar{left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));width:auto;margin:0;z-index:30;display:flex;flex-direction:column;align-items:stretch;gap:6px;padding:8px 8px 4px;
+  /* header: compact column of title, description and facts; the description shows four lines and the sub description two, each opening on a tap (the script marks one as a button only when it is cut), so the header stays within 30 percent of an 800px screen */
+  header{margin-inline:-12px;padding:10px 12px 8px}
+  header.hd{gap:8px}
+  .hd h1{font-size:28px;line-height:1.1;letter-spacing:-.025em}
+  .hd[data-len="long"] h1{font-size:21px;line-height:1.15}
+  .hd .intro,.hd[data-intro="long"] .intro{font-size:15px;line-height:1.4;font-weight:500}
+  .intro,.subintro{display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden}
+  .intro{-webkit-line-clamp:4}
+  .subintro{font-size:13px;line-height:1.45;-webkit-line-clamp:2}
+  .intro.open,.subintro.open{display:block;overflow:visible}
+  .intro[role="button"],.subintro[role="button"]{cursor:pointer}
+  .intro:focus-visible,.subintro:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+  .hd-f{font-size:13px;gap:4px 16px}
+  .hd-f li{white-space:normal;gap:6px}
+  .hd-f b{font-size:13.5px}
+  .hd-f .ic{width:18px;height:18px}
+  /* the short label shows and the full one stays for a screen reader (the clip pattern of .sr) */
+  .az-s{display:inline}
+  .az-l{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  /* the steps wrapper stays display:contents so the caption, Back and Next are cells of this grid */
+  #bar{left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));width:auto;margin:0;z-index:30;grid-template-columns:36px minmax(0,1fr) 36px;align-items:center;gap:6px;padding:8px;
     background:color-mix(in srgb,var(--card) 94%,transparent)}
-  .steps{display:flex;order:1;gap:6px;align-items:center}#scrub{order:2}
-  #cap{flex:1 1 0;min-width:0;font-size:13.5px;cursor:pointer;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  #cap{grid-column:1/-1;grid-row:1;font-size:13.5px;cursor:pointer;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
   #cap.open{display:block;max-height:40vh;overflow:auto}
-  .media{width:44px;height:44px}
-  .chiprow{justify-self:stretch;top:6px}
-  .chip{width:36px;height:36px;padding:0;justify-content:center;flex:0 0 36px}
-  .chip .t,.chip .n::after{display:none}
-  .tools .tool{width:36px;min-height:36px;height:36px}
-  #nt,#railbtn{display:none!important}
+  .stepl{grid-column:1;grid-row:2}
+  .scrubw{grid-column:2;grid-row:2}
+  /* the track is a 44px tap target: the input is taller than its 14px cell and centred on it (the negative margins give the height back), and the segments stay centred in the cell */
+  #scrub{height:44px;margin:-15px 0}
+  #nx{grid-column:3;grid-row:2}
+  .media{width:36px;height:36px;min-width:36px;min-height:36px}
+  .tool .ic{width:18px;height:18px}
+  .chiprow{justify-self:stretch;--ct:6px;gap:8px}
+  body::before{height:6px}
+  #flowbtn{display:flex;flex:1 1 0;min-width:0;height:40px;align-items:center;gap:8px;padding:0 10px;font:500 14px var(--sans);text-align:left;cursor:pointer;
+    border:2px solid var(--c,var(--fg));border-radius:var(--r-s);background:var(--c,var(--fg));color:#fff}
+  #flowbtn[data-f=""]{color:var(--bg)}
+  #flowbtn .n{font:700 13px var(--mono);flex:0 0 auto}
+  #flowbtn .t{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #flowbtn .ic{width:18px;height:18px;transition:transform .15s}
+  #flowbtn[aria-expanded="true"] .ic{transform:rotate(180deg)}
+  /* the chips are the rows of the list under the button; the list is capped by the script so it stays above the player */
+  .chips{display:none;box-sizing:border-box;position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:25;flex:none;flex-direction:column;gap:4px;padding:6px;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;
+    background:var(--card);border:1px solid var(--line);border-radius:var(--r-l);box-shadow:0 8px 24px rgba(15,21,28,.16)}
+  .chips.open{display:flex}
+  .chip{width:auto;height:44px;padding:0 12px;justify-content:flex-start;flex:0 0 auto;font-size:14px}
+  .chip i{display:block;width:10px;height:10px;flex:0 0 10px;border-radius:50%}
+  .chip[aria-pressed="true"] i{box-shadow:0 0 0 2px #fff}
+  .chip .n{flex:0 0 32px}
+  #f-all .n{flex:0 0 auto;font:inherit}
+  .chip .t{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis}
+  body.night .chips{background:#05070D;border-color:#22304A}
+  .tools .tool{width:36px;min-width:36px;min-height:36px;height:36px}
+  /* the zoom group floats at the right just above the player; --dh is the player height */
+  #zoom{right:8px;bottom:calc(var(--dh,200px) + 20px);gap:4px}
+  #zoom .tool{min-width:40px;min-height:40px}
+  #zoom .tip::after{top:auto;bottom:calc(100% + 8px);right:0;left:auto}
   #pop{position:fixed!important;left:12px!important;right:12px;top:auto!important;bottom:calc(var(--dh,200px) + 24px);width:auto;max-height:45vh;overflow:auto;z-index:31}
+  /* panels: touch-sized tabs and contents pills that scroll sideways inside their own box, one column of blocks */
+  .panels{gap:28px}
+  .pn-tab{min-height:44px;padding:0 14px}
+  .pn-toc a{min-height:44px;box-sizing:border-box}
+  .pn-para{font-size:15.5px}
+  /* both layouts stack: one column, the title above its content */
+  .pn-body[data-layout="grid"]{grid-template-columns:minmax(0,1fr);gap:20px}
+  .pn-body[data-layout="rail"] .pn-blk:not(.pn-lb){grid-template-columns:minmax(0,1fr);gap:10px;padding:18px 0}
+  .pn-body[data-layout="rail"] .pn-bt{align-items:center}
+  .pn-body[data-layout="rail"] .pn-ti+span{padding-top:0}
+  .pn-lead,.pn-body[data-layout="rail"] .pn-lead{font-size:18px;line-height:1.5}
+  .pn-lead{padding:16px 18px}
+  .pn-body[data-layout="rail"] .pn-lead{padding:0}
+  .pn-facts,.pn-cmp{grid-template-columns:1fr}
+  .pn-sec h2{font-size:20px}
 }
 </style>
-</head><body><main class="wrap">
-  <header>
-    <h1>{{title}}</h1>
+</head><body>
+<!--
+lucide-static 1.82.0 - LICENSE file at package/LICENSE inside lucide-static-1.82.0.tgz (ISC text for Lucide, then MIT text for Feather-derived icons, both in that one file)
+
+ISC License
+
+Copyright (c) 2026 Lucide Icons and Contributors
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+---
+
+The following Lucide icons are derived from the Feather project:
+
+airplay, alert-circle, alert-octagon, alert-triangle, aperture, arrow-down-circle, arrow-down-left, arrow-down-right, arrow-down, arrow-left-circle, arrow-left, arrow-right-circle, arrow-right, arrow-up-circle, arrow-up-left, arrow-up-right, arrow-up, at-sign, calendar, cast, check, chevron-down, chevron-left, chevron-right, chevron-up, chevrons-down, chevrons-left, chevrons-right, chevrons-up, circle, clipboard, clock, code, columns, command, compass, corner-down-left, corner-down-right, corner-left-down, corner-left-up, corner-right-down, corner-right-up, corner-up-left, corner-up-right, crosshair, database, divide-circle, divide-square, dollar-sign, download, external-link, feather, frown, hash, headphones, help-circle, info, italic, key, layout, life-buoy, link-2, link, loader, lock, log-in, log-out, maximize, meh, minimize, minimize-2, minus-circle, minus-square, minus, monitor, moon, more-horizontal, more-vertical, move, music, navigation-2, navigation, octagon, pause-circle, percent, plus-circle, plus-square, plus, power, radio, rss, search, server, share, shopping-bag, sidebar, smartphone, smile, square, table-2, tablet, target, terminal, trash-2, trash, triangle, tv, type, upload, x-circle, x-octagon, x-square, x, zoom-in, zoom-out
+
+The MIT License (MIT) (for the icons listed above)
+
+Copyright (c) 2013-present Cole Bemis
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+-->
+<svg aria-hidden="true" style="display:none">
+<symbol id="i-moon-star" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 5h4"/><path d="M20 3v4"/><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+<symbol id="i-chevron-left" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></symbol>
+<symbol id="i-chevron-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></symbol>
+<symbol id="i-pause" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="14" y="3" width="5" height="18" rx="1"/><rect x="5" y="3" width="5" height="18" rx="1"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/></symbol>
+<symbol id="i-chevron-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></symbol>
+<symbol id="i-scan" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/></symbol>
+<symbol id="i-zoom-in" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/><line x1="11" x2="11" y1="8" y2="14"/><line x1="8" x2="14" y1="11" y2="11"/></symbol>
+<symbol id="i-zoom-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/><line x1="8" x2="14" y1="11" y2="11"/></symbol>
+<symbol id="i-download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></symbol>
+<symbol id="i-droplet-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18.715 13.186C18.29 11.858 17.384 10.607 16 9.5c-2-1.6-3.5-4-4-6.5a10.7 10.7 0 0 1-.884 2.586"/><path d="m2 2 20 20"/><path d="M8.795 8.797A11 11 0 0 1 8 9.5C6 11.1 5 13 5 15a7 7 0 0 0 13.222 3.208"/></symbol></svg>
+<main class="wrap">
+  <header class="hd{{headsolo}}" data-len="{{headlen}}" data-intro="{{introlen}}">
+    <div class="hd-l">
+      <h1>{{title}}</h1>
+      {{facts}}
+    </div>
+    <div class="hd-r">
+      <p class="intro" id="intro">{{intro}}</p>
+      <p class="subintro" id="subintro">{{subintro}}</p>
+    </div>
   </header>
 
+  <!-- chip bar: flow chips and page tools -->
   <div class="chiprow" id="chipbar">
-    <div class="chips" role="group" aria-label="Highlight a flow">
+    <button type="button" id="flowbtn" data-f="" aria-expanded="false" aria-controls="flowlist"><span class="n" hidden></span><span class="t">All flows</span><svg class="ic" aria-hidden="true"><use href="#i-chevron-down"/></svg></button>
+    <div class="chips" id="flowlist" role="group" aria-label="Highlight a flow">
       <button class="chip" id="f-all" data-f="" aria-pressed="true" aria-label="All flows"><span class="n">All</span><span class="t">flows</span></button>
       {{chips}}
     </div>
-    <div class="tools" role="toolbar" aria-label="Notes, motion and theme">
-  <button type="button" class="tool tip" id="railbtn" aria-label="Vertical rail" aria-pressed="false" data-tip="Switch the flows between the bar and a vertical rail on the left">&#8645;</button>
-  <button type="button" class="tool tip" id="nt" aria-label="Add a note" aria-pressed="false" data-tip="Add a note: then click a spot or press Enter on an icon">&#9998;</button>
-  <button type="button" class="tool tip" id="motion" aria-label="Pause motion" aria-pressed="false" data-tip="Pause or resume moving dashes and packets"><span aria-hidden="true">&#10074;&#10074;</span></button>
-  <button type="button" class="tool tip" id="neon" aria-label="Night mode" aria-pressed="false" data-tip="Night mode: dark sheet, glowing arrows">&#9790;</button>
+    <div class="tools" role="toolbar" aria-label="Motion and theme">
+  <button type="button" class="tool tip" id="fitbtn" aria-label="Fit to screen" aria-pressed="false" data-tip="Fit: hide the title and panels and show the whole diagram, flows on the left, tools on the right"><svg class="ic" aria-hidden="true"><use href="#i-scan"/></svg></button>
+  <button type="button" class="tool tip" id="motion" aria-label="Pause motion" aria-pressed="false" data-tip="Pause or resume moving dashes and packets"><svg class="ic" aria-hidden="true"><use href="#i-pause"/></svg></button>
+  <button type="button" class="tool tip" id="neon" aria-label="Night mode" aria-pressed="false" data-tip="Night mode: dark sheet, glowing arrows"><svg class="ic" aria-hidden="true"><use href="#i-moon-star"/></svg></button>
+  <button type="button" class="tool tip" id="neutral" aria-label="Neutral colours" aria-pressed="false" data-tip="Neutral: draw every flow arrow, badge and label in grey"><svg class="ic" aria-hidden="true"><use href="#i-droplet-off"/></svg></button>
+  <span class="dlw">
+    <button type="button" class="tool tip" id="dl" aria-label="Download the diagram" aria-haspopup="menu" aria-expanded="false" aria-controls="dlmenu" data-tip="Download the diagram as SVG, PNG or WebP"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg></button>
+    <div id="dlmenu" role="menu" aria-label="Download as" hidden>
+      <button type="button" role="menuitem" data-fmt="svg">SVG</button>
+      <button type="button" role="menuitem" data-fmt="png">PNG</button>
+      <button type="button" role="menuitem" data-fmt="webp">WebP</button>
+    </div>
+  </span>
     </div>
   </div>
 
+  <!-- zoom group: shown in Fit only; a sibling of the chip bar, not inside it, so the chip bar's backdrop-filter never becomes its containing block -->
+  <div id="zoom" role="group" aria-label="Zoom" hidden>
+    <button type="button" class="tool tip" id="zout" aria-label="Zoom out" data-tip="Zoom out"><svg class="ic" aria-hidden="true"><use href="#i-zoom-out"/></svg></button>
+    <button type="button" class="tool tip" id="zlevel" aria-label="Whole diagram" data-tip="Zoom level: press for the whole diagram">100%</button>
+    <button type="button" class="tool tip" id="zin" aria-label="Zoom in" data-tip="Zoom in"><svg class="ic" aria-hidden="true"><use href="#i-zoom-in"/></svg></button>
+  </div>
+
+  <!-- player: back, caption, next, scrubber -->
   <div id="bar">
     <div class="steps">
-      <span class="stepl"><button type="button" class="tool media tip" id="pv" aria-label="Previous arrow" data-tip="Previous arrow (back to overview from arrow 1)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2h2v12H3zM14 2v12L6 8z"/></svg></button></span>
-      <p id="cap" aria-live="polite">{{intro}}</p>
-      <span class="stepr">
-        <button type="button" class="tool media tip" id="nx" aria-label="Next arrow" data-tip="Next arrow - starts the walk from arrow 1"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M11 2h2v12h-2zM2 2l8 6-8 6z"/></svg></button>
-      </span>
+      <span class="stepl"><button type="button" class="tool media tip" id="pv" aria-label="Previous arrow" data-tip="Back (Left arrow): previous arrow, or the overview from arrow 1"><svg class="ic" aria-hidden="true"><use href="#i-chevron-left"/></svg></button></span>
+      <p id="cap" aria-live="polite">All flows</p>
+      <button type="button" class="tool media tip" id="nx" aria-label="Next arrow" data-tip="Next (Right arrow): next arrow, or start the walk from arrow 1"><svg class="ic" aria-hidden="true"><use href="#i-chevron-right"/></svg></button>
     </div>
-    <input id="scrub" type="range" min="0" max="1" value="0" aria-label="Arrow" title="Drag to walk the arrows; far left shows them all">
+    <div class="scrubw">
+      <input id="scrub" type="range" min="0" max="1" value="0" aria-label="Arrow" title="Drag to walk the arrows; far left shows them all">
+      <span id="stip" aria-hidden="true">0 / 0</span>
+      <div id="segs" aria-hidden="true"></div>
+    </div>
     <span id="hop" class="sr" aria-live="polite"></span>
   </div>
 
-  <div class="sheet">{{svg}}</div>
-  <p class="hint">{{hint}}</p>
+  <!-- stage: the panel list and its divider (only with a beside panel), then the drawing sheet; the service card is added to the sheet by the script -->
+  <div class="stage{{stage}}">{{beside}}<div class="sheet">{{svg}}</div></div>
 
-  {{sections}}
+  <!-- panels: tabs and stories built from the spec's elements -->
+  {{panels}}
+
+  <!-- footer: typographic signature and the link to the repository; fixed in the shell, not a spec field -->
+  <footer class="sf" id="sfoot">
+    <span class="sf-wm"><span class="aw">aw</span><span class="sk">sketch</span></span>
+    <a class="sf-gh" href="https://github.com/the-khiem7/AWSketch" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span class="sf-ul">the-khiem7/AWSketch</span></a>
+  </footer>
 
 </main>
 
 <script>
+// Sections, in order: setup, packets, flow selection, flow list, label boxes, neighbourhood hover, timeline, step tip and track, player width, header, arrow keys, pause, card, phone caption, Night, Neutral, download menu, export picture, export fonts, Fit and zoom, panels, beside panels, Escape and start-up.
 const D = {{detail_map}};
 {
-const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
-const phone=matchMedia('(max-width:700px)');
-const NS='http://www.w3.org/2000/svg',bar=$('#bar'),sheet=$('.sheet'),svg=sheet.querySelector('svg'),cap=$('#cap'),intro=cap.textContent;
-const pv=$('#pv'),nx=$('#nx'),mo=$('#motion'),rg=$('#scrub'),hopEl=$('#hop'),nt=$('#nt'),nn=$('#neon'),rl=$('#railbtn'),cb=$('#chipbar');
-const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-const nodesOf=id=>$$(`.node[data-id="${CSS.escape(id)}"]`);
-const nm=(id,g)=>id&&D[id]?D[id][0]:g?`the ${g} boundary`:'outside the diagram';
-const FLOWS=$$('details ol li').map(li=>li.innerHTML),FIDS=$$('.chip').map(c=>c.dataset.f).filter(Boolean),FNAME={};
-const EDGES=$$('path.flow').map(p=>({p,f:[...p.classList].find(c=>c.startsWith('f-')).slice(2),a:p.dataset.from,z:p.dataset.to,ag:p.dataset.fromGroup,zg:p.dataset.toGroup}));
-$$('.flow').forEach(el=>{const f=[...el.classList].find(c=>c.startsWith('f-'));if(f)el.style.color=`var(--${f.slice(2)})`});
-$$('.chip').forEach(c=>{const i=c.querySelector('i');if(i)c.style.setProperty('--c',i.style.background);if(c.dataset.f)FNAME[c.dataset.f]=c.querySelector('.t').textContent});
-new ResizeObserver(()=>document.documentElement.style.setProperty('--dh',bar.offsetHeight+'px')).observe(bar);
+  // == Setup ==
+  // reads: D, #bar, .sheet, #cap, #pv, #nx, #motion, #scrub, #hop, #neon, #chipbar, body.fit, .chip (data-f, data-caption, i, .t), path.flow (f-* class, data-step, data-from/to/from-group/to-group), matchMedia max-width 700px, localStorage via store
+  // writes: .flow color, .chip --c, FNAME, FLOWS, FIDS, EDGES (with each arrow's label lb such as A2 and the length n of its flow), --dh on the root element
+  const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+  const phone=matchMedia('(max-width:700px)');
+  const NS='http://www.w3.org/2000/svg',bar=$('#bar'),sheet=$('.sheet'),svg=sheet.querySelector('svg'),cap=$('#cap');
+  const pv=$('#pv'),nx=$('#nx'),mo=$('#motion'),rg=$('#scrub'),hopEl=$('#hop'),nn=$('#neon'),cb=$('#chipbar');
+  const fitOn=()=>document.body.classList.contains('fit');
+  const store={get(k){
+    // storage can throw (blocked, private mode, file origin); fall back to null
+    try{return localStorage.getItem(k)}catch(e){return null}
+  },
+  set(k,v){
+    // storage can throw or be full; losing the setting is acceptable
+    try{localStorage.setItem(k,v)}catch(e){}
+  }};
+  const nodesOf=id=>$$(`.node[data-id="${CSS.escape(id)}"]`);
+  const nm=(id,g)=>id&&D[id]?D[id][0]:g?`the ${g} boundary`:'outside the diagram';
+  const FIDS=$$('.chip').map(c=>c.dataset.f).filter(Boolean),FNAME={};
+  // a chip carries its caption as markup in data-caption; a flow without one has an empty caption
+  const FLOWS=FIDS.map(f=>$(`#f-${f}`).dataset.caption||'');
+  const EDGES=$$('path.flow').map(p=>({p,f:[...p.classList].find(c=>c.startsWith('f-')).slice(2),a:p.dataset.from,z:p.dataset.to,ag:p.dataset.fromGroup,zg:p.dataset.toGroup,lb:p.dataset.step}));
+  // the step name is the arrow label and the length of its own flow, so one form serves a pressed flow and All: "A2 of 5"
+  EDGES.forEach(e=>{e.n=EDGES.filter(x=>x.f===e.f).length});
+  const stepName=e=>`${e.lb} of ${e.n}`;
+  $$('.flow').forEach(el=>{
+    const f=[...el.classList].find(c=>c.startsWith('f-'));
+    // only arrows carry an f-* class; the trunk and other .flow shapes have none
+    if(f)el.style.color=`var(--${f.slice(2)})`
+  });
+  $$('.chip').forEach(c=>{
+    const i=c.querySelector('i');
+    // the All chip has no colour swatch
+    if(i)c.style.setProperty('--c',i.style.background);
+    // the All chip has an empty data-f and no flow name
+    if(c.dataset.f)FNAME[c.dataset.f]=c.querySelector('.t').textContent
+  });
+  new ResizeObserver(()=>document.documentElement.style.setProperty('--dh',bar.offsetHeight+'px')).observe(bar);
+  // top edge of the lowest floating layer: the player, or the beside sheet while that is open (phone)
+  const floorY=()=>{
+    const b=bar.getBoundingClientRect().top,s=$('#bs');
+    return s&&document.body.classList.contains('bs-open')?Math.min(b,s.getBoundingClientRect().top):b
+  };
 
-// packets along arrows
-function traffic(list){svg.querySelectorAll('.pkt').forEach(x=>x.remove());
-  list.forEach((e,i)=>{const L=e.p.getTotalLength(),dur=Math.max(.8,L/240),k=list.length>1?2:3;
-    for(let j=0;j<k;j++){const c=document.createElementNS(NS,'circle');c.setAttribute('r',5);c.setAttribute('class','pkt');c.setAttribute('fill',`var(--${e.f})`);c.style.color=`var(--${e.f})`;
-      const a=document.createElementNS(NS,'animateMotion');a.setAttribute('dur',dur+'s');a.setAttribute('repeatCount','indefinite');a.setAttribute('begin',(svg.getCurrentTime()+i*.2+j*dur/k)+'s');a.setAttribute('path',e.p.getAttribute('d'));c.append(a);svg.append(c)}})}
+  // == Packets ==
+  // reads: svg .pkt, the edge list passed in (path d, length, flow id), svg current time
+  // writes: .pkt circles with animateMotion inside svg (old ones removed first)
+  // packets along arrows
+  function traffic(list){
+    svg.querySelectorAll('.pkt').forEach(x=>x.remove());
+    list.forEach((e,i)=>{
+      const L=e.p.getTotalLength(),dur=Math.max(.8,L/240),k=list.length>1?2:3;
+      for(let j=0;j<k;j++){
+        const c=document.createElementNS(NS,'circle');
+        c.setAttribute('r',5);
+        c.setAttribute('class','pkt');
+        c.setAttribute('fill',`var(--${e.f})`);
+        c.style.color=`var(--${e.f})`;
+        const a=document.createElementNS(NS,'animateMotion');
+        a.setAttribute('dur',dur+'s');
+        a.setAttribute('repeatCount','indefinite');
+        a.setAttribute('begin',(svg.getCurrentTime()+i*.2+j*dur/k)+'s');
+        a.setAttribute('path',e.p.getAttribute('d'));
+        c.append(a);
+        svg.append(c)
+      }
+    })
+  }
 
-// flow selection and spotlight
-let flow='',walking=false,pin=false,hops=[],h=0;
-function spot(){$$('.flow.on').forEach(e=>e.classList.remove('on'));$$('.node.lit').forEach(n=>n.classList.remove('lit'));
-  EDGES.filter(e=>e.f===flow).forEach(e=>{e.p.classList.add('on');[e.a,e.z].forEach(x=>x&&nodesOf(x).forEach(n=>n.classList.add('lit')))})}
-function caption(){cap.classList.remove('open');if(phone.matches)cap.setAttribute('aria-expanded','false');
-  if(flow){cap.style.setProperty('--c',`var(--${flow})`);cap.innerHTML=FLOWS[FIDS.indexOf(flow)]||''}else{cap.style.setProperty('--c','var(--line)');cap.textContent=intro}}
-$$('.chip').forEach(c=>c.addEventListener('click',()=>{
-  $$('.chip').forEach(x=>x.setAttribute('aria-pressed',x===c?'true':'false'));
-  flow=c.dataset.f;if(flow)document.body.dataset.flow=flow;else delete document.body.dataset.flow;
-  spot();caption();overview();
-  if(phone.matches)c.scrollIntoView({inline:'center',block:'nearest',behavior:'smooth'})}));
+  // == Flow selection ==
+  // reads: .chip data-f, FLOWS, FIDS, EDGES, phone
+  // writes: flow, walking/hops/h declarations, .chip aria-pressed, body[data-flow], .flow.on, .node.lit, #cap text, #cap aria-expanded; calls overview
+  // flow selection and spotlight
+  let flow='',walking=false,hops=[],h=0;
+  function spot(){
+    $$('.flow.on').forEach(e=>e.classList.remove('on'));
+    $$('.node.lit').forEach(n=>n.classList.remove('lit'));
+    EDGES.filter(e=>e.f===flow).forEach(e=>{
+      e.p.classList.add('on');
+      [e.a,e.z].forEach(x=>x&&nodesOf(x).forEach(n=>n.classList.add('lit')))
+    })
+  }
+  function caption(){
+    cap.classList.remove('open');
+    // only the phone caption is a button with aria-expanded
+    if(phone.matches)cap.setAttribute('aria-expanded','false');
+    if(flow){
+      cap.innerHTML=FLOWS[FIDS.indexOf(flow)]||''
+    }else{
+      // the overview intro lives under the page title; with no flow the player names the view and has no step caption
+      cap.textContent='All flows'
+    }
+  }
+  $$('.chip').forEach(c=>c.addEventListener('click',()=>{
+    $$('.chip').forEach(x=>x.setAttribute('aria-pressed',x===c?'true':'false'));
+    flow=c.dataset.f;
+    // the All chip has an empty flow: clear the attribute instead
+    if(flow)document.body.dataset.flow=flow;
+    else delete document.body.dataset.flow;
+    spot();
+    caption();
+    overview()
+  }));
 
-// neighbourhood of a hovered or focused icon
-// size each label box from the rendered text, so the box fits whatever font loaded
-function fitLabels(){svg.querySelectorAll('.fl').forEach(g=>{const b=g.querySelector('text').getBBox(),r=g.querySelector('.flbox');
-  r.setAttribute('x',b.x-4);r.setAttribute('y',b.y-2);r.setAttribute('width',b.width+8);r.setAttribute('height',b.height+4);r.setAttribute('rx',4)})}
-fitLabels();if(document.fonts)document.fonts.ready.then(fitLabels);
-function nbOff(){sheet.classList.remove('nb');$$('.me,.near,.link').forEach(x=>x.classList.remove('me','near','link'))}
-function nbOn(n){if(walking||pin)return;nbOff();const id=n.dataset.id,mine=EDGES.filter(e=>e.a===id||e.z===id);if(!mine.length)return;
-  sheet.classList.add('nb');n.classList.add('me');mine.forEach(e=>{e.p.classList.add('link');svg.querySelectorAll(`.fl[data-e="${e.p.dataset.e}"],.badge[data-e="${e.p.dataset.e}"]`).forEach(t=>t.classList.add('link'));[e.a,e.z].forEach(x=>x&&nodesOf(x).forEach(m=>m.classList.add('near')))})}
+  // == Flow list ==
+  // reads: phone, .chip aria-pressed, --c, .n and .t text, #bar, #bs (open on a phone) and #flowlist geometry, window scroll and resize
+  // writes: #flowbtn text, --c, data-f and aria-expanded, #flowlist .open and max-height and scrollTop, focus
+  // phone: the chip row is one button and the chips are the rows of the list under it; a row is the same chip with the same press handler as on wide screens
+  const fb=$('#flowbtn'),fl=$('#flowlist');
+  function syncFlowBtn(){
+    const c=$$('.chip').find(x=>x.getAttribute('aria-pressed')==='true')||$('#f-all');
+    fb.querySelector('.n').textContent=c.querySelector('.n').textContent;
+    fb.querySelector('.n').hidden=!c.dataset.f;
+    fb.querySelector('.t').textContent=c.dataset.f?c.querySelector('.t').textContent:'All flows';
+    fb.dataset.f=c.dataset.f;
+    // the All chip has no --c; an empty value removes the property and the button falls back to the text colour
+    fb.style.setProperty('--c',c.style.getPropertyValue('--c'))
+  }
+  // the list ends above the player, whatever the page scroll
+  function fitList(){
+    fl.style.maxHeight=Math.max(96,floorY()-12-fl.getBoundingClientRect().top)+'px'
+  }
+  function setList(on,back){
+    fl.classList.toggle('open',on);
+    fb.setAttribute('aria-expanded',on);
+    if(on){
+      fitList();
+      const p=$$('.chip').find(x=>x.getAttribute('aria-pressed')==='true');
+      // bring the pressed row to the middle of a list that scrolls
+      if(p)fl.scrollTop=p.offsetTop-(fl.clientHeight-p.offsetHeight)/2
+    }
+    // focus returns to the button after a pick, Escape or a tap on nothing focusable
+    if(back)fb.focus({preventScroll:true})
+  }
+  fb.onclick=()=>setList(!fl.classList.contains('open'),false);
+  $$('.chip').forEach(c=>c.addEventListener('click',()=>{
+    syncFlowBtn();
+    // on wide screens the chips are always shown and there is no list to close
+    if(phone.matches)setList(false,true)
+  }));
+  document.addEventListener('click',e=>{
+    // taps on the button and inside the list are handled by their own listeners
+    if(!fl.classList.contains('open')||fl.contains(e.target)||fb.contains(e.target))return;
+    const a=document.activeElement;
+    // a tap that focused something else (an icon, the card) keeps that focus
+    setList(false,a===document.body||fl.contains(a))
+  });
+  cb.addEventListener('focusout',e=>{
+    const t=e.relatedTarget;
+    // Tab out of the list closes it; a null target is a click on a non-focusable spot, handled by the click listener
+    if(t&&t!==fb&&!fl.contains(t))setList(false,false)
+  });
+  const refit=()=>{if(fl.classList.contains('open'))fitList()};
+  window.addEventListener('scroll',refit,{passive:true});
+  window.addEventListener('resize',refit);
+  new ResizeObserver(refit).observe(bar);
+  phone.addEventListener('change',()=>setList(false,false));
+  syncFlowBtn();
 
-// timeline: step 0 is the overview, steps 1..N walk the arrows of the pressed flow (or all of them)
-function overview(){walking=false;sheet.classList.remove('walk');$$('.past,.now,.seen,.off').forEach(x=>x.classList.remove('past','now','seen','off'));
-  hops=flow?EDGES.filter(e=>e.f===flow):EDGES.slice();rg.max=hops.length;rg.value=0;rg.style.setProperty('--c',flow?`var(--${flow})`:'var(--muted)');
-  rg.setAttribute('aria-valuetext','Overview, all arrows shown');pv.disabled=true;nx.disabled=!hops.length;traffic(EDGES.filter(e=>e.f===flow))}
-function paint(){walking=true;sheet.classList.add('walk');nbOff();const seen=new Set(),reached=new Set();
-  EDGES.forEach(e=>{const i=hops.indexOf(e);e.p.classList.toggle('past',i>=0&&i<h);e.p.classList.toggle('now',i===h);if(i>=0&&i<=h){seen.add(e.f);[e.a,e.z].forEach(x=>x&&reached.add(x))}});
-  $$('.flow:not(path)').forEach(t=>t.classList.toggle('seen',[...t.classList].some(c=>c.startsWith('f-')&&seen.has(c.slice(2)))));
-  $$('.node').forEach(n=>n.classList.toggle('off',!reached.has(n.dataset.id)));
-  const e=hops[h],text=`Arrow ${h+1} of ${hops.length}: ${nm(e.a,e.ag)} → ${nm(e.z,e.zg)}`+(flow?'':` (${FNAME[e.f]||e.f})`);
-  hopEl.textContent=text;rg.value=h+1;rg.setAttribute('aria-valuetext',text);rg.style.setProperty('--c',`var(--${e.f})`);
-  pv.disabled=false;nx.disabled=h>=hops.length-1;traffic([e]);setTimeout(follow,30)}
-function follow(){if(!phone.matches||!walking||!hops[h])return;const r=hops[h].p.getBoundingClientRect(),s=sheet.getBoundingClientRect(),b=bar.getBoundingClientRect();
-  sheet.scrollBy({left:(r.left+r.width/2)-(s.left+s.width/2),behavior:'smooth'});
-  const top=cb.getBoundingClientRect().bottom+8,bot=b.top-12;if(r.top<top||r.bottom>bot)scrollBy({top:r.top-top-Math.max(0,(bot-top-r.height)/2),behavior:'smooth'})}
-nx.onclick=()=>{h=walking?h+1:0;paint()};
-pv.onclick=()=>{if(h<=0){overview();return}h--;paint()};
-rg.oninput=()=>{const v=+rg.value;if(v===0){overview();return}h=v-1;paint()};
+  // == Label boxes ==
+  // reads: svg .fl groups (text bounding box)
+  // writes: .flbox x, y, width, height, rx
+  // neighbourhood of a hovered or focused icon
+  // size each label box from the rendered text, so the box fits whatever font loaded
+  function fitLabels(){
+    svg.querySelectorAll('.fl').forEach(g=>{
+      const b=g.querySelector('text').getBBox(),r=g.querySelector('.flbox');
+      r.setAttribute('x',b.x-4);
+      r.setAttribute('y',b.y-2);
+      r.setAttribute('width',b.width+8);
+      r.setAttribute('height',b.height+4);
+      r.setAttribute('rx',4)
+    })
+  }
+  fitLabels();
+  // older browsers lack document.fonts; the first fitLabels call still ran
+  if(document.fonts)document.fonts.ready.then(fitLabels);
+  // == Neighbourhood hover ==
+  // reads: walking, EDGES, node data-id, .fl and .badge data-e
+  // writes: .sheet.nb, .me, .near and .link classes
+  function nbOff(){
+    sheet.classList.remove('nb');
+    $$('.me,.near,.link').forEach(x=>x.classList.remove('me','near','link'))
+  }
+  function nbOn(n){
+    // hover must not override a step walk
+    if(walking)return;
+    nbOff();
+    const id=n.dataset.id,mine=EDGES.filter(e=>e.a===id||e.z===id);
+    // an icon with no arrows has nothing to highlight
+    if(!mine.length)return;
+    sheet.classList.add('nb');
+    n.classList.add('me');
+    mine.forEach(e=>{
+      e.p.classList.add('link');
+      svg.querySelectorAll(`.fl[data-e="${e.p.dataset.e}"],.badge[data-e="${e.p.dataset.e}"]`).forEach(t=>t.classList.add('link'));
+      [e.a,e.z].forEach(x=>x&&nodesOf(x).forEach(m=>m.classList.add('near')))
+    })
+  }
 
-// one switch for dashes and packets (WCAG 2.2.2); motion always starts on, the switch is the only way to stop it
-mo.onclick=()=>{const on=!document.body.classList.contains('still');document.body.classList.toggle('still',on);mo.setAttribute('aria-pressed',on);on?svg.pauseAnimations():svg.unpauseAnimations()};
+  // == Timeline ==
+  // reads: flow, EDGES, hops, h, phone, body.fit, #bar, #bs (open on a phone), #chipbar and .sheet geometry, area (the free area of the sheet)
+  // writes: walking, hops, h, .sheet.walk, .past/.now/.seen/.off, #scrub max/value/--c/aria-valuetext, #pv and #nx disabled, #hop text, packets, page and sheet scroll; calls showCount (which draws the track), markStep and fit
+  // timeline: step 0 is the overview, steps 1..N walk the arrows of the pressed flow (or all of them)
+  function overview(){
+    walking=false;
+    markStep('');
+    sheet.classList.remove('walk');
+    $$('.past,.now,.seen,.off').forEach(x=>x.classList.remove('past','now','seen','off'));
+    hops=flow?EDGES.filter(e=>e.f===flow):EDGES.slice();
+    rg.max=hops.length;
+    rg.value=0;
+    rg.style.setProperty('--c',flow?`var(--${flow})`:'var(--muted)');
+    rg.setAttribute('aria-valuetext','Overview, all arrows shown');
+    pv.disabled=true;
+    nx.disabled=!hops.length;
+    traffic(EDGES.filter(e=>e.f===flow));
+    showCount();
+    // the caption and the walk length are both settled here; this runs on load, a flow press, All and Escape
+    fit()
+  }
+  function paint(){
+    walking=true;
+    sheet.classList.add('walk');
+    nbOff();
+    const seen=new Set(),reached=new Set();
+    EDGES.forEach(e=>{
+      const i=hops.indexOf(e);
+      e.p.classList.toggle('past',i>=0&&i<h);
+      e.p.classList.toggle('now',i===h);
+      // i is -1 for arrows outside the current flow; only reached arrows count
+      if(i>=0&&i<=h){
+        seen.add(e.f);
+        [e.a,e.z].forEach(x=>x&&reached.add(x))
+      }
+    });
+    $$('.flow:not(path)').forEach(t=>t.classList.toggle('seen',[...t.classList].some(c=>c.startsWith('f-')&&seen.has(c.slice(2)))));
+    $$('.node').forEach(n=>n.classList.toggle('off',!reached.has(n.dataset.id)));
+    const e=hops[h],text=`Arrow ${stepName(e)}: ${nm(e.a,e.ag)} → ${nm(e.z,e.zg)}`+(flow?'':` (${FNAME[e.f]||e.f})`);
+    hopEl.textContent=text;
+    rg.value=h+1;
+    rg.setAttribute('aria-valuetext',text);
+    rg.style.setProperty('--c',`var(--${e.f})`);
+    pv.disabled=false;
+    nx.disabled=h>=hops.length-1;
+    showCount();
+    traffic([e]);
+    // the beside list marks the item that names this arrow, whoever moved the walk
+    markStep(e.lb);
+    setTimeout(follow,30)
+  }
+  function follow(){
+    // auto-scroll is for the phone layout and Fit during a walk; hops[h] may be gone when the 30 ms timer fires after overview
+    if(!(phone.matches||fitOn())||!walking||!hops[h])return;
+    const r=hops[h].p.getBoundingClientRect(),s=sheet.getBoundingClientRect();
+    if(!phone.matches){
+      // wide Fit: the sheet is the scroll area; move it only when the arrow is not wholly inside the free area (the content box, clear of the floating controls), and then centre the arrow on the sides that failed
+      const a=area(),
+        dx=r.left<a.l||r.right>a.r?(r.left+r.width/2)-(a.l+a.r)/2:0,
+        dy=r.top<a.t||r.bottom>a.b?(r.top+r.height/2)-(a.t+a.b)/2:0;
+      if(dx||dy)sheet.scrollBy({left:dx,top:dy,behavior:'smooth'});
+      return
+    }
+    sheet.scrollBy({left:(r.left+r.width/2)-(s.left+s.width/2),behavior:'smooth'});
+    const top=cb.getBoundingClientRect().bottom+8,bot=floorY()-12;
+    // scroll only when the arrow lies outside the band between chip bar and player
+    if(r.top<top||r.bottom>bot)scrollBy({top:r.top-top-Math.max(0,(bot-top-r.height)/2),behavior:'smooth'})
+  }
+  nx.onclick=()=>{
+    h=walking?h+1:0;
+    paint()
+  };
+  pv.onclick=()=>{
+    // back from arrow 1 returns to the overview
+    if(h<=0){
+      overview();
+      return
+    }
+    h--;
+    paint()
+  };
+  rg.oninput=()=>{
+    const v=+rg.value;
+    // scrubber position 0 is the overview
+    if(v===0){
+      overview();
+      return
+    }
+    h=v-1;
+    paint()
+  };
 
-// service card
-const pop=document.createElement('div');pop.id='pop';pop.hidden=true;pop.setAttribute('role','dialog');pop.setAttribute('aria-labelledby','pop-h');
-pop.innerHTML='<button type="button" class="x" aria-label="Close detail">×</button><section id="detail"><h2 id="pop-h"></h2><div class="aws"></div><p></p></section>';sheet.append(pop);
-let last=null;
-function closePop(){pop.hidden=true;$$('.node.sel').forEach(n=>n.classList.remove('sel'));if(last)last.focus()}
-function openPop(n){const d=D[n.dataset.id];if(!d)return;last=n;$$('.node.sel').forEach(x=>x.classList.remove('sel'));nodesOf(n.dataset.id).forEach(x=>x.classList.add('sel'));
-  pop.querySelector('h2').textContent=d[0];pop.querySelector('.aws').textContent=d[1];pop.querySelector('p').textContent=d[2];pop.hidden=false;
-  const r=n.getBoundingClientRect(),s=sheet.getBoundingClientRect();let x=r.right-s.left+sheet.scrollLeft+8,y=r.top-s.top;
-  if(x+300>sheet.scrollWidth)x=r.left-s.left+sheet.scrollLeft-308;y=Math.min(y,sheet.scrollHeight-pop.offsetHeight-8);
-  pop.style.left=Math.max(8,x)+'px';pop.style.top=Math.max(8,y)+'px';pop.querySelector('.x').focus({preventScroll:true})}
-pop.querySelector('.x').onclick=closePop;
-pop.addEventListener('keydown',e=>{if(e.key==='Tab'){e.preventDefault();pop.querySelector('.x').focus()}});
-document.addEventListener('click',e=>{if(!pop.hidden&&!pop.contains(e.target)&&!e.target.closest('.node'))closePop()});
-$$('.node').forEach(n=>{n.addEventListener('click',()=>openPop(n));n.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openPop(n)}});
-  n.addEventListener('pointerenter',()=>nbOn(n));n.addEventListener('pointerleave',nbOff);n.addEventListener('focus',()=>nbOn(n));n.addEventListener('blur',nbOff)});
+  // == Step tip and track ==
+  // reads: walking, h, hops, flow, #scrub value, max and width, .scrubw --tw
+  // writes: #stip text, .scrubw --q, #segs children (one .sg segment per flow run with --c and --fr, .cur on the one holding the thumb, and .pd step marks inside a current segment)
+  // the live region #hop announces each step and #scrub carries aria-valuetext, so the tip is aria-hidden and is not read twice; it takes no space until the pointer, focus or a drag is on the scrubber
+  const stip=$('#stip'),segs=$('#segs');
+  function showCount(){
+    stip.textContent=walking?stepName(hops[h]):'Overview';
+    // --q is set on the wrapper because the tip and the scrubber both read it
+    rg.parentElement.style.setProperty('--q',+rg.max?rg.value/rg.max:0);
+    drawSegs()
+  }
+  // the track is one segment per flow, as long as the flow's arrows; step v sits at tw/2 + v*p from the left of the input, p being the width of one step. A segment runs from half a step before its first arrow to half a step after its last (the first starts at step 0, the last ends at the last step), so every arrow sits inside its segment and a 3px gap parts neighbours. With a flow pressed the one segment is current and carries a mark per arrow; under All flows only the segment holding the thumb is current, and it shows marks only when a step has 9px or more
+  function drawSegs(){
+    segs.replaceChildren();
+    const N=hops.length,W=rg.clientWidth;
+    // an input with no width (not laid out yet) has nothing to draw against
+    if(!N||!W)return;
+    const tw=parseFloat(getComputedStyle(rg.parentElement).getPropertyValue('--tw'))||16,
+      p=(W-tw)/N,v=+rg.value,gap=3,x=s=>tw/2+s*p,runs=[];
+    hops.forEach((e,i)=>{
+      const last=runs[runs.length-1];
+      if(last&&last.f===e.f)last.end=i;
+      else runs.push({f:e.f,start:i,end:i})
+    });
+    runs.forEach((r,k)=>{
+      const a=r.start+1,b=r.end+1,first=k===0,end=k===runs.length-1,
+        xl=x(first?0:a-.5)+(first?0:gap/2),
+        xr=x(end?N:b+.5)-(end?0:gap/2),
+        cur=!!flow||(v>=a&&v<=b),
+        el=document.createElement('i');
+      el.className=cur?'sg cur':'sg';
+      el.dataset.f=r.f;
+      el.style.left=xl+'px';
+      el.style.width=(xr-xl)+'px';
+      el.style.setProperty('--c',`var(--${r.f})`);
+      el.style.setProperty('--fr',Math.max(0,Math.min(1,(x(v)-xl)/(xr-xl)))*100+'%');
+      segs.append(el);
+      if(!cur||!(flow||p>=9))return;
+      for(let i=r.start;i<=r.end;i++){
+        const d=document.createElement('i');
+        d.className='pd';
+        d.style.left=x(i+1)+'px';
+        segs.append(d)
+      }
+    })
+  }
+  // the input is as wide as the player allows, so a resize, a phone turn or Fit changes the step width and the marks come or go
+  new ResizeObserver(drawSegs).observe(rg);
 
-// caption opens on tap on a phone
-cap.addEventListener('click',()=>{if(!phone.matches)return;const o=cap.classList.toggle('open');cap.setAttribute('aria-expanded',o)});
-cap.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&phone.matches){e.preventDefault();cap.click()}});
-function layout(){const p=phone.matches;if(p){cap.tabIndex=0;cap.setAttribute('role','button');cap.setAttribute('aria-expanded','false')}
-  else{cap.removeAttribute('tabindex');cap.removeAttribute('role');cap.removeAttribute('aria-expanded');cap.classList.remove('open')}}
-phone.addEventListener('change',layout);layout();
+  // == Player width ==
+  // reads: cap content, #bar, #pv, #nx and #cap box metrics, phone, window resize, document.fonts
+  // writes: #bar.wide, #bar data-lines, a hidden clone of the caption (.capm, created once)
+  // the player is wide from 5 caption lines; the lines are counted in a clone at the 980px reference width, never at the current width, so widening cannot change the count
+  const REF=980,ref=document.createElement('p'),px=(cs,...k)=>k.reduce((s,n)=>s+parseFloat(cs[n]),0);
+  ref.className='capm';
+  ref.setAttribute('aria-hidden','true');
+  document.body.append(ref);
+  function fit(){
+    // the phone player is a grid with its own caption row, so the wide-player measurement does not apply
+    if(phone.matches){
+      bar.classList.remove('wide');
+      delete bar.dataset.lines;
+      return
+    }
+    const cs=getComputedStyle(bar),cc=getComputedStyle(cap),
+      box=cs.boxSizing==='border-box'?px(cs,'paddingLeft','paddingRight','borderLeftWidth','borderRightWidth'):0,
+      inner=REF-box-px(cs,'paddingLeft','paddingRight','borderLeftWidth','borderRightWidth')-pv.offsetWidth-nx.offsetWidth-2*px(cs,'columnGap')-px(cc,'paddingLeft','paddingRight','borderLeftWidth','borderRightWidth');
+    ref.style.width=inner+'px';
+    ref.innerHTML=cap.innerHTML;
+    const lines=Math.round(ref.getBoundingClientRect().height/parseFloat(getComputedStyle(ref).lineHeight));
+    bar.dataset.lines=lines;
+    bar.classList.toggle('wide',lines>=5)
+  }
+  let fitFrame=0;
+  window.addEventListener('resize',()=>{
+    // one measurement per frame while a window is dragged
+    cancelAnimationFrame(fitFrame);
+    fitFrame=requestAnimationFrame(fit)
+  });
+  // the caption font may arrive after the first measurement; older browsers lack document.fonts
+  if(document.fonts){
+    document.fonts.ready.then(fit);
+    // a web font that starts loading after the first layout changes the line count when it arrives
+    document.fonts.addEventListener('loadingdone',fit)
+  }
+  phone.addEventListener('change',fit);
 
-// notes, kept in this browser only
-const list=document.createElement('ol');list.id='notes';list.setAttribute('aria-label','Your notes');sheet.after(list);
-const key='awsk-notes-'+location.pathname;let NOTES=[];try{NOTES=JSON.parse(store.get(key)||'[]')}catch(e){}
-const at=(x,y)=>[x*svg.clientWidth+'px',y*svg.clientHeight+'px'];
-function renderNotes(){sheet.querySelectorAll('.note').forEach(n=>n.remove());list.replaceChildren();
-  NOTES.forEach((n,i)=>{const d=document.createElement('div');d.className='note';[d.style.left,d.style.top]=at(n.x,n.y);const b=document.createElement('b');b.textContent=i+1;d.append(b,n.t);
-    const x=document.createElement('button');x.type='button';x.setAttribute('aria-label',`Delete note ${i+1}`);x.textContent='×';
-    x.onclick=e=>{e.stopPropagation();NOTES.splice(i,1);store.set(key,JSON.stringify(NOTES));renderNotes()};d.append(x);sheet.append(d);
-    const li=document.createElement('li');li.textContent=n.t;list.append(li)})}
-function setPin(on){pin=on;nt.setAttribute('aria-pressed',on);sheet.classList.toggle('pin',on);if(on)nbOff()}
-function noteForm(x,y){sheet.querySelector('.nform')?.remove();const f=document.createElement('form');f.className='nform';[f.style.left,f.style.top]=at(x,y);
-  f.innerHTML='<label>Note<textarea rows="3" maxlength="280"></textarea></label><div><button type="submit" class="tool">Save</button><button type="button" class="tool">Cancel</button></div>';
-  const ta=f.querySelector('textarea'),done=()=>{f.remove();nt.focus()};
-  f.onsubmit=e=>{e.preventDefault();const t=ta.value.trim();if(t){NOTES.push({x,y,t});store.set(key,JSON.stringify(NOTES));renderNotes()}done()};
-  f.querySelector('[type=button]').onclick=done;
-  ta.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();f.requestSubmit()}if(e.key==='Escape'){e.stopPropagation();done()}};
-  f.addEventListener('click',e=>e.stopPropagation());sheet.append(f);ta.focus()}
-nt.onclick=()=>setPin(!pin);
-sheet.addEventListener('click',e=>{if(!pin||e.target.closest('.note,.nform,#pop'))return;e.preventDefault();e.stopPropagation();const s=svg.getBoundingClientRect();
-  setPin(false);noteForm((e.clientX-s.left)/s.width,(e.clientY-s.top)/s.height)},true);
-sheet.addEventListener('keydown',e=>{const n=e.target.closest&&e.target.closest('.node');if(!pin||!n||(e.key!=='Enter'&&e.key!==' '))return;e.preventDefault();e.stopPropagation();
-  const r=n.getBoundingClientRect(),s=svg.getBoundingClientRect();setPin(false);noteForm((r.left+r.width/2-s.left)/s.width,(r.top-s.top)/s.height)},true);
-addEventListener('resize',renderNotes);renderNotes();
+  // == Header ==
+  // reads: window scroll, header height, #intro and #subintro (text, clamped height), matchMedia max-width 700px
+  // writes: role, tabindex, aria-expanded and .open of #intro and #subintro
+  // the header is plain page content and scrolls away with the page; only the chip bar stays on screen
+  const head=$('header'),texts=[$('#intro'),$('#subintro')];
+  // on a phone the descriptions show a few lines; a text that is longer becomes a button that opens the rest, otherwise it is plain text
+  const clip=el=>{
+    // an opened text stays a button so it can close again
+    if(el.classList.contains('open')&&phone.matches)return;
+    const cut=phone.matches&&el.scrollHeight>el.clientHeight+1;
+    if(!cut){
+      el.classList.remove('open');
+      el.removeAttribute('role');
+      el.removeAttribute('tabindex');
+      el.removeAttribute('aria-expanded');
+      return
+    }
+    el.setAttribute('role','button');
+    el.tabIndex=0;
+    el.setAttribute('aria-expanded','false')
+  };
+  const flip=el=>{
+    const open=el.classList.toggle('open');
+    el.setAttribute('aria-expanded',String(open));
+    // closing re-measures: the text may fit after a resize
+    if(!open)clip(el)
+  };
+  const clipAll=()=>texts.forEach(clip);
+  texts.forEach(el=>{
+    el.addEventListener('click',()=>{
+      // only a text that is a button reacts
+      if(el.getAttribute('role')==='button')flip(el)
+    });
+    el.addEventListener('keydown',e=>{
+      // Enter and Space press the button, nothing else
+      if(el.getAttribute('role')!=='button'||(e.key!=='Enter'&&e.key!==' '))return;
+      e.preventDefault();
+      flip(el)
+    })
+  });
+  new ResizeObserver(clipAll).observe(head);
+  phone.addEventListener('change',clipAll);
 
-// Night: tiles are added once, and have no fill outside Night
-let tiled=false;
-function setNight(on){if(on&&!tiled){tiled=true;svg.querySelectorAll('.node use').forEach(u=>{const b=u.getBBox();if(b.width<20||b.width>80)return;const r=document.createElementNS(NS,'rect');
-    r.setAttribute('class','tile');r.setAttribute('x',b.x-3);r.setAttribute('y',b.y-3);r.setAttribute('width',b.width+6);r.setAttribute('height',b.height+6);r.setAttribute('rx',6);u.before(r)})}
-  document.body.classList.toggle('night',on);if(on)document.documentElement.dataset.theme='dark';else delete document.documentElement.dataset.theme;nn.setAttribute('aria-pressed',on);store.set('awsk-night',on?'1':'')}
-nn.onclick=()=>setNight(!document.body.classList.contains('night'));setNight(store.get('awsk-night')==='1');
+  // == Arrow keys ==
+  // reads: #pv and #nx disabled, #scrub, the focused element
+  // writes: calls pv.onclick or nx.onclick
+  document.addEventListener('keydown',e=>{
+    // other keys, modified keys and keys another handler took are left alone
+    if(e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||(e.key!=='ArrowLeft'&&e.key!=='ArrowRight'))return;
+    const t=e.target;
+    // text fields, selects and editable text use the arrows themselves; the range input steps itself, so a second step here would double it
+    if(t===rg||(t.closest&&t.closest('input,textarea,select,[contenteditable=""],[contenteditable="true"]')))return;
+    const b=e.key==='ArrowLeft'?pv:nx;
+    // a disabled button is the end of the walk
+    if(b.disabled)return;
+    e.preventDefault();
+    b.onclick()
+  });
 
-// vertical rail switch
-function setRail(on){document.body.classList.toggle('rail',on);rl.setAttribute('aria-pressed',on);store.set('awsk-rail',on?'1':'')}
-rl.onclick=()=>setRail(!document.body.classList.contains('rail'));setRail(store.get('awsk-rail')==='1');
+  // == Pause ==
+  // reads: body.still
+  // writes: body.still, #motion aria-pressed and icon (pause or play), svg SMIL pause or resume
+  // one switch for dashes and packets (WCAG 2.2.2); motion always starts on, the switch is the only way to stop it
+  mo.onclick=()=>{
+    const on=!document.body.classList.contains('still');
+    document.body.classList.toggle('still',on);
+    mo.setAttribute('aria-pressed',on);
+    mo.querySelector('use').setAttribute('href',on?'#i-play':'#i-pause');
+    on?svg.pauseAnimations():svg.unpauseAnimations()
+  };
 
-// Escape closes the innermost layer only, and hides tooltips (WCAG 1.4.13)
-let popWasOpen=false;document.addEventListener('keydown',()=>{popWasOpen=!pop.hidden},true);
-document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;document.body.classList.add('notip');
-  if(popWasOpen)closePop();else if(pin){setPin(false);nt.focus()}else if(walking)overview()});
-document.addEventListener('pointermove',()=>document.body.classList.remove('notip'));
-document.addEventListener('focusin',()=>document.body.classList.remove('notip'));
-caption();overview();
+  // == Card ==
+  // reads: D, node data-id, sheet scroll and size, body.fit, phone, pop.hidden, last
+  // writes: #pop (created and appended to .sheet), .node.sel, focus; also wires the node click, key and hover listeners
+  // service card
+  const pop=document.createElement('div');
+  pop.id='pop';
+  pop.hidden=true;
+  pop.setAttribute('role','dialog');
+  pop.setAttribute('aria-labelledby','pop-h');
+  pop.innerHTML='<button type="button" class="x" aria-label="Close detail"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button><section id="detail"><h2 id="pop-h"></h2><div class="aws"></div><p></p></section>';
+  sheet.append(pop);
+  let last=null;
+  function closePop(){
+    pop.hidden=true;
+    $$('.node.sel').forEach(n=>n.classList.remove('sel'));
+    // restore focus only if a card was opened from an icon
+    if(last)last.focus()
+  }
+  function openPop(n){
+    const d=D[n.dataset.id];
+    // an icon without a detail entry opens nothing
+    if(!d)return;
+    last=n;
+    $$('.node.sel').forEach(x=>x.classList.remove('sel'));
+    nodesOf(n.dataset.id).forEach(x=>x.classList.add('sel'));
+    pop.querySelector('h2').textContent=d[0];
+    pop.querySelector('.aws').textContent=d[1];
+    pop.querySelector('p').textContent=d[2];
+    pop.hidden=false;
+    const r=n.getBoundingClientRect(),s=sheet.getBoundingClientRect();
+    // in wide Fit the sheet scrolls in both directions and is clipped to the viewport, so the card is kept inside the part of it that is on screen
+    // the floating controls sit in the sheet padding, so the card keeps out of it
+    const view=fitOn()&&!phone.matches,cs=getComputedStyle(sheet),x0=view?sheet.scrollLeft+px(cs,'paddingLeft'):0,y0=view?sheet.scrollTop+px(cs,'paddingTop'):0,
+      x1=view?sheet.scrollLeft+sheet.clientWidth-px(cs,'paddingRight'):sheet.scrollWidth,y1=view?sheet.scrollTop+sheet.clientHeight-px(cs,'paddingBottom'):sheet.scrollHeight;
+    let x=r.right-s.left+sheet.scrollLeft+8,y=r.top-s.top;
+    // flip the card to the left of the icon when it would overflow the sheet (300 = card width)
+    if(x+300>x1)x=r.left-s.left+sheet.scrollLeft-308;
+    y=Math.min(y,y1-pop.offsetHeight-8);
+    pop.style.left=Math.max(x0+8,x)+'px';
+    pop.style.top=Math.max(y0+8,y)+'px';
+    pop.querySelector('.x').focus({preventScroll:true})
+  }
+  pop.querySelector('.x').onclick=closePop;
+  pop.addEventListener('keydown',e=>{
+    // the card holds one control, so Tab is held on the close button
+    if(e.key==='Tab'){
+      e.preventDefault();
+      pop.querySelector('.x').focus()
+    }
+  });
+  // close on an outside click only; clicks inside the card or on an icon are left to their own handlers
+  document.addEventListener('click',e=>{if(!pop.hidden&&!pop.contains(e.target)&&!e.target.closest('.node'))closePop()});
+  $$('.node').forEach(n=>{
+    n.addEventListener('click',()=>openPop(n));
+    n.addEventListener('keydown',e=>{
+      // keyboard activation of an icon; preventDefault stops Space from scrolling
+      if(e.key==='Enter'||e.key===' '){
+        e.preventDefault();
+        openPop(n)
+      }
+    });
+    n.addEventListener('pointerenter',()=>nbOn(n));
+    n.addEventListener('pointerleave',nbOff);
+    n.addEventListener('focus',()=>nbOn(n));
+    n.addEventListener('blur',nbOff)
+  });
+
+  // == Phone caption ==
+  // reads: phone, #cap
+  // writes: #cap .open, tabindex, role, aria-expanded
+  // caption opens on tap on a phone
+  cap.addEventListener('click',()=>{
+    // the caption only expands on a phone
+    if(!phone.matches)return;
+    const o=cap.classList.toggle('open');
+    cap.setAttribute('aria-expanded',o)
+  });
+  cap.addEventListener('keydown',e=>{
+    // keyboard activation applies only when the caption is a button (phone)
+    if((e.key==='Enter'||e.key===' ')&&phone.matches){
+      e.preventDefault();
+      cap.click()
+    }
+  });
+  function layout(){
+    const p=phone.matches;
+    if(p){
+      cap.tabIndex=0;
+      cap.setAttribute('role','button');
+      cap.setAttribute('aria-expanded','false')
+    }
+    else{
+      cap.removeAttribute('tabindex');
+      cap.removeAttribute('role');
+      cap.removeAttribute('aria-expanded');
+      cap.classList.remove('open')
+    }
+  }
+  phone.addEventListener('change',layout);
+  layout();
+
+  // == Night ==
+  // reads: storage awsk-night, body.night, svg .node use
+  // writes: .tile rects (once), body.night, root data-theme, #neon aria-pressed, storage
+  // Night: tiles are added once, and have no fill outside Night
+  let tiled=false;
+  function setNight(on){
+    // add the white tiles once; they have no fill outside Night
+    if(on&&!tiled){
+      tiled=true;
+      svg.querySelectorAll('.node use').forEach(u=>{
+        const b=u.getBBox();
+        // only icon-sized glyphs get a tile; other use sizes are skipped
+        if(b.width<20||b.width>80)return;
+        const r=document.createElementNS(NS,'rect');
+        r.setAttribute('class','tile');
+        r.setAttribute('x',b.x-3);
+        r.setAttribute('y',b.y-3);
+        r.setAttribute('width',b.width+6);
+        r.setAttribute('height',b.height+6);
+        r.setAttribute('rx',6);
+        u.before(r)
+      })
+    }
+    document.body.classList.toggle('night',on);
+    if(on)document.documentElement.dataset.theme='dark';
+    else delete document.documentElement.dataset.theme;
+    nn.setAttribute('aria-pressed',on);
+    store.set('awsk-night',on?'1':'')
+  }
+  nn.onclick=()=>setNight(!document.body.classList.contains('night'));
+  setNight(store.get('awsk-night')==='1');
+
+  // == Neutral ==
+  // reads: body.neutral
+  // writes: body.neutral, #neutral aria-pressed
+  // Neutral: the flow arrows, badges and labels of the drawing take the plain-arrow grey; chips, the scrubber segments and the caption keep their colours. Not stored: every load starts with it off
+  const nu=$('#neutral');
+  nu.onclick=()=>{
+    const on=!document.body.classList.contains('neutral');
+    document.body.classList.toggle('neutral',on);
+    nu.setAttribute('aria-pressed',on)
+  };
+
+  // == Download menu ==
+  // reads: #dl, #dlmenu and its items, document focus, canvas WebP support
+  // writes: #dlmenu hidden, #dl aria-expanded, the WebP item hidden, focus; calls exportAs
+  const dl=$('#dl'),dm=$('#dlmenu'),dw=dl.parentElement,fmts=$$('#dlmenu [data-fmt]');
+  // a browser that cannot encode WebP answers the request with a PNG (Safari), so the item is hidden there
+  $('#dlmenu [data-fmt="webp"]').hidden=!document.createElement('canvas').toDataURL('image/webp').startsWith('data:image/webp');
+  const shown=()=>fmts.filter(b=>!b.hidden);
+  function setMenu(on,back){
+    dm.hidden=!on;
+    dl.setAttribute('aria-expanded',on);
+    // the first format takes the focus so the keyboard can pick at once
+    if(on)shown()[0].focus();
+    // focus returns to the button after a pick, Escape or a tap on nothing focusable
+    if(back)dl.focus()
+  }
+  dl.onclick=()=>setMenu(dm.hidden,false);
+  fmts.forEach(b=>b.onclick=()=>{
+    setMenu(false,true);
+    exportAs(b.dataset.fmt)
+  });
+  dm.addEventListener('keydown',e=>{
+    // Left and Right must not walk the arrows under an open menu
+    if(e.key==='ArrowLeft'||e.key==='ArrowRight')e.stopPropagation();
+    const l=shown(),i=l.indexOf(document.activeElement),to={ArrowDown:(i+1)%l.length,ArrowUp:(i-1+l.length)%l.length,Home:0,End:l.length-1}[e.key];
+    // other keys keep their default (Tab) or have their own handler (Escape)
+    if(to===undefined)return;
+    e.preventDefault();
+    l[to].focus()
+  });
+  dw.addEventListener('focusout',e=>{
+    const t=e.relatedTarget;
+    // Tab out of the menu closes it; a null target is a click on a non-focusable spot, handled by the click listener
+    if(t&&!dw.contains(t))setMenu(false,false)
+  });
+  document.addEventListener('click',e=>{
+    // taps on the button and inside the menu are handled by their own listeners
+    if(dm.hidden||dw.contains(e.target))return;
+    const a=document.activeElement;
+    // a tap that focused something else (an icon, the card) keeps that focus
+    setMenu(false,a===document.body||dm.contains(a))
+  });
+
+  // == Export picture ==
+  // reads: svg (cloned, not changed), body classes night and data-flow, computed styles of the clone, viewBox, document.title, flow, :root --night-a and --night-b
+  // writes: a saved file; a temporary offscreen .sheet host that is removed again in the same task; hop text on failure
+  // the picture is the drawing at its overview: a clone without packets and without walk, hover and selection state, with the computed values of the page styles written into it as inline styles, so it needs no stylesheet of the page; the pressed flow, Night and Neutral are those of the body
+  const GONE=['now','past','seen','off','on','link','me','near','sel'];
+  const TEXTP=['fill','font-family','font-size','font-weight','opacity','paint-order','stroke','stroke-width','stroke-linejoin'];
+  const SHAPEP=['fill','stroke','stroke-width','stroke-dasharray','stroke-linecap','stroke-linejoin','opacity','filter'];
+  function draw(){
+    const vb=svg.viewBox.baseVal,W=Math.round(vb.width),H=Math.round(vb.height),host=document.createElement('div'),pic=svg.cloneNode(true);
+    pic.removeAttribute('style');
+    pic.setAttribute('width',W);
+    pic.setAttribute('height',H);
+    pic.querySelectorAll('.pkt,animateMotion').forEach(x=>x.remove());
+    pic.querySelectorAll('[tabindex]').forEach(x=>x.removeAttribute('tabindex'));
+    pic.querySelectorAll('[class]').forEach(x=>x.classList.remove(...GONE));
+    // the host is a .sheet of its own, outside the view and without walk or hover classes, so the page rules resolve here as they do for the overview of the shown drawing
+    host.className='sheet';
+    host.style.cssText=`position:absolute;left:-99999px;top:0;width:${W}px`;
+    host.append(pic);
+    document.body.append(host);
+    pic.querySelectorAll('g,text,rect,circle,path').forEach(el=>{
+      // the icon glyphs keep their own attributes; no page rule reaches into a symbol
+      if(el.closest('symbol'))return;
+      const cs=getComputedStyle(el),t=el.localName;
+      // the script colours flow elements through an inline color that names a page variable; the used colours are written below, so it goes
+      el.style.removeProperty('color');
+      (t==='text'?TEXTP:t==='g'?['opacity']:SHAPEP).forEach(p=>el.style.setProperty(p,cs.getPropertyValue(p)))
+    });
+    const bg=document.createElementNS(NS,'rect'),back=getComputedStyle(host).backgroundColor,root=getComputedStyle(document.documentElement);
+    host.remove();
+    bg.setAttribute('width',W);
+    bg.setAttribute('height',H);
+    bg.setAttribute('fill',back);
+    pic.prepend(bg);
+    // Night: the page paints the sheet with an ellipse gradient at 30% 0%, reaching the farthest corner at 60%; the same ellipse in user units
+    if(document.body.classList.contains('night')){
+      const g=document.createElementNS(NS,'radialGradient');
+      g.id='awsk-sheet';
+      g.setAttribute('gradientUnits','userSpaceOnUse');
+      g.setAttribute('cx',0);
+      g.setAttribute('cy',0);
+      g.setAttribute('r',1);
+      g.setAttribute('gradientTransform',`translate(${.3*W} 0) scale(${Math.SQRT2*.7*W} ${Math.SQRT2*H})`);
+      [['0',root.getPropertyValue('--night-a')],['.6',root.getPropertyValue('--night-b')]].forEach(([o,c])=>{
+        const s=document.createElementNS(NS,'stop');
+        s.setAttribute('offset',o);
+        s.setAttribute('stop-color',c.trim());
+        g.append(s)
+      });
+      pic.prepend(g);
+      bg.setAttribute('fill','url(#awsk-sheet)')
+    }
+    return {pic,W,H}
+  }
+  const slug=s=>s.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');
+  const fileName=ext=>[slug(document.title)||'diagram',slug(flow)].filter(Boolean).join('-')+'.'+ext;
+  function save(blob,name){
+    const a=document.createElement('a'),u=URL.createObjectURL(blob);
+    a.href=u;
+    a.download=name;
+    a.click();
+    setTimeout(()=>URL.revokeObjectURL(u),4000)
+  }
+  // the SVG goes to an image and onto a canvas at twice the viewBox size
+  function raster(text,W,H,type){
+    const u=URL.createObjectURL(new Blob([text],{type:'image/svg+xml'})),img=new Image();
+    return new Promise((ok,no)=>{
+      img.onload=ok;
+      img.onerror=()=>no(new Error('image'));
+      img.src=u
+    }).then(()=>{
+      const c=document.createElement('canvas');
+      c.width=W*2;
+      c.height=H*2;
+      c.getContext('2d').drawImage(img,0,0,W*2,H*2);
+      return new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(new Error('encode')),type,.95))
+    }).finally(()=>URL.revokeObjectURL(u))
+  }
+  async function exportAs(fmt){
+    try{
+      const {pic,W,H}=draw(),fonts=await loadFonts();
+      // without fonts (no network, nothing cached) the labels use the system font
+      if(fonts){
+        const st=document.createElementNS(NS,'style');
+        st.textContent=fonts;
+        pic.prepend(st)
+      }
+      const text=new XMLSerializer().serializeToString(pic),name=fileName(fmt);
+      if(fmt==='svg')save(new Blob([text],{type:'image/svg+xml'}),name);
+      else save(await raster(text,W,H,fmt==='png'?'image/png':'image/webp'),name)
+    }
+    catch(e){
+      // say so in the live region; a silent click would look like a dead button
+      hopEl.textContent='The picture could not be saved'
+    }
+  }
+
+  // == Export fonts ==
+  // reads: the Google Fonts stylesheet link of the page, Cache Storage awsk-fonts, the network at the first export
+  // writes: Cache Storage awsk-fonts (the stylesheet and each Latin font file, under their URLs), fontCss
+  // the picture embeds the same Plex faces the page loads. The stylesheet and the Latin file of each face are fetched at the first export and kept in Cache Storage under their URLs, so a later export, also after a reload, makes no request; where Cache Storage is missing or throws, fontCss keeps them for the page load. No font file is part of the repository or of the page
+  const FONTS=document.querySelector('link[href*="fonts.googleapis.com/css"]');
+  let fontCss=null;
+  async function fetchTimed(url){
+    const c=new AbortController(),t=setTimeout(()=>c.abort(),12000);
+    try{
+      return await fetch(url,{signal:c.signal})
+    }
+    finally{
+      clearTimeout(t)
+    }
+  }
+  async function grab(url,text){
+    let store=null,r=null;
+    // Cache Storage is missing (caches is not defined) or throws (blocked storage, private mode, some file origins)
+    try{store=await caches.open('awsk-fonts')}catch(e){}
+    // a failed lookup is a miss
+    if(store)try{r=await store.match(url)}catch(e){}
+    if(!r){
+      r=await fetchTimed(url);
+      // an error page is not a font and must not be kept
+      if(!r.ok)throw new Error(String(r.status));
+      // a full or refused store only costs the next export a request
+      if(store)try{await store.put(url,r.clone())}catch(e){}
+    }
+    return text?r.text():r.arrayBuffer()
+  }
+  const b64=buf=>{
+    const a=new Uint8Array(buf);
+    let s='';
+    for(let i=0;i<a.length;i+=32768)s+=String.fromCharCode.apply(null,a.subarray(i,i+32768));
+    return btoa(s)
+  };
+  async function loadFonts(){
+    // kept after a complete load; a partial or failed load is tried again at the next export
+    if(fontCss!==null)return fontCss;
+    // a page without the stylesheet link has no families to embed
+    if(!FONTS)return '';
+    let css;
+    try{css=await grab(FONTS.href,true)}catch(e){return ''}
+    const faces=[...css.matchAll(/\/\*\s*latin\s*\*\/\s*@font-face\s*\{([^}]*)\}/g)].map(m=>m[1]);
+    // Google serves one variable file for all weights of a family: faces with the same file become one rule with a weight range
+    const byUrl=new Map();
+    faces.forEach(b=>{
+      const fam=/font-family:\s*['"]?([^;'"]+)/.exec(b),w=/font-weight:\s*(\d+)/.exec(b),u=/url\(['"]?(https:[^)'"]+)/.exec(b);
+      // a face block without family, weight or file URL cannot be embedded
+      if(!fam||!w||!u)return;
+      const k=u[1],cur=byUrl.get(k)||{fam:fam[1].trim(),ws:[]};
+      cur.ws.push(+w[1]);
+      byUrl.set(k,cur)
+    });
+    const out=(await Promise.all([...byUrl].map(async([url,f])=>{
+      const lo=Math.min(...f.ws),hi=Math.max(...f.ws);
+      try{return `@font-face{font-family:"${f.fam}";font-weight:${lo===hi?lo:lo+' '+hi};font-style:normal;src:url(data:font/woff2;base64,${b64(await grab(url,false))}) format("woff2")}`}catch(e){return ''}
+    }))).filter(Boolean);
+    if(byUrl.size&&out.length===byUrl.size)fontCss=out.join('\n');
+    return out.join('\n')
+  }
+
+  // == Fit and zoom ==
+  // reads: svg viewBox, .sheet size, border and padding, phone, pop.hidden, walking, window and sheet scroll
+  // writes: body.fit, #fitbtn aria-pressed, #zoom hidden, svg inline width and height, #zlevel text, #zin and #zout disabled, sheet and window scroll, pop.hidden and .node.sel; calls follow and setSheet
+  // Fit hides the header and panels, floats the flow chips at the left and the tools and zoom buttons at the right, and scales the whole diagram into the free area, which is the sheet content box (on a phone: to the sheet width); the zoom buttons scale from there. Not stored: every load starts outside Fit
+  const ft=$('#fitbtn'),zm=$('#zoom'),zi=$('#zin'),zo=$('#zout'),zl=$('#zlevel');
+  const VB=svg.viewBox.baseVal,STEP=1.25,ZMIN=.1,ZMAX=4;
+  let zoom=1,manual=false;
+  // the free area of the sheet in viewport coordinates: inside the border and the padding that holds the floating controls
+  function area(){
+    const s=sheet.getBoundingClientRect(),cs=getComputedStyle(sheet),b=sheet.clientLeft;
+    return {l:s.left+b+px(cs,'paddingLeft'),r:s.left+b+sheet.clientWidth-px(cs,'paddingRight'),t:s.top+b+px(cs,'paddingTop'),b:s.top+b+sheet.clientHeight-px(cs,'paddingBottom')}
+  }
+  function wholeScale(){
+    // border-box minus borders and padding: scrollbars of a zoomed diagram must not change the measure
+    const b=sheet.clientLeft,cs=getComputedStyle(sheet),cw=sheet.offsetWidth-2*b-px(cs,'paddingLeft','paddingRight'),ch=sheet.offsetHeight-2*b-px(cs,'paddingTop','paddingBottom');
+    // a phone fits the width only; fitting the height as well would make the labels unreadable
+    const s=phone.matches?cw/VB.width:Math.min(cw/VB.width,ch/VB.height);
+    // rounded down, so a rounding error never makes the whole diagram overflow its area
+    return Math.floor(s*1e4)/1e4
+  }
+  function showZoom(){
+    svg.style.width=VB.width*zoom+'px';
+    svg.style.height=VB.height*zoom+'px';
+    zl.textContent=Math.round(zoom*100)+'%';
+    zi.disabled=zoom>=ZMAX;
+    zo.disabled=zoom<=ZMIN
+  }
+  function setZoom(z,keep){
+    // the point at the centre of the view stays there: its place in the diagram is a fraction of the svg box before and after; on a phone the page scrolls vertically, so the window is the vertical view
+    const a=svg.getBoundingClientRect(),v=area(),
+      cx=(v.l+v.r)/2,cy=phone.matches?innerHeight/2:(v.t+v.b)/2,
+      fx=Math.min(1,Math.max(0,(cx-a.left)/a.width)),fy=Math.min(1,Math.max(0,(cy-a.top)/a.height));
+    zoom=z;
+    showZoom();
+    // the whole-diagram scale needs no scroll: the diagram fits its area
+    if(!keep)return;
+    const n=svg.getBoundingClientRect();
+    sheet.scrollLeft+=n.left+fx*n.width-cx;
+    if(phone.matches)scrollBy(0,n.top+fy*n.height-cy);
+    else sheet.scrollTop+=n.top+fy*n.height-cy
+  }
+  function setFit(on){
+    // a card open at the old scale would point at the wrong place
+    if(!pop.hidden){
+      pop.hidden=true;
+      $$('.node.sel').forEach(n=>n.classList.remove('sel'))
+    }
+    // the beside list is hidden in Fit; an open phone sheet closes with it so it does not come back on the way out
+    if(on)setSheet(false,false);
+    document.body.classList.toggle('fit',on);
+    ft.setAttribute('aria-pressed',on);
+    zm.hidden=!on;
+    manual=false;
+    if(on){
+      setZoom(wholeScale(),false);
+      // a walk in progress keeps its arrow in view at the new scale
+      if(walking)setTimeout(follow,30)
+    }
+    else{
+      svg.style.removeProperty('width');
+      svg.style.removeProperty('height');
+      sheet.scrollLeft=0;
+      sheet.scrollTop=0
+    }
+  }
+  ft.onclick=()=>setFit(!fitOn());
+  zi.onclick=()=>{
+    manual=true;
+    setZoom(Math.min(ZMAX,zoom*STEP),true)
+  };
+  zo.onclick=()=>{
+    manual=true;
+    setZoom(Math.max(ZMIN,zoom/STEP),true)
+  };
+  zl.onclick=()=>{
+    manual=false;
+    setZoom(wholeScale(),false)
+  };
+  // a resize, a phone rotation or a change of the player height (the area ends above it) moves the area; at the whole-diagram scale the diagram follows it, after a manual zoom the level stays
+  new ResizeObserver(()=>{
+    // outside Fit the diagram has its own width rules; after a manual zoom the level is kept
+    if(!fitOn()||manual)return;
+    setZoom(wholeScale(),false)
+  }).observe(sheet);
+  // crossing the phone breakpoint changes the rule (width only or both sides), so the level starts again from the whole diagram
+  phone.addEventListener('change',()=>{
+    manual=false;
+    if(fitOn())setZoom(wholeScale(),false)
+  });
+
+  // == Panels ==
+  // reads: .pn-tab and .pn-pane (aria-selected, hidden), .pn-toc links and .pn-sec sections, window scroll
+  // writes: .pn-tab aria-selected and tabindex, .pn-pane hidden, .pn-toc a aria-current, window scroll and focus on a contents jump
+  // tabs: one selected tab shows its pane; Left, Right, Home and End move between tabs (roving tabindex) and stop the arrow keys from also walking the diagram
+  const tabs=$$('.pn-tab');
+  function selTab(t,focus){
+    tabs.forEach(x=>{
+      const on=x===t;
+      x.setAttribute('aria-selected',on);
+      x.tabIndex=on?0:-1;
+      document.getElementById(x.getAttribute('aria-controls')).hidden=!on
+    });
+    if(focus)t.focus();
+    // a long tab bar scrolls inside its own box; bring the selected tab into view there without moving the page
+    t.parentElement.scrollTo({left:t.offsetLeft-(t.parentElement.clientWidth-t.offsetWidth)/2})
+  }
+  tabs.forEach(t=>{
+    t.addEventListener('click',()=>selTab(t,false));
+    t.addEventListener('keydown',e=>{
+      const i=tabs.indexOf(t),to={ArrowLeft:(i-1+tabs.length)%tabs.length,ArrowRight:(i+1)%tabs.length,Home:0,End:tabs.length-1}[e.key];
+      // other keys keep their default (Tab, Enter, Space)
+      if(to===undefined)return;
+      e.preventDefault();
+      selTab(tabs[to],true)
+    })
+  });
+  // story: a contents link jumps to its section (scroll-margin keeps it clear of the chip bar) and moves focus to the section title; the link of the section being read is marked
+  const toc=$$('.pn-toc a'),secs=$$('.pn-sec');
+  toc.forEach((a,i)=>a.addEventListener('click',e=>{
+    e.preventDefault();
+    secs[i].scrollIntoView({block:'start'});
+    secs[i].querySelector('h2').focus({preventScroll:true})
+  }));
+  function spy(){
+    // the last section whose top has passed a line a little below the chip bar
+    const line=innerHeight*.3;
+    let k=0;
+    secs.forEach((s,i)=>{
+      if(s.getBoundingClientRect().top<=line)k=i
+    });
+    // at the end of the page the last sections cannot reach the line, so the last one is the one being read
+    if(innerHeight+scrollY>=document.documentElement.scrollHeight-2)k=secs.length-1;
+    toc.forEach((a,i)=>{
+      if(i===k)a.setAttribute('aria-current','true');
+      else a.removeAttribute('aria-current')
+    })
+  }
+  if(secs.length){
+    window.addEventListener('scroll',spy,{passive:true});
+    window.addEventListener('resize',spy);
+    spy()
+  }
+
+  // == Beside panels ==
+  // reads: #bs with its items and chips ([data-step]), #bs-in scroll, #bs-div, #bs-open, #bs-x, EDGES, hops, flow, phone, storage awsk-bsw (per page path)
+  // writes: .act and aria-pressed on the items and chips, #bs-ttl and #bs-cnt text, #bs-in scroll, the stage --bsw, the divider aria values, body.bs-open and body.bs-drag, #bs-open aria-expanded, storage; sets h and calls paint (through showStep), presses the arrow's flow chip when the arrow is in another flow
+  // an item that names a step drives the walk the player owns (flow, hops, h, paint), and paint marks the matching item back, so the list and the player cannot disagree; an item without a step does nothing to the diagram
+  const BS=$('#bs');
+  // fromList: the walk was moved by a tap in the list, which is already on screen and needs no scroll; handT: when the viewer last put a hand on the list (wheel, touch, press, key)
+  let fromList=false,handT=-1e9;
+  const stage=$('.stage'),inn=$('#bs-in'),dv=$('#bs-div'),opn=$('#bs-open'),bsx=$('#bs-x'),KEY='awsk-bsw:'+location.pathname,MINW=220;
+  // the list sticks 64px from the top, but until the page has scrolled that far it sits where the stage starts (under the header); --bt is where its top is, so its height always ends above the player
+  function fitBs(){
+    if(BS)stage.style.setProperty('--bt',Math.max(64,stage.getBoundingClientRect().top)+'px')
+  }
+  fitBs();
+  window.addEventListener('scroll',fitBs,{passive:true});
+  window.addEventListener('resize',fitBs);
+  new ResizeObserver(fitBs).observe(head);
+  if(document.fonts)document.fonts.ready.then(fitBs);
+  function reveal(it){
+    const r=it.getBoundingClientRect(),c=inn.getBoundingClientRect();
+    // a hidden list (Fit, a closed phone sheet) has no box to scroll to
+    if(!c.height)return;
+    if(r.top<c.top||r.bottom>c.bottom){
+      // the scroll that follows is ours, even when a press on a step chip in the list started it
+      handT=-1e9;
+      inn.scrollTo({top:inn.scrollTop+r.top-c.top-(c.height-r.height)/2,behavior:'smooth'})
+    }
+  }
+  function markStep(lb){
+    // a page without a beside panel has nothing to mark
+    if(!BS)return;
+    $$('#bs [data-step]').forEach(x=>{
+      const on=!!lb&&x.dataset.step===lb;
+      x.classList.toggle('act',on);
+      x.setAttribute('aria-pressed',on)
+    });
+    const it=lb?$('#bs .has-step.act'):null,pn=it?it.closest('.bs-pn'):$('#bs .bs-pn'),mine=[...pn.querySelectorAll('.has-step')];
+    $('#bs-ttl').textContent=pn.querySelector('.bs-pt').textContent;
+    $('#bs-cnt').textContent=it?`${mine.indexOf(it)+1} of ${mine.length}`:'';
+    // an item the viewer tapped is already in view; any other move brings it into view
+    if(it&&!fromList)reveal(it);
+    const ch=lb?$('#bs .bs-chip.act'):null;
+    // the chip row scrolls sideways inside its own box; bring the active chip to its middle
+    if(ch&&ch.offsetParent)ch.parentElement.scrollTo({left:ch.offsetLeft-(ch.parentElement.clientWidth-ch.offsetWidth)/2})
+  }
+  function showStep(lb){
+    const e=EDGES.find(x=>x.lb===lb);
+    // the list only names arrows the validator found, so a miss means the page was edited by hand
+    if(!e)return;
+    // an arrow outside the pressed flow: press its flow first, so the walk holds it
+    if(!hops.includes(e))$(`#f-${e.f}`).click();
+    h=hops.indexOf(e);
+    paint()
+  }
+  function setSheet(on,back){
+    // a page without a beside panel has no sheet
+    if(!BS)return;
+    document.body.classList.toggle('bs-open',on);
+    opn.setAttribute('aria-expanded',on);
+    if(on){
+      const it=$('#bs .has-step.act');
+      // the sheet opens on the item whose arrow is shown; with none shown it opens at the top
+      if(it)reveal(it);
+      bsx.focus({preventScroll:true})
+    }
+    // focus returns to the launcher after a close by button or Escape
+    if(back)opn.focus({preventScroll:true})
+  }
+  if(BS){
+    BS.addEventListener('click',e=>{
+      const t=e.target.closest('[data-step]');
+      // a click on prose or a heading is not a step
+      if(!t)return;
+      // a chip moves the walk and the list follows to the item; an item is already in view
+      fromList=!t.classList.contains('bs-chip');
+      showStep(t.dataset.step);
+      fromList=false
+    });
+    BS.addEventListener('keydown',e=>{
+      // the items are role=button rows, so Enter and Space press them; a chip is a real button and presses itself
+      if((e.key!=='Enter'&&e.key!==' ')||!e.target.classList.contains('has-step'))return;
+      e.preventDefault();
+      e.target.click()
+    });
+    // scrolling the list: when the movement stops, the last item that has passed a line a little below the top of the list is the one being read; the diagram follows it
+    // viewer: the scroll in progress began within a second of the viewer's hand on the list. Any other scroll of the list (an item brought into view, smooth scrolling that outlasts any fixed window, the list resized under its scroll position when the player or the header changes height) is not the viewer reading on, and following it would press another flow's chip by itself
+    let spyT=0,viewer=false;
+    ['wheel','touchstart','touchmove','pointerdown','keydown'].forEach(n=>inn.addEventListener(n,()=>{
+      handT=performance.now()
+    },{passive:true}));
+    function spy(){
+      if(!viewer)return;
+      viewer=false;
+      const items=$$('#bs .has-step'),c=inn.getBoundingClientRect(),line=c.top+c.height*.3;
+      let k=-1;
+      items.forEach((it,i)=>{
+        if(it.getBoundingClientRect().top<=line)k=i
+      });
+      // at the end of the list the last items cannot reach the line, so the last one is the one being read
+      if(inn.scrollTop+inn.clientHeight>=inn.scrollHeight-2)k=items.length-1;
+      // before the first item, or already marked: nothing to move
+      if(k<0||items[k].classList.contains('act'))return;
+      fromList=true;
+      showStep(items[k].dataset.step);
+      fromList=false
+    }
+    inn.addEventListener('scroll',()=>{
+      if(performance.now()-handT<1000)viewer=true;
+      clearTimeout(spyT);
+      spyT=setTimeout(spy,120)
+    },{passive:true});
+    // the divider: drag it, or focus it and use Left, Right, Home and End; the width stays between 220px and half the stage, the same limits the stylesheet clamps to, and is kept per page path
+    const maxW=()=>Math.floor(stage.getBoundingClientRect().width/2),width=()=>Math.round(BS.getBoundingClientRect().width);
+    function sync(){
+      dv.setAttribute('aria-valuemin',MINW);
+      dv.setAttribute('aria-valuemax',Math.max(MINW,maxW()));
+      dv.setAttribute('aria-valuenow',width())
+    }
+    function setW(px,save){
+      const w=Math.max(MINW,Math.min(maxW(),Math.round(px)));
+      stage.style.setProperty('--bsw',w+'px');
+      sync();
+      if(save)store.set(KEY,w)
+    }
+    dv.addEventListener('pointerdown',e=>{
+      // the primary button or a touch only
+      if(e.button!==0)return;
+      e.preventDefault();
+      dv.setPointerCapture(e.pointerId);
+      dv.classList.add('drag');
+      document.body.classList.add('bs-drag')
+    });
+    dv.addEventListener('pointermove',e=>{
+      // moves with no drag in progress (a hover) change nothing
+      if(!dv.classList.contains('drag'))return;
+      setW(e.clientX-stage.getBoundingClientRect().left-6,false)
+    });
+    const drop=()=>{
+      // pointerup and the lost capture both arrive; the first one ends the drag
+      if(!dv.classList.contains('drag'))return;
+      dv.classList.remove('drag');
+      document.body.classList.remove('bs-drag');
+      store.set(KEY,width())
+    };
+    dv.addEventListener('pointerup',drop);
+    dv.addEventListener('pointercancel',drop);
+    dv.addEventListener('lostpointercapture',drop);
+    dv.addEventListener('keydown',e=>{
+      const w=width(),to={ArrowLeft:w-24,ArrowRight:w+24,Home:MINW,End:maxW()}[e.key];
+      // other keys keep their default (Tab)
+      if(to===undefined)return;
+      // the arrow keys must not also walk the diagram
+      e.preventDefault();
+      setW(to,true)
+    });
+    dv.addEventListener('dblclick',()=>{
+      stage.style.removeProperty('--bsw');
+      store.set(KEY,'');
+      sync()
+    });
+    new ResizeObserver(sync).observe(stage);
+    const saved=+store.get(KEY);
+    // a stored width from an earlier visit; the stylesheet clamps it if the window is smaller now
+    if(saved)setW(saved,false);
+    sync();
+    opn.onclick=()=>setSheet(true,false);
+    bsx.onclick=()=>setSheet(false,true);
+    phone.addEventListener('change',()=>setSheet(false,false))
+  }
+
+  // == Escape and start-up ==
+  // reads: pop.hidden, walking, #flowlist .open, #dlmenu hidden, body.bs-open, body.fit
+  // writes: body.notip, popWasOpen; calls closePop, setMenu, setList, setSheet, overview, setFit, caption
+  // Escape closes the innermost layer only, and hides tooltips (WCAG 1.4.13)
+  let popWasOpen=false;
+  // capture phase: record the card state before any other keydown handler can change it
+  document.addEventListener('keydown',()=>{popWasOpen=!pop.hidden},true);
+  document.addEventListener('keydown',e=>{
+    // other keys leave tooltips and layers alone
+    if(e.key!=='Escape')return;
+    document.body.classList.add('notip');
+    // the download menu is the innermost layer when it is open
+    if(!dm.hidden)setMenu(false,true);
+    // the phone flow list is the next one
+    else if(fl.classList.contains('open'))setList(false,true);
+    else if(popWasOpen)closePop();
+    // the phone sheet is a layer above the walk
+    else if(document.body.classList.contains('bs-open'))setSheet(false,true);
+    else if(walking)overview();
+    // last layer: leave Fit
+    else if(fitOn())setFit(false)
+  });
+  document.addEventListener('pointermove',()=>document.body.classList.remove('notip'));
+  document.addEventListener('focusin',()=>document.body.classList.remove('notip'));
+  // start-up: render the caption and the overview once
+  caption();
+  overview();
 }
 </script>
 </body></html>

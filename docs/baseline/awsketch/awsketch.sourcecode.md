@@ -3,8 +3,8 @@ baseline_schema: "3.0"
 pack: "awsketch"
 document: "sourcecode"
 status: "active"
-updated: "2026-11-13"
-code_ref: "uncommitted"
+updated: "2026-11-30"
+code_ref: "e86a749"
 ---
 
 # awsketch - Source Code
@@ -38,7 +38,7 @@ graph LR
   A[architecture description] --> B[agent writes spec.json]
   B --> C[render.py validate]
   C -->|errors| B
-  C --> D[render.py build SVG + D map + chips + sections]
+  C --> D[render.py build SVG + D map + chips + panels]
   I[assets/icons] --> D
   S[assets/shell.html] --> D
   D --> E[diagram.html in working repo]
@@ -53,6 +53,8 @@ graph LR
 {
   "title": "Example platform on AWS",
   "intro": "One paragraph of header text.",
+  "subintro": "Optional muted sub description.",
+  "facts": {"region": "ap-southeast-1", "azs": 2},
   "canvas": {"w": 1480, "h": 830},
   "flows": [{"id": "web", "label": "Web and softphone", "color": "#2563EB"}],
   "groups": [{"type": "region", "x": 358, "y": 48, "w": 1094, "h": 762, "label": "AWS Region", "sub": "one region"}],
@@ -64,8 +66,7 @@ graph LR
   "trunks": [{"points": [[316, 432], [384, 432]]}],
   "connectors": [{"points": [[541, 174], [541, 226]]}],
   "texts": [{"x": 1318, "y": 218, "class": "ns2", "anchor": "middle", "text": "free text"}],
-  "hint": "Tap any box or icon for what it does. On a phone, swipe the diagram sideways.",
-  "sections": [{"title": "The five flows", "open": true, "ordered": true, "items": [{"lead": "Web and softphone.", "text": "text"}]}]
+  "panels": [{"title": "Architecture explained", "presentation": "tabs", "elements": [{"type": "paragraph", "text": "text"}, {"type": "list", "items": [{"lead": "Edge.", "text": "text", "icon": "amazon-cloudfront"}]}]}]
 }
 ```
 
@@ -91,31 +92,35 @@ Flow palette: `#2563EB`, `#E07A00`, `#7C3AED`, `#0E8F7E`, `#64748B`, `#DB2777`, 
 - Node height when omitted: `4 + size + 15 + 13*len(sub) + 8`.
 - Icon at `(x + w/2 - size/2, y + 4)`; `.nl` at `icon_y + size + 15`; `.ns` sublines every 13px.
 - Pool: title at `y + 22`, lines from `y + 44` every 18px, `note` as `.ns` at `x + 98` on the title row.
-- Each flow generates a CSS variable, `.f-/.mk-/.c-/.b-` classes, one `<marker>` with `orient="auto-start-reverse"`, one chip and one `body[data-flow]` rule; badge numbers follow `flows` order.
+- Each flow generates a CSS variable, `.f-/.mk-/.c-/.b-` classes, one `<marker>` with `orient="auto-start-reverse"`, one chip and one `body[data-flow]` rule; `flow_letter()` letters flows A, B, ... AA by `flows` order and `step_labels()` labels each flow edge with its letter and its position in the flow (A1, A2), written as `data-step` on `path.flow` and shown in the badge, a 20-high pill from `badge_path()` that widens with its label; `layout_warnings()` warns when two badges overlap (AK-D68, AK-D72).
 - Waypoints render as `M x y` then `H` or `V` per segment, after `route()` moves the ends: ports per node side, `PORT_GAP` 20 apart, centred on the icon (left, right, top) or box (bottom), corner moved along; `nudge_off_titles()` slides an end segment off a group title; ends then touch the icon side, icon top or box bottom, `END_GAP` 2 short (AK-D24).
 - A dashed edge gets `stroke-dasharray` from `dash_fit()`: `7 5` scaled so the line starts on a dash and a dash sits on the arrowhead back, `HEAD_BACK` = 8 x 0.6 x 2.2 (AK-D25).
 - Paths, label groups `g.fl` (an empty `rect.flbox` plus the `.flabel` text) and badges carry `data-e`, the edge index (AK-D27). `attach()` matches each label and badge to the nearest segment of its flow in the spec points and moves it across by the distance `route()` moved that segment, y for a horizontal segment and x for a vertical one (AK-D37).
 - Every `path.flow` carries `data-from` / `data-to` from `edge_ends()`: explicit `from` / `to` first, else the nearest node within `END_REACH` (14) of each end by `rect_dist`, then a clickable pool; an end touching only a group boundary gets `data-from-group` / `data-to-group` with the group label (by `edge_dist`). The shell uses these for the neighbourhood highlight, the spotlight and the step captions (AK-D14).
 - An edge with no `flow` is a plain arrow: `<path class="plain">` with inline grey stroke 1.6 and `marker-*` `m-plain`, routed by `route()` like any edge, carrying no `data-from` / `data-to`, so the shell's `path.flow` list, chips and walk never see it (AK-D30). Each connector goes through `snap_connector()`, which moves an end within `END_REACH` of a node onto the icon side, icon top or box bottom (AK-D31).
-- Chips render as `<i>` colour dot, `.n` number, `.t` label, with `aria-label="Flow N: label"`; the SVG root is `role="group"` because it holds focusable nodes.
-- `assets/shell.html` is filled by plain string replacement of `{{title}}`, `{{intro}}`, `{{flow_vars}}` (one `--<flow>:<colour>;` per flow), `{{flow_rules}}` (per flow: `path.f-`, `.mk-`, `.c-`, `.b-` and the `body[data-flow]` rule), `{{chips}}`, `{{svg}}` (the whole `<svg id="dia">` element), `{{hint}}`, `{{sections}}` and `{{detail_map}}` (the `D` object literal); `{{intro}}` fills the caption slot, not the header; never `str.format`, because the shell script holds `${...}` and braces.
+- Chips render as `<i>` colour dot, `.n` flow letter, `.t` label, with `aria-label="Flow A: label"`; the SVG root is `role="group"` because it holds focusable nodes.
+- `assets/shell.html` is filled by plain string replacement of `{{title}}`, `{{intro}}`, `{{subintro}}`, `{{headlen}}`, `{{introlen}}`, `{{headsolo}}`, `{{facts}}` (from `build_facts()`: the services count from `service_count()`, which counts distinct services over node and service-bearing group icons with group and general icons left out, or `facts.services` when given (AK-D80), and the region and AZs only from the spec's optional `facts`, checked by `validate_facts()`), `{{flow_vars}}` (one `--<flow>:<colour>;` per flow), `{{flow_rules}}` (per flow: `path.f-`, `.mk-`, `.c-`, `.b-` and the `body[data-flow]` rule), `{{chips}}`, `{{svg}}` (the whole `<svg id="dia">` element), `{{panels}}` (from `build_panels()`: a hidden `p-` icon sprite and one group per presentation, `tabs`, `story` or `beside` (a list beside the sheet inside `.stage`, which is `display:contents` without one; items may carry a `step` that pairs with the walk); each tabs or story panel is laid out by its `layout`, `grid` (the first paragraph as a full-width lead shown first, the rest in two columns, wide types and lone elements spanning both, via `wide_blocks()`) or `rail` (titles in a left column), and beside and phone stack (AK-D92); element titles carry `title_icon`; a `lucide:<name>` icon comes from `load_lucide()`: the per-user cache (`lucide_cache_dir()`, `AWSKETCH_ICON_CACHE`), else `fetch_lucide()` from lucide-static 1.73.0 on jsdelivr unless `AWSKETCH_OFFLINE=1`, each file passed through `sanitise_lucide()` (size cap, no DOCTYPE or ENTITY, shape elements and geometry attributes only) before use and before caching, a missing icon a warning and the element shown without it, and the licence from `assets/lucide-license.txt` in a comment (AK-D85); after `validate_panels()`; a spec with `sections` is an error, AK-D66) and `{{detail_map}}`; each flow's player caption comes from its own `lead` and `caption` via `flow_caption()` (the `D` object literal); `{{intro}}` fills the caption slot, not the header; never `str.format`, because the shell script holds `${...}` and braces.
 - Only icons referenced by groups or nodes are inlined into `<defs>`, each icon file (a standalone `<svg>`, located through its `path` in `index.json`) converted to a `<symbol>`.
 
 ## Page shell script
 
-One block in `assets/shell.html`, state in `flow`, `walking`, `pin`, `hops`, `h`:
+One block in `assets/shell.html`, state in `flow`, `walking`, `hops`, `h`. The script is written one statement per line (AK-D59); `<style>` and `<script>` each open with a section list, every script section has `// reads:` and `// writes:` lines, and every guard line carries its reason. Control icons are Lucide symbols in one hidden sprite after `<body>`, used as `<svg class="ic"><use href="#i-<name>"/></svg>`, with the Lucide ISC and Feather MIT notice in a comment above the sprite (AK-D42); only the symbols the shell uses are in it, so the diagram rule is `.sheet>svg`, not `.sheet svg`, which would also size the card close icon.
 
 | Part | Behaviour |
 |---|---|
 | Chips | Set `body[data-flow]`, spotlight (`.on` arrows, `.lit` icons), caption, then `overview()` |
-| Timeline | `overview()` is step 0; `paint()` draws step `h` of `hops` (pressed flow's arrows, or all); `#pv` / `#nx` / `#scrub` in the floating `#bar` drive `h`; no Play (AK-D38); Escape returns to step 0 |
+| Timeline | `overview()` is step 0; `paint()` draws step `h` of `hops` (pressed flow's arrows, or all); `#pv` / `#nx` / `#scrub` in the floating `#bar` drive `h`; no Play (AK-D38); Escape returns to step 0; `caption()` shows the pressed flow's section item, or `All flows` with no flow (the intro is `#intro` in the header, AK-D61); `showCount()` writes the step into the tip `#stip` (`stepName()`, for example `A2 of 5`, or `Overview` at step 0; the caption `#hop` reads `Arrow A2 of 5: from -> to`; shown over the thumb on hover, focus-visible and drag, no fixed counter element) and `--q` on `.scrubw`; `drawSegs()` fills `#segs` with one `.sg` segment per flow run, sized by its arrow count, with `--c` and `--fr`: the `.cur` one holding the thumb is 8px, full colour to the thumb and a 45 percent tint after, the others 4px; `.pd` step marks show for a pressed flow, and under All flows only in the current segment at 9px or more per step (AK-D81); under All flows a step is one arrow (AK-D88); the player width rule `fit()` counts lines of the caption at the 980px reference |
+| Header | `header.hd` is plain page content that scrolls away with the page (AK-D82), set in open columns (AK-D78): the title and the facts line (`.hd-f`) at the left, `#intro` and the muted `#subintro` at the right; the columns split 1fr/1fr, or 2fr/3fr above 900px when `data-intro` is long, and `.hd-r` has no width cap (AK-D83); `data-len` steps the title down above 44 characters and `data-intro` the intro above 220; below 900px one column, and on a phone the intro clamps to 4 lines and the subintro to 2, each a tap-to-open button only when cut; the chip bar is the only element stuck at the top, and a fixed page-coloured `body::before` strip (8px, 6px on a phone, hidden in Fit) covers the gap above it so the drawing never shows there |
 | Motion | `traffic()` adds `animateMotion` packets; `#motion` pauses them and the dash animation; always on, the OS reduced-motion setting is not read (AK-D23); `march` runs from offset 0 on `path.flow` only (AK-D26) |
 | Neighbourhood | `nbOn()` on hover or focus lights the node's arrows and ends and the labels and badges with the same `data-e`; no tip (AK-D27) |
 | Label boxes | `fitLabels()` sizes each `.flbox` from its text's `getBBox()` on load and after `document.fonts.ready`; the box shows for a linked, pressed or walked label |
 | Card | `openPop()` positions `#pop` next to the icon (CSS pins it above the floating player on a phone); Tab stays inside; Escape closes |
-| Notes | `localStorage` key `awsk-notes-<path>`; inline form; Enter on a focused icon places one |
-| Night / rail | `localStorage` `awsk-night`, `awsk-rail`; Night adds `.tile` rects once; `#railbtn`, `#nt`, `#motion`, `#neon` sit in `.tools` inside `#chipbar`, and `body.rail` CSS alone moves chips and tools to the left edge (AK-D38, AK-D39) |
-| Phone | `layout()` on the `(max-width:700px)` change makes the caption a tap-to-open button; `follow()` scrolls the current arrow into view between `#chipbar` and `#bar`; `--dh` holds the floating player's height |
+| Night / tools | `localStorage` `awsk-night`; Night adds `.tile` rects once; `#fitbtn` (`scan`), `#motion` (`pause` / `play`), `#neon` (`moon-star`), `#neutral` and `#dl` sit in `.tools` inside `#chipbar`; `#neutral` toggles `body.neutral`, not stored |
+| Download | `#dl` opens `#dlmenu` (SVG, PNG, WebP; WebP hidden where the canvas cannot encode it); `draw()` clones the svg into an offscreen `.sheet`, drops packets and the walk, hover and selection classes, inlines computed styles and adds the background (Night gradient included); `raster()` draws it at 2x onto a canvas; the export fonts section fetches the page's Google Fonts stylesheet and Latin files at the first export, keeps them in Cache Storage `awsk-fonts` (memory fallback) and embeds them as data URLs (AK-D48, AK-D57) |
+| Footer | `footer.sf` is fixed in the shell, not a slot, as the last child of `main.wrap` after `{{panels}}`: the text wordmark (`aw` ink, `sketch` accent, no logo) over `.sf-gh`, a link to `https://github.com/the-khiem7/AWSketch` with an inline GitHub mark path (AK-D76); the room kept for the player is the bottom padding of `.wrap`, below the footer; on a phone with a beside panel `.stage.has-bs~.sf` adds 40px so the `Panels` launcher stays off the link; CSS only, no script |
+| Fit and zoom | `#fitbtn` toggles `body.fit`, not stored (AK-D46); `body.fit` CSS hides the header, panels and footer, makes `.sheet` a fixed scroll area over the whole viewport (`inset:4px`) whose padding (56px left, 72px right, 8px top, player height + 28px below) holds the floating controls, floats the chips as a 32px column at the left and the tools and `#zoom` as a column at the right (Download menu and tips open to the left), and the player 76px from both sides (AK-D61), with `.chiprow{display:contents}` as the containing-block guard (AK-D39); `wholeScale()` fits the viewBox into the sheet content box (width only on a phone, AK-D55); `area()` is that box in viewport coordinates; `setZoom()` sets the svg size and `#zlevel`, steps 1.25 between 0.1 and 4 around the centre of the area; `#zoom` sits outside `#chipbar`; `follow()` and `openPop()` work inside the scrolled sheet; Escape leaves Fit last |
+| Phone | `layout()` on the `(max-width:700px)` change makes the caption a tap-to-open button; `follow()` scrolls the current arrow into view between `#chipbar` and `#bar`; `--dh` holds the floating player's height; `#bar` is a grid with `#cap` on its own row above Back, `#scrub` and Next, with no counter column (AK-D54, AK-D61) |
+| Flow list | On a phone `#flowbtn` replaces the chip strip and `.chips` (`#flowlist`) is the list under it, the same chip buttons and press handler (AK-D45); `syncFlowBtn()` copies the pressed chip's letter, name and `--c` into the button; `fitList()` ends the list above `#bar`; `setList()` opens and closes it on a pick, Escape, an outside tap or Tab out |
 
 ## Validator
 

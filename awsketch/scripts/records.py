@@ -202,8 +202,11 @@ def skip_list(cell):
 
 def targets(spec):
     ids = {n["id"] for n in spec.get("nodes", [])} | {p["id"] for p in spec.get("pools", []) if p.get("clickable", True)}
-    sections = {f"section:{s['title']}" for s in spec.get("sections", [])}
-    return ids, sections
+    # a panel is routed by its id or by its title; render.py owns the id rule (own id, else the slug of the title, made unique), so both scripts agree on it
+    from render import panel_ids
+    panels = [p for p in spec.get("panels", []) if isinstance(p, dict)]
+    routed = {f"panel:{pid}" for pid in panel_ids(panels)} | {f"panel:{p['title']}" for p in panels if p.get("title")}
+    return ids, routed
 
 
 # ---- lint ----------------------------------------------------------------
@@ -227,8 +230,11 @@ def lint(rs):
         for n in r["nodes"]:
             if n in ids or n in sections:
                 covered.add(n)
+            elif n.startswith("section:"):
+                # the renderer dropped the sections list, so this route can no longer resolve; the finding names the replacement
+                bad.append(f"route {r['id']}: {n!r} names the removed sections list; route the panel instead as 'panel:<panel id or title>' (for example 'panel:{n[8:]}')")
             else:
-                bad.append(f"route {r['id']}: node {n!r} is not a node, clickable pool or section title in the spec")
+                bad.append(f"route {r['id']}: node {n!r} is not a node, clickable pool or panel id or title ('panel:<id or title>') in the spec")
         if unquote(r["source"]) in {"", "-"} or unquote(r["anchor"]) in {"", "-"}:
             bad.append(f"route {r['id']}: source or anchor not filled in")
             continue
